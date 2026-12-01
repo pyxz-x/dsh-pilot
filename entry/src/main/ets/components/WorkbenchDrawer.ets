@@ -17,6 +17,7 @@ import { SessionRow, SessionsPage } from '../model/Session';
 import { ApiWorkspace, WorkspaceListResult, WorkspaceRow } from '../service/ApiWorkspace';
 import { HostState, HostStatus } from '../service/HostStatus';
 import { SkeletonRows } from './Skeleton';
+import { CountUpText } from './CountUp';
 
 const TAG = 'WorkbenchDrawer';
 /** 抽屉整块宽度（vp）。 */
@@ -97,6 +98,8 @@ export struct WorkbenchDrawer {
   @State workspacesLoading: boolean = false;
   @State archived: SessionRow[] = [];
   @State archivedLoading: boolean = false;
+  /** 「需要注意」区域是否展开（安卓 DrawerAttentionArea 的展开态）。 */
+  @State attentionOpen: boolean = false;
 
   aboutToAppear(): void {
     this.probe();
@@ -297,6 +300,110 @@ export struct WorkbenchDrawer {
   }
 
   // ------------------------------------------------------------ 视图
+
+  /** 「需要注意」的会话：有待处理交互或上次报错的，最多 5 条。 */
+  private attentionRows(): SessionRow[] {
+    const hits: SessionRow[] = [];
+    for (let i: number = 0; i < this.sessions.length && hits.length < 5; i++) {
+      const row: SessionRow = this.sessions[i];
+      if (row.pendingInteraction.length > 0 || row.lastError.length > 0) {
+        hits.push(row);
+      }
+    }
+    return hits;
+  }
+
+  private attentionReason(row: SessionRow): string {
+    if (row.pendingInteraction.length > 0) {
+      return '等你处理';
+    }
+    return '上次出错';
+  }
+
+  private toggleAttention(): void {
+    animateTo({ duration: Theme.motionBase, curve: Curve.FastOutSlowIn }, () => {
+      this.attentionOpen = !this.attentionOpen;
+    });
+  }
+
+  /**
+   * 需要注意的会话（对齐安卓 `DrawerAttentionArea`）：
+   * 有就露一条窄带，点开才铺开会话行——不占常驻空间，但不会被列表淹掉。
+   */
+  @Builder
+  attentionArea() {
+    Column() {
+      Row() {
+        SymbolGlyph(Icons.warning)
+          .fontSize(Theme.iconSizeSm)
+          .fontColor([Theme.warn])
+        Text('需要注意')
+          .fontSize(Theme.fontSmall)
+          .fontColor(Theme.text)
+          .fontWeight(FontWeight.Medium)
+          .margin({ left: Theme.gapSm })
+        CountUpText({ target: this.attentionRows().length })
+          .margin({ left: Theme.gapSm })
+        Blank()
+        SymbolGlyph(this.attentionOpen ? Icons.chevronUp : Icons.chevronDown)
+          .fontSize(Theme.iconSizeSm)
+          .fontColor([Theme.textDim])
+      }
+      .width('100%')
+      .constraintSize({ minHeight: Theme.touchTarget })
+      .alignItems(VerticalAlign.Center)
+      .stateStyles({ pressed: { .opacity(0.6) } })
+      .onClick(() => {
+        this.toggleAttention();
+      })
+
+      if (this.attentionOpen) {
+        Column() {
+          ForEach(this.attentionRows(), (row: SessionRow) => {
+            Row() {
+              Circle()
+                .width(6)
+                .height(6)
+                .fill(Theme.warn)
+              Column() {
+                Text(row.title.length > 0 ? row.title : '未命名会话')
+                  .fontSize(Theme.fontSmall)
+                  .fontColor(Theme.text)
+                  .maxLines(1)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
+                  .width('100%')
+                Text(this.attentionReason(row))
+                  .fontSize(Theme.fontMicro)
+                  .fontColor(Theme.textFaint)
+                  .maxLines(1)
+                  .margin({ top: 2 })
+              }
+              .alignItems(HorizontalAlign.Start)
+              .layoutWeight(1)
+              .margin({ left: Theme.gapSm })
+            }
+            .width('100%')
+            .constraintSize({ minHeight: Theme.touchTarget })
+            .alignItems(VerticalAlign.Center)
+            .padding({ left: Theme.gapSm, right: Theme.gapSm })
+            .borderRadius(Theme.radiusSm)
+            .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+            .onClick(() => {
+              this.onPickSession(row.sessionId, row.title);
+            })
+          }, (row: SessionRow) => `a|${row.sessionId}|${row.pendingInteraction}|${row.lastError}`)
+        }
+        .width('100%')
+        .padding({ left: Theme.gapXs, right: Theme.gapXs, bottom: Theme.gapSm })
+        .transition(TransitionEffect.asymmetric(
+          TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: -8 })),
+          TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: -8 }))
+        ))
+      }
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+  }
 
   @Builder
   headerBar() {
@@ -827,7 +934,10 @@ export struct WorkbenchDrawer {
       this.headerBar()
       this.deviceSection()
 
-      Divider().color(Theme.divider).strokeWidth(0.5)
+      if (this.attentionRows().length > 0) {
+        this.attentionArea()
+        Divider().color(Theme.divider).strokeWidth(0.5)
+      }
 
       Tabs({ barPosition: BarPosition.Start, index: this.paneIndex }) {
         TabContent() {
