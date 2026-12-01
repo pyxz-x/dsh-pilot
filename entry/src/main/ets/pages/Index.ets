@@ -18,6 +18,24 @@ import { SubagentsPage } from './SubagentsPage';
 
 const TAG = 'Index';
 
+/** 二级页面滑入/滑出的横向位移。对齐安卓 `PageSlideLayer` 的手感。 */
+const SLIDE_DISTANCE: string = '26%';
+
+/**
+ * 二级页面转场：新页从右侧滑入并淡入，退出反向。
+ *
+ * 安卓版（RN）用 `PageSlideLayer` / `ScreenLayer` 做这件事；鸿蒙侧用组件级
+ * `TransitionEffect.asymmetric`，出现与消失各一套效果，系统在挂载/卸载瞬间
+ * 取初值，不会像自定义转场那样先闪一帧终态。
+ */
+function slideTransition(): TransitionEffect {
+  const enter: TransitionEffect =
+    TransitionEffect.translate({ x: SLIDE_DISTANCE }).combine(TransitionEffect.OPACITY);
+  const exit: TransitionEffect =
+    TransitionEffect.translate({ x: SLIDE_DISTANCE }).combine(TransitionEffect.OPACITY);
+  return TransitionEffect.asymmetric(enter, exit);
+}
+
 /**
  * 应用唯一入口：一个 Navigation 容器 + 全局路由表。
  *
@@ -63,7 +81,8 @@ struct Index {
   @Builder
   pageMap(name: string, param: Object) {
     NavDestination() {
-      if (name === 'chat') {
+      Column() {
+        if (name === 'chat') {
         ChatPage({
           nav: this.stack,
           sessionId: this.paramStr(param, 'sessionId'),
@@ -87,9 +106,13 @@ struct Index {
         ModelsPage({ nav: this.stack, sessionId: this.paramStr(param, 'sessionId') })
       } else if (name === 'schedules') {
         SchedulesPage({ nav: this.stack, sessionId: this.paramStr(param, 'sessionId') })
-      } else if (name === 'subagents') {
-        SubagentsPage({ nav: this.stack, sessionId: this.paramStr(param, 'sessionId') })
+        } else if (name === 'subagents') {
+          SubagentsPage({ nav: this.stack, sessionId: this.paramStr(param, 'sessionId') })
+        }
       }
+      .width('100%')
+      .height('100%')
+      .transition(slideTransition())
     }
     .hideTitleBar(true)
     .backgroundColor(Theme.bg)

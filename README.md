@@ -271,6 +271,7 @@ node scripts/check-contrast.cjs                                             # 54
 | `EdgeRailPanelShape` | `WorkbenchDrawer` 的 `translate({ x: -300 + 300 * drawerProgress })` | 面板位移由进度驱动，中途松手按 35% 阈值决定吸附到开/关 |
 | `DrawerDimLayer` | `.opacity(this.drawerProgress)` 的遮罩 Column | 遮罩透明度跟着手指走，不再是「一键变黑」 |
 | `SpringMotion` | `curves.springMotion(0.42, 0.92)` | 松手后的吸附用弹簧曲线，不是线性 |
+| `PageSlideLayer` / `ScreenLayer` | `Index.ets` 的 `slideTransition()` | 二级页面从右侧 26% 位移滑入并淡入，返回反向滑出；用组件级 `TransitionEffect.asymmetric` 挂在 `pageMap` 的 `NavDestination` 内容上，一处生效于全部二级页 |
 | `DrawerBody`（跟手揭示） | `WorkbenchDrawer` 的 `@Prop reveal` | 抽屉内容随 `drawerProgress` 从 55% 透明度渐显到 100%：拖到一半时内容还是半透明的，滑到位才完全显形，而不是「面板就位、内容啪地出现」 |
 | `ReasoningEffortSlider` | 模型面板里的「推理档位」等宽分段 | `Off / Low / Medium / High`，点击即 `POST /session/select-model` 带 `reasoningEffort`，只对本会话生效 |
 | `StatsSkeleton` / `ShimmerText` | `components/Skeleton.ets` 的 `SkeletonRows` / `SkeletonBubbles` / `ShimmerLine` | 加载中不再是「正在加载会话…」一行字，而是会呼吸的灰条行；历史没回来时铺骨架气泡。它是 **<300ms 的过渡态**，静态截图抓不到，靠源码 grep 与冷启动 dump 证明 |
