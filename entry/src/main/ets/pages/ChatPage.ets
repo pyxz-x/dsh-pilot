@@ -60,6 +60,12 @@ const BEAT_TICK: number = 15000;
 const DRAWER_WIDTH: number = 300;
 /** 左边缘跟手展开的感应带宽度（安卓版 EdgeRail 同款做法）。 */
 const EDGE_RAIL: number = 20;
+/** 导轨上那颗「凸耳」（安卓 EDGE_RAIL_LOBE_RADIUS 的直径版）：齿轮按钮 + 环形进度的载体。 */
+const RAIL_LOBE: number = 30;
+/** 凸耳在导轨上的纵向位置（距顶），让它可以被拇指够到。 */
+const RAIL_LOBE_TOP: number = 240;
+/** 导轨中心线的 x（vp）：凸耳圆心也放这里，视觉上像一颗挂在导轨上的扣。 */
+const RAIL_CENTER: number = 15;
 /** 宿主指纹的轮询周期（毫秒）：appState 不是 @State，只能靠轮询发现变化。 */
 const HOST_TICK: number = 1000;
 /** 超过这么久没心跳就当掉线（心跳 15s 一拍）。 */
@@ -1660,6 +1666,38 @@ export struct ChatPage {
     })
   }
 
+  /**
+   * 导轨凸耳上的环形进度（安卓 `EdgeRailRing` 的等价物）：
+   * 有待审批 / 待回答 / 排队消息时环是满的，否则是空环——一眼看出「有没有事找我」。
+   */
+  private railRatio(): number {
+    return this.approvals.length + this.questions.length + this.queueCount > 0 ? 100 : 0;
+  }
+
+  /** 导轨上那颗凸耳：齿轮图标 + 环形进度。 */
+  @Builder
+  edgeRailLobe() {
+    Stack() {
+      Progress({ value: this.railRatio(), total: 100, type: ProgressType.Ring })
+        .width(RAIL_LOBE)
+        .height(RAIL_LOBE)
+        .color(this.railRatio() > 0 ? Theme.warn : Theme.accent)
+        .backgroundColor(Theme.divider)
+        .style({ strokeWidth: 2 })
+      Circle()
+        .width(RAIL_LOBE - 6)
+        .height(RAIL_LOBE - 6)
+        .fill(Theme.surface)
+        .shadow({ radius: 8, color: '#1F000000', offsetX: 1 })
+      SymbolGlyph(Icons.settings)
+        .fontSize(Theme.iconSizeSm - 4)
+        .fontColor([Theme.textDim])
+    }
+    .width(RAIL_LOBE)
+    .height(RAIL_LOBE)
+    .accessibilityText('打开侧边栏')
+  }
+
   @Builder
   swipeHint() {
     // 安卓版 SwipeHintOverlay 的鸿蒙版：一张贴左边的提示卡，箭头来回呼吸
@@ -1838,13 +1876,25 @@ export struct ChatPage {
       // 20vp 只占 0..80px）。x<40px 的横向滑动仍会先被系统返回手势吃掉，
       // 所以自动化测试请从 x≈50px 起拖。
       if (this.drawerProgress < 0.002) {
-        Stack({ alignContent: Alignment.Start }) {
-          Row()
+        Stack({ alignContent: Alignment.TopStart }) {
+          // 导轨本体：贴边 3vp 细条，上下圆头（安卓 edgeRailPath 那条贴边导轨的简化版）
+          Column()
             .width(3)
-            .height(96)
+            .height('100%')
             .borderRadius(Theme.radiusPill)
             .backgroundColor(Theme.divider)
-            .margin({ left: 5 })
+            .margin({ left: RAIL_CENTER - 1.5 })
+
+          // 凸耳：齿轮 + 环形进度，与导轨同心，挂在 RAIL_LOBE_TOP 处
+          Column() {
+            this.edgeRailLobe()
+          }
+          .width(RAIL_LOBE)
+          .height('100%')
+          .padding({ top: RAIL_LOBE_TOP })
+          .alignItems(HorizontalAlign.Center)
+
+          // 感应带：只有这 20vp 宽的透明层接管手势，其余区域点击照常穿透
           Column()
             .width(EDGE_RAIL)
             .height('100%')
