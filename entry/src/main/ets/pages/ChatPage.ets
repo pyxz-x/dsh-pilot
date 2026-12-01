@@ -31,6 +31,7 @@ import {
 } from '../model/Session';
 import { ChatReducer } from '../viewmodel/ChatReducer';
 import { RpcError, StreamHandle, StreamHandlers } from '../service/DshClient';
+import { Permission, PermissionDenial } from '../service/Permission';
 import { MessageBubble } from '../components/MessageBubble';
 import { ApprovalCardView } from '../components/ApprovalCardView';
 import { QuestionCardView } from '../components/QuestionCardView';
@@ -56,6 +57,12 @@ function toast(message: string): void {
 }
 
 function errorText(err: Object): string {
+  // 403 permission-denied 的 required/granted 只在宿主的 error 对象里，
+  // 原始 message 只有一句中文；这里翻成「缺哪一位、当前什么档位、去哪提权」。
+  const denial: PermissionDenial | undefined = Permission.fromError(err);
+  if (denial !== undefined) {
+    return Permission.explain(denial);
+  }
   if (err instanceof Error) {
     const text: string = err.message;
     return text.length > 0 ? text : '未知错误';
@@ -66,6 +73,12 @@ function errorText(err: Object): string {
 /** 审批/提问已被别处处理：409 + code='not-pending'。 */
 function isNotPending(err: Object): boolean {
   return err instanceof RpcError && err.code === 'not-pending';
+}
+
+/** 从本轮分支出去的新会话：路由参数。 */
+interface ChatForkParams {
+  sessionId: string;
+  title: string;
 }
 
 @Component
@@ -552,10 +565,11 @@ export struct ChatPage {
       toast('还没配对宿主机');
       return;
     }
+    const queued: boolean = this.running;
     this.items = ChatReducer.appendUserDraft(this.items, text, clientMessageId);
     this.running = true;
     this.scrollToBottom();
-    api.sendText(this.sessionId, text, clientMessageId).catch((err: Error) => {
+    api.sendText(this.sessionId, text, clientMessageId, queued ? 'queue' : '').catch((err: Error) => {
       this.items = ChatReducer.markFailed(this.items, clientMessageId);
       this.running = false;
       toast(`发送失败：${errorText(err)}`);
@@ -571,6 +585,55 @@ export struct ChatPage {
       this.running = false;
     }).catch((err: Error) => {
       toast(`停止失败：${errorText(err)}`);
+    });
+  }
+
+  // ------------------------------------------------------------ 会话操作
+
+  /** 从当前这一轮（lastSeq）分出分支会话。 */
+  private forkHere(): void {
+    const api = appState.api;
+    if (api === undefined) {
+      return;
+    }
+    this.menuOpen = false;
+    api.fork(this.sessionId, this.lastSeq).then((newId: string) => {
+      if (newId.length === 0) {
+        toast('宿主没有返回新会话');
+        return;
+      }
+      toast('已分出分支会话');
+      const params: ChatForkParams = { sessionId: newId, title: `${this.title} · 分支` };
+      this.nav.pushPathByName('chat', params);
+    }).catch((err: Error) => {
+      toast(`分支失败：${errorText(err)}`);
+    });
+  }
+
+  private pinHere(pinned: boolean): void {
+    const api = appState.api;
+    if (api === undefined) {
+      return;
+    }
+    this.menuOpen = false;
+    api.pinSession(this.sessionId, pinned).then(() => {
+      toast(pinned ? '已置顶' : '已取消置顶');
+    }).catch((err: Error) => {
+      toast(`置顶失败：${errorText(err)}`);
+    });
+  }
+
+  private archiveHere(): void {
+    const api = appState.api;
+    if (api === undefined) {
+      return;
+    }
+    this.menuOpen = false;
+    api.archiveSession(this.sessionId, true).then(() => {
+      toast('已归档');
+      this.nav.pop();
+    }).catch((err: Error) => {
+      toast(`归档失败：${errorText(err)}`);
     });
   }
 
@@ -729,6 +792,83 @@ export struct ChatPage {
         this.menuOpen = false;
         this.resync();
       })
+      Row() {
+        this.menuRow('从本轮分出分支', false)
+      }
+      .width('100%')
+      .onClick(() => {
+        this.forkHere();
+      })
+      Row() {
+        this.menuRow('置顶会话', false)
+      }
+      .width('100%')
+      .onClick(() => {
+        this.pinHere(true);
+      })
+      Row() {
+        this.menuRow('取消置顶', false)
+      }
+      .width('100%')
+      .onClick(() => {
+        this.pinHere(false);
+      })
+      Row() {
+        this.menuRow('归档会话（从列表隐藏）', false)
+      }
+      .width('100%')
+      .onClick(() => {
+        this.archiveHere();
+      })
+      Divider()
+        .color(Theme.divider)
+        .margin({ top: 4, bottom: 4 })
+      Row() {
+        this.menuRow('子代理（看进度 / 打断 / 补话）', false)
+      }
+      .width('100%')
+      .onClick(() => {
+        this.menuOpen = false;
+        const sub: Record<string, string> = { 'sessionId': this.sessionId };
+        this.nav.pushPathByName('subagents', sub);
+      })
+      Row() {
+        this.menuRow('这个会话的定时任务', false)
+      }
+      .width('100%')
+      .onClick(() => {
+        this.menuOpen = false;
+        const sch: Record<string, string> = { 'sessionId': this.sessionId };
+        this.nav.pushPathByName('schedules', sch);
+      })
+      Row() {
+        this.menuRow('模型与渠道', false)
+      }
+      .width('100%')
+      .onClick(() => {
+        this.menuOpen = false;
+        const mdl: Record<string, string> = { 'sessionId': this.sessionId };
+        this.nav.pushPathByName('models', mdl);
+      })
+      Row() {
+        this.menuRow('工作区文件', false)
+      }
+      .width('100%')
+      .onClick(() => {
+        this.menuOpen = false;
+        this.nav.pushPathByName('files', '');
+      })
+      Row() {
+        this.menuRow('Git', false)
+      }
+      .width('100%')
+      .onClick(() => {
+        this.menuOpen = false;
+        this.nav.pushPathByName('git', '');
+      })
+      Divider()
+        .color(Theme.divider)
+        .margin({ top: 4, bottom: 4 })
       Row() {
         this.menuRow('关闭会话', false)
       }

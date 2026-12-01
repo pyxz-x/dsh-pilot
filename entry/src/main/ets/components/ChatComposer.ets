@@ -69,13 +69,25 @@ export struct ChatComposer {
           })
 
         if (this.running) {
+          // 跑的时候两件事都要能做：停止本轮，或者把这句话排进队列（宿主在下个步骤之后插入）。
+          Button('排队')
+            .fontSize(Theme.fontSmall)
+            .fontColor(Theme.accentText)
+            .backgroundColor(this.canSend() ? Theme.accent : Theme.surfaceHi)
+            .height(40)
+            .width(64)
+            .enabled(this.canSend())
+            .margin({ left: Theme.gapSm })
+            .onClick(() => {
+              this.submit();
+            })
           Button('停止')
             .fontSize(Theme.fontSmall)
             .fontColor(Theme.text)
             .backgroundColor(Theme.danger)
             .height(40)
-            .width(64)
-            .margin({ left: Theme.gapSm })
+            .width(56)
+            .margin({ left: 6 })
             .onClick(() => {
               this.onStop();
             })

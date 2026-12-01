@@ -181,21 +181,55 @@ async function main() {
     }
   }
 
-  // ── 4. 收尾：吊销测试设备 ────────────────────────────────
+  // ── 5. 收尾：吊销测试设备 ────────────────────────────────
   if (KEEP) {
     console.log(`  保留测试设备 ${inner.deviceId}（凭据见 ${DEVICE_FILE}）`)
   } else {
+    // 优先走手机侧端点 —— App 的「解绑」用的就是这条；
+    // 需要空 body 的签名请求（canonical 第 7 段 = sha256('')），正好覆盖 GET/POST 之外的那一支。
+    let revoked = false
     try {
-      const r = await fetch(BASE + '/api/relay/devices/revoke', {
-        method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ deviceId: inner.deviceId }),
-      })
-      const t = await r.text()
-      ok(`已吊销测试设备 ${inner.deviceId}：${t.slice(0, 80)}`)
-      if (fs.existsSync(DEVICE_FILE)) fs.unlinkSync(DEVICE_FILE)
+      const { headers, bodyText } = signedHeaders('POST', '/api/mobile/v1/device-credential/revoke', '', '')
+      const res = await fetch(BASE + '/api/mobile/v1/device-credential/revoke', { method: 'POST', headers, body: bodyText || undefined })
+      const text = await res.text()
+      if (res.status === 200) {
+        ok(`POST /device-credential/revoke → 200（App 自解绑走的就是这条）：${text.slice(0, 120)}`)
+        revoked = true
+      } else {
+        let why = text.slice(0, 200)
+        try {
+          const env = JSON.parse(text)
+          if (env.c && env.n) {
+            why = openSealed(keys.down, Buffer.concat([Buffer.from(env.n, 'base64url'), Buffer.from(env.c, 'base64')]),
+              `v2|down|POST|/api/mobile/v1/device-credential/revoke|${headers['x-dsh-ts']}|${headers['x-dsh-nonce']}`).toString('utf8')
+          }
+        } catch (e) { /* 解不开就打密文 */ }
+        // 已知宿主缺陷：插件 impl.js:42 从 lib/routes/mobile-api.js 解构 dropVoiceDeviceStreams，
+        // 但那个函数其实导出在 lib/mobile/voice/routes.js —— 于是这条端点和「全部撤销」都 500。
+        // 不是客户端问题，标 WARN 不标 FAIL，等插件修好后这里会自动转 PASS。
+        if (why.includes('dropVoiceDeviceStreams')) {
+          console.log(`  WARN  POST /device-credential/revoke → ${res.status}：宿主侧缺陷（${why.slice(0, 160)}）`)
+        } else {
+          bad(`POST /device-credential/revoke 未通过 ${res.status}：${why.slice(0, 300)}`)
+        }
+      }
     } catch (e) {
-      console.log('  注意：吊销测试设备失败（请在电脑端「已配对设备」里手动移除）：' + e.message)
+      bad('POST /device-credential/revoke 抛错：' + e.message)
     }
+    if (!revoked) {
+      // 兜底：本机面板接口（不给设备凭据也能撤），保证测试设备不留残骸。
+      try {
+        const r = await fetch(BASE + '/api/relay/devices/revoke', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ deviceId: inner.deviceId }),
+        })
+        const t = await r.text()
+        ok(`兜底吊销（面板接口）：${t.slice(0, 80)}`)
+      } catch (e) {
+        console.log('  注意：吊销测试设备失败（请在电脑端「已配对设备」里手动移除）：' + e.message)
+      }
+    }
+    if (fs.existsSync(DEVICE_FILE)) fs.unlinkSync(DEVICE_FILE)
   }
   console.log(process.exitCode ? '\n结果：存在失败项' : '\n结果：全部通过')
 }

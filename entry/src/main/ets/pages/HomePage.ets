@@ -5,6 +5,7 @@ import { Logger } from '../common/Logger';
 import { SessionRow, SessionsPage } from '../model/Session';
 import { HostProfile } from '../model/Host';
 import { SessionTile } from '../components/SessionTile';
+import { Permission, PermissionDenial } from '../service/Permission';
 import { HostPickerSheet } from '../components/HostPickerSheet';
 
 const TAG = 'HomePage';
@@ -32,6 +33,10 @@ function toast(message: string): void {
 }
 
 function errorText(err: Object): string {
+  const denial: PermissionDenial | undefined = Permission.fromError(err);
+  if (denial !== undefined) {
+    return Permission.explain(denial);
+  }
   if (err instanceof Error) {
     const text: string = err.message;
     return text.length > 0 ? text : '未知错误';
@@ -103,11 +108,28 @@ export struct HomePage {
   @State hostTitles: string[] = [];
   @State hostIds: string[] = [];
   @State hostSheetVisible: boolean = false;
+  /** 首页一级菜单：工作区 / 模型 / 定时任务 / 连接。 */
+  @State homeMenu: boolean = false;
 
   // 新建会话
   @State showNew: boolean = false;
   @State cwdInput: string = FALLBACK_CWD;
   @State creating: boolean = false;
+
+  // 搜索（宿主 /session/search）
+  @State searchMode: boolean = false;
+  @State query: string = '';
+  @State searchRows: SessionRow[] = [];
+  @State searchBusy: boolean = false;
+
+  // 会话操作面板
+  @State actionSheet: boolean = false;
+  @State sheetId: string = '';
+  @State sheetTitle: string = '';
+  @State sheetPinned: boolean = false;
+  @State busyAction: boolean = false;
+  @State renameMode: boolean = false;
+  @State renameInput: string = '';
 
   @State nowMs: number = Date.now();
 
@@ -116,6 +138,7 @@ export struct HomePage {
   private lastLoadAt: number = 0;
   private inFlight: boolean = false;
   private cwdDefault: string = FALLBACK_CWD;
+  private searchTimer: number = -1;
 
   // ------------------------------------------------------------ 生命周期
 
@@ -330,6 +353,174 @@ export struct HomePage {
     }
   }
 
+  // ------------------------------------------------------------ 搜索
+
+  private toggleSearch(): void {
+    this.searchMode = !this.searchMode;
+    if (!this.searchMode) {
+      this.query = '';
+      this.searchRows = [];
+      this.searchBusy = false;
+      if (this.searchTimer !== -1) {
+        clearTimeout(this.searchTimer);
+        this.searchTimer = -1;
+      }
+    }
+  }
+
+  private onQueryChange(value: string): void {
+    this.query = value;
+    if (this.searchTimer !== -1) {
+      clearTimeout(this.searchTimer);
+      this.searchTimer = -1;
+    }
+    this.searchTimer = setTimeout(() => {
+      this.runSearch();
+    }, 320);
+  }
+
+  private async runSearch(): Promise<void> {
+    const keyword = this.query.trim();
+    if (keyword.length === 0) {
+      this.searchRows = [];
+      this.searchBusy = false;
+      return;
+    }
+    const api = appState.api;
+    if (api === undefined) {
+      return;
+    }
+    this.searchBusy = true;
+    try {
+      const page = await api.search(keyword);
+      if (this.query.trim() === keyword) {
+        this.searchRows = page.items;
+      }
+    } catch (err) {
+      this.error = `搜索失败：${err instanceof Error ? err.message : String(err)}`;
+    } finally {
+      this.searchBusy = false;
+    }
+  }
+
+  // ------------------------------------------------------------ 会话操作
+
+  private openActions(row: SessionRow): void {
+    if (this.busyAction) {
+      return;
+    }
+    this.sheetId = row.sessionId;
+    this.sheetTitle = row.title;
+    this.sheetPinned = row.pinned;
+    this.actionSheet = true;
+  }
+
+  private closeActions(): void {
+    this.actionSheet = false;
+    this.busyAction = false;
+  }
+
+  private reloadAfterMutation(): void {
+    this.lastLoadAt = 0;
+    this.load(true);
+    if (this.searchMode && this.query.trim().length > 0) {
+      this.runSearch();
+    }
+  }
+
+  private doRename(): void {
+    const title = this.renameInput.trim();
+    const api = appState.api;
+    if (api === undefined || this.sheetId.length === 0) {
+      return;
+    }
+    if (title.length === 0) {
+      toast('标题不能为空');
+      return;
+    }
+    this.busyAction = true;
+    api.rename(this.sheetId, title).then(() => {
+      this.renameMode = false;
+      this.busyAction = false;
+      this.reloadAfterMutation();
+      toast('已改名');
+    }).catch((err: Error) => {
+      this.busyAction = false;
+      toast(`改名失败：${err.message}`);
+    });
+  }
+
+  private doFork(): void {
+    const api = appState.api;
+    if (api === undefined) {
+      return;
+    }
+    this.busyAction = true;
+    api.fork(this.sheetId, 0).then((newId: string) => {
+      this.busyAction = false;
+      this.actionSheet = false;
+      this.reloadAfterMutation();
+      if (newId.length > 0) {
+        toast('已分出分支会话');
+      }
+    }).catch((err: Error) => {
+      this.busyAction = false;
+      toast(`分支失败：${err.message}`);
+    });
+  }
+
+  private doPin(): void {
+    const api = appState.api;
+    if (api === undefined) {
+      return;
+    }
+    const next = !this.sheetPinned;
+    this.busyAction = true;
+    api.pinSession(this.sheetId, next).then(() => {
+      this.busyAction = false;
+      this.actionSheet = false;
+      this.reloadAfterMutation();
+      toast(next ? '已置顶' : '已取消置顶');
+    }).catch((err: Error) => {
+      this.busyAction = false;
+      toast(`置顶失败：${err.message}`);
+    });
+  }
+
+  private doArchive(): void {
+    const api = appState.api;
+    if (api === undefined) {
+      return;
+    }
+    this.busyAction = true;
+    api.archiveSession(this.sheetId, true).then(() => {
+      this.busyAction = false;
+      this.actionSheet = false;
+      this.reloadAfterMutation();
+      toast('已归档，可在「归档」里找回');
+    }).catch((err: Error) => {
+      this.busyAction = false;
+      toast(`归档失败：${err.message}`);
+    });
+  }
+
+  private doUnarchive(): void {
+    const api = appState.api;
+    if (api === undefined) {
+      return;
+    }
+    this.busyAction = true;
+    api.unarchiveSession(this.sheetId).then(() => {
+      this.busyAction = false;
+      this.actionSheet = false;
+      this.reloadAfterMutation();
+      toast('已取消归档');
+    }).catch((err: Error) => {
+      this.busyAction = false;
+      toast(`取消归档失败：${err.message}`);
+    });
+  }
+
   private pickHost(instanceId: string): void {
     this.hostSheetVisible = false;
     if (instanceId.length === 0 || instanceId === appState.activeInstanceId) {
@@ -385,6 +576,20 @@ export struct HomePage {
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
 
+      Text('☰')
+        .fontSize(20)
+        .fontColor(Theme.textDim)
+        .padding(8)
+        .onClick(() => {
+          this.homeMenu = true;
+        })
+      Text('🔍')
+        .fontSize(18)
+        .fontColor(this.searchMode ? Theme.accent : Theme.textDim)
+        .padding(8)
+        .onClick(() => {
+          this.toggleSearch();
+        })
       Text('⚙')
         .fontSize(22)
         .fontColor(Theme.textDim)
@@ -396,6 +601,48 @@ export struct HomePage {
     .width('100%')
     .alignItems(VerticalAlign.Center)
     .padding({ left: Theme.gutter, right: Theme.gutter, top: 10, bottom: 6 })
+  }
+
+  /** 当前要渲染的行：搜索态用搜索结果，否则用会话列表。 */
+  private displayRows(): SessionRow[] {
+    if (this.searchMode && this.query.trim().length > 0) {
+      return this.searchRows;
+    }
+    return this.rows;
+  }
+
+  @Builder
+  searchBar() {
+    Row() {
+      TextInput({ text: this.query, placeholder: '搜索会话标题与正文' })
+        .layoutWeight(1)
+        .height(40)
+        .backgroundColor(Theme.surfaceHi)
+        .fontColor(Theme.text)
+        .placeholderColor(Theme.textFaint)
+        .borderRadius(18)
+        .padding({ left: 14, right: 14 })
+        .onChange((value: string) => {
+          this.onQueryChange(value);
+        })
+      if (this.searchBusy) {
+        LoadingProgress()
+          .width(18)
+          .height(18)
+          .color(Theme.accent)
+          .margin({ left: 8 })
+      }
+      Text('取消')
+        .fontSize(Theme.fontSmall)
+        .fontColor(Theme.accent)
+        .padding({ left: 10, right: 2, top: 8, bottom: 8 })
+        .onClick(() => {
+          this.toggleSearch();
+        })
+    }
+    .width('100%')
+    .alignItems(VerticalAlign.Center)
+    .padding({ left: Theme.gutter, right: Theme.gutter, bottom: 6 })
   }
 
   @Builder
@@ -497,7 +744,9 @@ export struct HomePage {
     Column() {
       Text('🗂')
         .fontSize(36)
-      Text(this.archived ? '还没有归档的会话' : '还没有会话，去电脑上开一个吧')
+      Text(this.searchMode && this.query.trim().length > 0
+        ? '没有匹配的会话'
+        : (this.archived ? '还没有归档的会话' : '还没有会话，去电脑上开一个吧'))
         .fontSize(Theme.fontSmall)
         .fontColor(Theme.textDim)
         .margin({ top: 10 })
@@ -511,13 +760,14 @@ export struct HomePage {
   listView() {
     Refresh({ refreshing: $$this.refreshing }) {
       Column() {
-        if (this.rows.length === 0) {
+        if (this.displayRows().length === 0) {
           this.emptyView()
         } else {
           List({ space: Theme.gapSm }) {
-            ForEach(this.rows, (row: SessionRow) => {
+            ForEach(this.displayRows(), (row: SessionRow) => {
               ListItem() {
-                SessionTile({
+                Column() {
+                  SessionTile({
                   sessionId: row.sessionId,
                   title: row.title,
                   previewRole: row.previewRole,
@@ -527,10 +777,15 @@ export struct HomePage {
                   pendingText: row.pendingInteraction,
                   pinned: row.pinned,
                   lastError: row.lastError,
-                  onSelect: (sessionId: string) => {
-                    this.openChat(sessionId);
-                  }
-                })
+                    onSelect: (sessionId: string) => {
+                      this.openChat(sessionId);
+                    }
+                  })
+                }
+                .width('100%')
+                .gesture(LongPressGesture({ repeat: false }).onAction(() => {
+                  this.openActions(row);
+                }))
               }
             }, (row: SessionRow) => `${row.sessionId}|${row.updatedAt}|${row.title}|${row.running}|${row.pendingInteraction}|${row.lastError}`)
           }
@@ -548,6 +803,214 @@ export struct HomePage {
       this.load(true);
     })
     .layoutWeight(1)
+  }
+
+  @Builder
+  actionSheetView() {
+    Stack({ alignContent: Alignment.Bottom }) {
+      Column()
+        .width('100%')
+        .height('100%')
+        .backgroundColor('#B3000000')
+        .onClick(() => {
+          this.closeActions();
+        })
+
+      Column() {
+        Text(this.sheetTitle.length > 0 ? this.sheetTitle : '会话操作')
+          .fontSize(Theme.fontBody)
+          .fontColor(Theme.text)
+          .fontWeight(FontWeight.Medium)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .width('100%')
+        Text(this.sheetId)
+          .fontSize(Theme.fontTiny)
+          .fontColor(Theme.textFaint)
+          .maxLines(1)
+          .width('100%')
+          .margin({ top: 4 })
+
+        this.actionRow('改名', () => {
+          this.renameInput = this.sheetTitle;
+          this.actionSheet = false;
+          this.renameMode = true;
+        })
+        this.actionRow('分出分支会话', () => {
+          this.doFork();
+        })
+        this.actionRow(this.sheetPinned ? '取消置顶' : '置顶', () => {
+          this.doPin();
+        })
+        if (this.archived) {
+          this.actionRow('取消归档', () => {
+            this.doUnarchive();
+          })
+        } else {
+          this.actionRow('归档（从列表隐藏）', () => {
+            this.doArchive();
+          })
+        }
+        Row() {
+          Button('取消')
+            .layoutWeight(1)
+            .type(ButtonType.Capsule)
+            .backgroundColor(Theme.surfaceHi)
+            .fontColor(Theme.textDim)
+            .onClick(() => {
+              this.closeActions();
+            })
+        }
+        .width('100%')
+        .margin({ top: 14 })
+      }
+      .width('100%')
+      .alignItems(HorizontalAlign.Start)
+      .padding({ left: Theme.gutter, right: Theme.gutter, top: 18, bottom: 24 })
+      .backgroundColor(Theme.surfaceAlt)
+      .borderRadius({ topLeft: Theme.radius, topRight: Theme.radius })
+    }
+    .width('100%')
+    .height('100%')
+  }
+
+  @Builder
+  actionRow(label: string, action: () => void) {
+    Text(label)
+      .fontSize(Theme.fontBody)
+      .fontColor(Theme.text)
+      .width('100%')
+      .padding({ top: 14, bottom: 14 })
+      .onClick(() => {
+        if (!this.busyAction) {
+          action();
+        }
+      })
+  }
+
+  @Builder
+  homeMenuSheet() {
+    Stack({ alignContent: Alignment.Bottom }) {
+      Column()
+        .width('100%')
+        .height('100%')
+        .backgroundColor('#B3000000')
+        .onClick(() => {
+          this.homeMenu = false;
+        })
+
+      Column() {
+        Text('工具')
+          .fontSize(Theme.fontTitle)
+          .fontColor(Theme.text)
+          .fontWeight(FontWeight.Medium)
+        Text('这些能力在电脑端也要开着，手机这边才有数据。')
+          .fontSize(Theme.fontTiny)
+          .fontColor(Theme.textFaint)
+          .margin({ top: 4, bottom: 6 })
+        Divider().color(Theme.divider)
+        this.actionRow('工作区', () => {
+          this.homeMenu = false;
+          this.nav.pushPathByName('workspaces', '');
+        })
+        Divider().color(Theme.divider)
+        this.actionRow('模型与渠道', () => {
+          this.homeMenu = false;
+          this.nav.pushPathByName('models', '');
+        })
+        Divider().color(Theme.divider)
+        this.actionRow('定时任务', () => {
+          this.homeMenu = false;
+          this.nav.pushPathByName('schedules', '');
+        })
+        Divider().color(Theme.divider)
+        this.actionRow('Git', () => {
+          this.homeMenu = false;
+          this.nav.pushPathByName('git', '');
+        })
+        Divider().color(Theme.divider)
+        this.actionRow('连接线路与设置', () => {
+          this.homeMenu = false;
+          this.openSettings();
+        })
+        Divider().color(Theme.divider)
+        Button('取消')
+          .width('100%')
+          .type(ButtonType.Capsule)
+          .backgroundColor(Theme.surfaceHi)
+          .fontColor(Theme.textDim)
+          .margin({ top: 14 })
+          .onClick(() => {
+            this.homeMenu = false;
+          })
+      }
+      .width('100%')
+      .alignItems(HorizontalAlign.Start)
+      .padding({ left: Theme.gutter, right: Theme.gutter, top: 18, bottom: 28 })
+      .backgroundColor(Theme.surfaceAlt)
+      .borderRadius({ topLeft: Theme.radius, topRight: Theme.radius })
+    }
+    .width('100%')
+    .height('100%')
+  }
+
+  @Builder
+  renameSheet() {
+    Stack({ alignContent: Alignment.Bottom }) {
+      Column()
+        .width('100%')
+        .height('100%')
+        .backgroundColor('#B3000000')
+        .onClick(() => {
+          this.renameMode = false;
+        })
+
+      Column() {
+        Text('改会话名')
+          .fontSize(Theme.fontTitle)
+          .fontColor(Theme.text)
+          .fontWeight(FontWeight.Medium)
+        TextInput({ text: this.renameInput, placeholder: '新的标题' })
+          .height(44)
+          .margin({ top: 12 })
+          .backgroundColor(Theme.surfaceHi)
+          .fontColor(Theme.text)
+          .placeholderColor(Theme.textFaint)
+          .borderRadius(Theme.radiusSm)
+          .onChange((value: string) => {
+            this.renameInput = value;
+          })
+        Row() {
+          Button('取消')
+            .layoutWeight(1)
+            .type(ButtonType.Capsule)
+            .backgroundColor(Theme.surfaceHi)
+            .fontColor(Theme.textDim)
+            .onClick(() => {
+              this.renameMode = false;
+            })
+          Button(this.busyAction ? '保存中…' : '保存')
+            .layoutWeight(1)
+            .type(ButtonType.Capsule)
+            .backgroundColor(Theme.accent)
+            .fontColor(Theme.accentText)
+            .margin({ left: 10 })
+            .enabled(!this.busyAction)
+            .onClick(() => {
+              this.doRename();
+            })
+        }
+        .width('100%')
+        .margin({ top: 16 })
+      }
+      .width('100%')
+      .alignItems(HorizontalAlign.Start)
+      .padding({ left: Theme.gutter, right: Theme.gutter, top: 18, bottom: 28 })
+      .backgroundColor(Theme.surfaceAlt)
+      .borderRadius({ topLeft: Theme.radius, topRight: Theme.radius })
+    }
+    .width('100%')
+    .height('100%')
   }
 
   @Builder
@@ -617,6 +1080,9 @@ export struct HomePage {
     Stack() {
       Column() {
         this.topBar()
+        if (this.searchMode) {
+          this.searchBar()
+        }
         this.statsBar()
         if (this.error.length > 0) {
           Text(this.error)
@@ -642,6 +1108,18 @@ export struct HomePage {
 
       if (this.showNew) {
         this.newSessionSheet()
+      }
+
+      if (this.actionSheet) {
+        this.actionSheetView()
+      }
+
+      if (this.renameMode) {
+        this.renameSheet()
+      }
+
+      if (this.homeMenu) {
+        this.homeMenuSheet()
       }
 
       HostPickerSheet({

@@ -6,6 +6,8 @@ import { Logger } from '../common/Logger';
 import { HostProfile } from '../model/Host';
 import { Parse, StatusInfo } from '../model/Session';
 import { HostStore } from '../store/HostStore';
+import { connectionService, ConnectionSnapshot, RouteCandidate } from '../service/ConnectionService';
+import { Permission, PermissionDenial } from '../service/Permission';
 
 const TAG = 'SettingsPage';
 const DAY_MS: number = 86400000;
@@ -15,6 +17,10 @@ function toast(message: string): void {
 }
 
 function errorText(err: Object): string {
+  const denial: PermissionDenial | undefined = Permission.fromError(err);
+  if (denial !== undefined) {
+    return Permission.explain(denial);
+  }
   if (err instanceof Error) {
     const text: string = err.message;
     return text.length > 0 ? text : '未知错误';
@@ -79,10 +85,20 @@ export struct SettingsPage {
   @State busy: string = '';
   @State version: string = '1.0.0';
   @State nowMs: number = Date.now();
+  /** 连接线路诊断：候选、选中的那条、是否正在探测、以及 /connection-info 的原始错误。 */
+  @State routes: RouteCandidate[] = [];
+  @State bestRoute: string = '';
+  @State probing: boolean = false;
+  @State routeNote: string = '';
 
   aboutToAppear(): void {
     this.reload();
     this.readVersion();
+    this.probeRoutes();
+  }
+
+  aboutToDisappear(): void {
+    connectionService.stop();
   }
 
   // ------------------------------------------------------------ 数据
@@ -201,7 +217,7 @@ export struct SettingsPage {
   private confirmUnbind(instanceId: string, name: string): void {
     AlertDialog.show({
       title: '解绑宿主',
-      message: `解绑「${name}」后需要重新扫码配对，确定吗？`,
+      message: `解绑「${name}」会在电脑端吊销这台设备的凭据，之后需要重新扫码配对，确定吗？`,
       autoCancel: true,
       primaryButton: {
         value: '取消',
@@ -220,10 +236,26 @@ export struct SettingsPage {
 
   private async unbind(instanceId: string): Promise<void> {
     try {
+      // 先让宿主吊销这台设备的凭据（失败只提示，不挡本地解绑）——
+      // 否则电脑端凭据库里还留着一条仍然可用的记录。
+      let revokeReason: string = '';
+      let revoked: boolean = false;
+      const api = appState.api;
+      if (api !== undefined && instanceId === appState.activeInstanceId) {
+        const result = await api.revokeSelf();
+        revoked = result.ok;
+        revokeReason = result.reason;
+      }
       await appState.removeHost(instanceId);
       this.reload();
       this.statusLines = [];
-      toast('已解绑');
+      if (revoked) {
+        toast('已在电脑端吊销并解绑');
+      } else if (revokeReason.length > 0) {
+        toast(`本机已解绑；电脑端凭据没吊销（${revokeReason}），请到电脑端手动移除`);
+      } else {
+        toast('已在本机解绑');
+      }
       if (!appState.hasHost()) {
         this.nav.pop();
       }
@@ -528,6 +560,127 @@ export struct SettingsPage {
     .borderRadius(Theme.radius)
   }
 
+  /** 探测全部候选线路（局域网 → 直连 → IPv6 → 中转），并顺手拉一次 /connection-info。 */
+  probeRoutes(): void {
+    const host: HostProfile | undefined = appState.activeHost();
+    if (host === undefined) {
+      this.routeNote = '还没有配对任何电脑';
+      return;
+    }
+    this.probing = true;
+    this.routeNote = '';
+    connectionService.probe(host).then((snap: ConnectionSnapshot) => {
+      this.routes = snap.candidates;
+      this.bestRoute = snap.bestUrl;
+      this.probing = false;
+      if (snap.bestUrl.length === 0) {
+        this.routeNote = '所有线路都探测失败：确认电脑侧插件在运行、且手机与电脑在同一网络。';
+      }
+      const client = appState.api?.raw;
+      if (client !== undefined) {
+        connectionService.refreshInfo(client).then((more: ConnectionSnapshot) => {
+          this.routes = more.candidates;
+        }).catch((err: Error) => {
+          Logger.warn(TAG, '刷新线路失败：' + err.message);
+        });
+      }
+    }).catch((err: Error) => {
+      this.probing = false;
+      this.routeNote = err.message;
+    });
+  }
+
+  @Builder
+  routeRow(route: RouteCandidate) {
+    Row() {
+      Text(route.ok ? '●' : '○')
+        .fontSize(Theme.fontSmall)
+        .fontColor(route.ok ? Theme.success : Theme.textFaint)
+        .width(22)
+      Column() {
+        Text(route.url)
+          .fontSize(Theme.fontSmall)
+          .fontColor(Theme.text)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+        Text(route.ok
+          ? `${route.transport} · ${route.latencyMs} ms · ${route.source}`
+          : `${route.transport} · ${route.error.length > 0 ? route.error : '不可达'}`)
+          .fontSize(Theme.fontTiny)
+          .fontColor(Theme.textFaint)
+          .margin({ top: 2 })
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+    }
+    .width('100%')
+    .padding({ top: 7, bottom: 7 })
+  }
+
+  @Builder
+  routeCard() {
+    Column() {
+      Row() {
+        Text('连接线路')
+          .fontSize(Theme.fontBody)
+          .fontColor(Theme.text)
+          .layoutWeight(1)
+        if (this.probing) {
+          LoadingProgress()
+            .width(18)
+            .height(18)
+            .color(Theme.accent)
+        } else {
+          Text('重新探测')
+            .fontSize(Theme.fontSmall)
+            .fontColor(Theme.accent)
+            .padding({ left: 8, right: 4, top: 4, bottom: 4 })
+            .onClick(() => {
+              this.probeRoutes();
+            })
+        }
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Center)
+
+      Text('按「局域网 → 直连 → IPv6 → 中转」的顺序并发探测 /health，取最快的一条。')
+        .fontSize(Theme.fontTiny)
+        .fontColor(Theme.textFaint)
+        .margin({ top: 4 })
+
+      if (this.bestRoute.length > 0) {
+        Text(`当前最快：${this.bestRoute}`)
+          .fontSize(Theme.fontTiny)
+          .fontColor(Theme.success)
+          .margin({ top: 6 })
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+      }
+      if (this.routeNote.length > 0) {
+        Text(this.routeNote)
+          .fontSize(Theme.fontTiny)
+          .fontColor(Theme.warn)
+          .margin({ top: 6 })
+      }
+
+      if (this.routes.length === 0 && !this.probing) {
+        Text('点右上角「重新探测」看看手机能拨通哪条线。')
+          .fontSize(Theme.fontTiny)
+          .fontColor(Theme.textFaint)
+          .margin({ top: 8 })
+      } else {
+        ForEach(this.routes, (route: RouteCandidate) => {
+          this.routeRow(route)
+        }, (route: RouteCandidate) => route.url)
+      }
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+    .padding(14)
+    .backgroundColor(Theme.surface)
+    .borderRadius(Theme.radius)
+  }
+
   @Builder
   diagnoseCard() {
     Column() {
@@ -618,6 +771,9 @@ export struct SettingsPage {
 
           this.sectionTitle('已配对宿主')
           this.hostListCard()
+
+          this.sectionTitle('连接线路')
+          this.routeCard()
 
           this.sectionTitle('诊断')
           this.diagnoseCard()

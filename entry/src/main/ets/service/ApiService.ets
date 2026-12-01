@@ -28,11 +28,36 @@ interface SendPayload {
   sessionId: string;
   content: Object[];
   clientMessageId: string;
+  /** 排队（queue）或插话（steer）；空串表示普通发送。 */
+  mode?: string;
+}
+
+/** 只带 sessionId 的通用请求体（置顶 / 取消置顶 / 取消归档）。 */
+interface SessionIdBody {
+  sessionId: string;
+}
+
+/** POST /workspace/archive-session 的请求体。 */
+interface ArchiveBody {
+  sessionId: string;
+  stopActivity?: boolean;
+}
+
+/** GET /session/search 的结果页。 */
+export interface SearchPage {
+  items: SessionRow[];
+  hasMore: boolean;
 }
 
 /** 只带 sessionId 的请求体（stop）。 */
 interface SessionRef {
   sessionId: string;
+}
+
+/** 手机自解绑的结果：宿主侧失败时把原因带回界面，别只说一句「失败了」。 */
+export interface RevokeResult {
+  ok: boolean;
+  reason: string;
 }
 
 /** 已读回执请求体。 */
@@ -109,6 +134,25 @@ export class ApiService {
     return this.client.get(P + '/connection-info');
   }
 
+  /**
+   * 手机自解绑：让宿主把这台设备的凭据吊销掉。
+   * 与本地「解绑」不同 —— 只在手机本地删记录，电脑端凭据库里还留着一条能用的记录。
+   * 失败不抛：解绑流程不该因为断网或宿主侧故障而卡住，把原因回给调用方自行提示。
+   *
+   * 注：dsh-mobile-plugin 0.5.149 上这条端点会 500（`dropVoiceDeviceStreams is not a function`，
+   * 插件 impl.js 从错误的模块里解构了这个函数），属于宿主侧缺陷；等插件修好后这里自动恢复正常。
+   */
+  async revokeSelf(): Promise<RevokeResult> {
+    try {
+      await this.client.post(P + '/device-credential/revoke', null);
+      return { ok: true, reason: '' };
+    } catch (err) {
+      const reason: string = err instanceof Error ? err.message : String(err);
+      Logger.warn(TAG, `自解绑失败：${reason}`);
+      return { ok: false, reason: reason };
+    }
+  }
+
   // ------------------------------------------------------------ 会话列表
 
   /**
@@ -173,7 +217,7 @@ export class ApiService {
   // ------------------------------------------------------------ 发送与轮次
 
   /** 发一条文本消息（content 块数组是宿主唯一接受的新形状）。 */
-  async sendText(sessionId: string, text: string, clientMessageId: string): Promise<Record<string, Object>> {
+  async sendText(sessionId: string, text: string, clientMessageId: string, mode: string = ''): Promise<Record<string, Object>> {
     const block: TextBlock = { type: 'text', text: text };
     const blocks: Object[] = [];
     blocks.push(block);
@@ -182,6 +226,9 @@ export class ApiService {
       content: blocks,
       clientMessageId: clientMessageId
     };
+    if (mode.length > 0) {
+      payload.mode = mode;
+    }
     return this.client.post(P + '/session/send', payload);
   }
 
@@ -313,4 +360,55 @@ export class ApiService {
   async commands(sessionId: string): Promise<Record<string, Object>> {
     return this.client.get(P + '/commands', '?sessionId=' + encodeURIComponent(sessionId));
   }
+
+  // ------------------------------------------------------------ 检索与分支
+
+  /** 搜索会话（标题与正文，宿主侧决定范围）。 */
+  async search(query: string): Promise<SearchPage> {
+    const raw = await this.client.get(P + '/session/search', '?query=' + encodeURIComponent(query));
+    const list = Parse.arr(raw['items']);
+    const rows: SessionRow[] = [];
+    for (let i = 0; i < list.length; i++) {
+      rows.push(Parse.sessionRow(list[i]));
+    }
+    const page: SearchPage = { items: rows, hasMore: Parse.bool(raw['hasMore']) };
+    return page;
+  }
+
+  /** 从某一轮（atSeq）分叉出一个新会话；返回新会话 id。 */
+  async fork(sessionId: string, atSeq: number): Promise<string> {
+    const payload: ForkBody = { sessionId: sessionId };
+    if (atSeq > 0) {
+      payload.atSeq = atSeq;
+    }
+    const raw = await this.client.post(P + '/session/fork', payload);
+    return Parse.str(raw['sessionId']);
+  }
+
+  // ------------------------------------------------------------ 归档与置顶
+
+  /** 归档会话（移动端唯一的「删除会话」语义）。 */
+  async archiveSession(sessionId: string, stopActivity: boolean): Promise<void> {
+    const payload: ArchiveBody = { sessionId: sessionId };
+    if (stopActivity) {
+      payload.stopActivity = true;
+    }
+    await this.client.post(P + '/workspace/archive-session', payload);
+  }
+
+  async unarchiveSession(sessionId: string): Promise<void> {
+    const payload: SessionIdBody = { sessionId: sessionId };
+    await this.client.post(P + '/workspace/unarchive-session', payload);
+  }
+
+  async pinSession(sessionId: string, pinned: boolean): Promise<void> {
+    const payload: SessionIdBody = { sessionId: sessionId };
+    await this.client.post(P + (pinned ? '/workspace/pin-session' : '/workspace/unpin-session'), payload);
+  }
+}
+
+/** POST /session/fork 的请求体。 */
+interface ForkBody {
+  sessionId: string;
+  atSeq?: number;
 }

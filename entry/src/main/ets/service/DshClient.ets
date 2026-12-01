@@ -15,13 +15,22 @@ export class RpcError extends Error {
   status: number;
   code: string;
   serverTime: number;
+  /**
+   * 宿主 `error` 对象的原始 JSON（'' = 这条错误没有结构化字段）。
+   *
+   * 存在的唯一理由：403 `permission-denied` 的 `required` / `granted` 两个字段是
+   * 「这台手机现在被允许做什么」的唯一线索（宿主没有查询当前档位的只读接口），
+   * 而 message 里只有一句中文。留着原文，UI 才能说清是缺哪一位、当前有哪些位。
+   */
+  details: string;
 
-  constructor(message: string, status: number, code: string, serverTime: number) {
+  constructor(message: string, status: number, code: string, serverTime: number, details: string = '') {
     super(message);
     this.name = 'RpcError';
     this.status = status;
     this.code = code;
     this.serverTime = serverTime;
+    this.details = details;
   }
 }
 
@@ -104,7 +113,7 @@ export class DshClient {
           skewRetried = true;
           continue;
         }
-        throw new RpcError(Protocol.errorText(body), response.status, code, 0);
+        throw new RpcError(Protocol.errorText(body), response.status, code, 0, this.refusal(body));
       }
       if (response.status === 400) {
         const body = this.parsePlain(response.body);
@@ -120,7 +129,7 @@ export class DshClient {
           skewRetried = true;
           continue;
         }
-        throw new RpcError(Protocol.errorText(body), 400, code, serverTime);
+        throw new RpcError(Protocol.errorText(body), 400, code, serverTime, this.refusal(body));
       }
       if (response.status === 502 || response.status === 503 || response.status === 504) {
         // 网关的错误与宿主「业务层 5xx」要分开：宿主有时用 502 回一条业务错误
@@ -130,7 +139,7 @@ export class DshClient {
         const errObject = errBody['error'];
         if (errObject !== undefined && errObject !== null && errObject instanceof Object) {
           throw new RpcError(Protocol.errorText(errBody), response.status, Protocol.errorCode(errBody),
-            Protocol.num(errBody['serverTime']));
+            Protocol.num(errBody['serverTime']), this.refusal(errBody));
         }
         lastTransient = `HTTP ${response.status}`;
         if (this.switchBase()) {
@@ -141,7 +150,7 @@ export class DshClient {
       }
       if (response.status !== 200) {
         const body = this.parsePlain(response.body);
-        throw new RpcError(Protocol.errorText(body), response.status, `http-${response.status}`, 0);
+        throw new RpcError(Protocol.errorText(body), response.status, `http-${response.status}`, 0, this.refusal(body));
       }
       return this.openPayload(method, signedPath, ts, nonce, response.body);
     }
@@ -156,7 +165,7 @@ export class DshClient {
       const plain = Protocol.openResponse(this.keys, method, path, ts, nonce, bodyText);
       const obj = JSON.parse(plain) as Record<string, Object>;
       if (obj['ok'] === false) {
-        throw new RpcError(Protocol.errorText(obj), 200, Protocol.errorCode(obj), Protocol.num(obj['serverTime']));
+        throw new RpcError(Protocol.errorText(obj), 200, Protocol.errorCode(obj), Protocol.num(obj['serverTime']), this.refusal(obj));
       }
       return obj;
     }
@@ -171,15 +180,21 @@ export class DshClient {
     }
     // 没有信封：只接受错误体，正常业务响应必须加密。
     if (outer['ok'] === false) {
-      throw new RpcError(Protocol.errorText(outer), 200, Protocol.errorCode(outer), 0);
+      throw new RpcError(Protocol.errorText(outer), 200, Protocol.errorCode(outer), 0, this.refusal(outer));
     }
     return outer;
   }
 
-  private parsePlain(text: string): Record<string, Object> {
-    if (text.length === 0) {
-      return {} as Record<string, Object>;
+  /** 宿主 `error` 对象的原始 JSON；没有结构化 error 时给 ''。 */
+  private refusal(body: Record<string, Object>): string {
+    const raw: Object | undefined = body['error'];
+    if (raw === undefined || raw === null || !(raw instanceof Object)) {
+      return '';
     }
+    return JSON.stringify(raw);
+  }
+
+  private parsePlain(text: string): Record<string, Object> {
     try {
       const parsed = JSON.parse(text) as Record<string, Object>;
       return parsed === null ? {} as Record<string, Object> : parsed;
