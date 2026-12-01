@@ -1,5 +1,7 @@
 import { cryptoFramework } from '@kit.CryptoArchitectureKit';
+import { BusinessError } from '@kit.BasicServicesKit';
 import { Bytes } from './Bytes';
+import { Logger } from '../common/Logger';
 
 /**
  * 加密原语：HKDF-SHA256、AES-256-GCM、HMAC-SHA256、SHA-256、随机数。
@@ -19,10 +21,24 @@ export class Crypto {
   }
 
   static sha256(data: Uint8Array): Uint8Array {
+    // 真机实测：md.updateSync 不接受长度为 0 的数组（报 17630001 crypto operation error），
+    // 而空 body 的请求正好要算 sha256('')，所以这里查表返回空串的标准摘要。
+    if (Crypto.blank(data) || data.length === 0) {
+      return Bytes.fromHex(Crypto.SHA256_EMPTY);
+    }
     let md: cryptoFramework.Md = cryptoFramework.createMd('SHA256');
     let input: cryptoFramework.DataBlob = { data: data };
     md.updateSync(input);
     return md.digestSync().data;
+  }
+
+  /** 空输入的 SHA-256（标准值，与 openssl 对空串的结果一致） */
+  private static readonly SHA256_EMPTY: string =
+    'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
+
+  /** 空值防护：真机上编码器在空输入时可能返回 undefined，统一在这里挡一层 */
+  private static blank(v: Object): boolean {
+    return v === undefined || v === null;
   }
 
   /**
@@ -87,6 +103,16 @@ export class Crypto {
     }
     let body: Uint8Array = sealed.slice(0, sealed.length - Crypto.GCM_TAG_LEN);
     let tag: Uint8Array = sealed.slice(sealed.length - Crypto.GCM_TAG_LEN);
+    if (body.length === 0) {
+      // 真机实测：空密文时 doFinalSync 返回 null，读 .data 会抛
+      // "Cannot read property data of null"。GCM 下空明文的密文就是 tag 本身，
+      // 所以改用「重新加密空串、逐字节比对 tag」来验认证标签。
+      let expect: Uint8Array = Crypto.aesGcmEncrypt(key, nonce, new Uint8Array(0), aad);
+      if (!Bytes.equal(expect, sealed)) {
+        throw new Error('认证失败：密文被篡改');
+      }
+      return new Uint8Array(0);
+    }
     let cipher: cryptoFramework.Cipher = cryptoFramework.createCipher('AES256|GCM|NoPadding');
     let params: cryptoFramework.GcmParamsSpec = {
       algName: 'GcmParamsSpec',

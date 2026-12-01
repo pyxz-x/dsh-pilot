@@ -43,12 +43,6 @@ interface ArchiveBody {
   stopActivity?: boolean;
 }
 
-/** GET /session/search 的结果页。 */
-export interface SearchPage {
-  items: SessionRow[];
-  hasMore: boolean;
-}
-
 /** 只带 sessionId 的请求体（stop）。 */
 interface SessionRef {
   sessionId: string;
@@ -361,19 +355,7 @@ export class ApiService {
     return this.client.get(P + '/commands', '?sessionId=' + encodeURIComponent(sessionId));
   }
 
-  // ------------------------------------------------------------ 检索与分支
-
-  /** 搜索会话（标题与正文，宿主侧决定范围）。 */
-  async search(query: string): Promise<SearchPage> {
-    const raw = await this.client.get(P + '/session/search', '?query=' + encodeURIComponent(query));
-    const list = Parse.arr(raw['items']);
-    const rows: SessionRow[] = [];
-    for (let i = 0; i < list.length; i++) {
-      rows.push(Parse.sessionRow(list[i]));
-    }
-    const page: SearchPage = { items: rows, hasMore: Parse.bool(raw['hasMore']) };
-    return page;
-  }
+  // ------------------------------------------------------------ 分支
 
   /** 从某一轮（atSeq）分叉出一个新会话；返回新会话 id。 */
   async fork(sessionId: string, atSeq: number): Promise<string> {

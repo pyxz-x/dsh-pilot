@@ -1,4 +1,4 @@
-# HarmonyOS Design 合规清单（dsh_remote 专用）
+# HarmonyOS Design 合规清单（DSH Pilot 专用）
 
 **用途**：把「符合鸿蒙 UI 设计理念」从形容词变成可判定、可验证、带数值的条目。每条规则要么给官方原文数值，要么明确标注「官方未给数值 / 业界惯例」，不允许把惯例写成规范。适用于本工程 `G:\DevEcoStudioProjects\dsh_remote`（HarmonyOS NEXT / ArkTS，targetSdkVersion 26.0.0，compatibleSdkVersion 6.1.1(24)）的评审、改造与回归。
 

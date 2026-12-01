@@ -40,7 +40,7 @@ function openSealed(key, sealed, aad) {
 }
 
 async function main() {
-  if (!fs.existsSync(RELAY_FILE)) throw new Error('找不到 ' + RELAY_FILE + '（先在这台电脑上启用 DSH 遥控）')
+  if (!fs.existsSync(RELAY_FILE)) throw new Error('找不到 ' + RELAY_FILE + '（先在电脑上打开插件「移动端」并启用）')
   const relay = JSON.parse(fs.readFileSync(RELAY_FILE, 'utf8'))
   const instanceId = relay.instanceId
   console.log(`宿主 ${relay.name || instanceId} · ${BASE}`)

@@ -21,6 +21,8 @@ import {
   Parse,
   QuestionCard,
   QuestionItem,
+  SessionRow,
+  SessionsPage,
   StepInfo,
   ITEM_COMMAND,
   ITEM_COMPACTION,
@@ -102,6 +104,12 @@ export struct ChatPage {
   @State menuOpen: boolean = false;
   @State models: ModelChoice[] = [];
   @State lastBeatAt: number = 0;
+
+  // 左侧会话抽屉（SideBarContainer.showSideBar）
+  @State drawerOpen: boolean = false;
+  @State drawerRows: SessionRow[] = [];
+  private drawerLoading: boolean = false;
+  private drawerLoaded: boolean = false;
 
   // ---- 非渲染态
   private handle: StreamHandle | undefined = undefined;
@@ -706,6 +714,167 @@ export struct ChatPage {
 
   // ------------------------------------------------------------ 视图
 
+  // ------------------------------------------------------------ 左侧会话抽屉
+
+  private toggleDrawer(): void {
+    const next: boolean = !this.drawerOpen;
+    animateTo({ duration: Theme.motionBase, curve: Curve.FastOutSlowIn }, () => {
+      this.drawerOpen = next;
+    });
+    if (next && !this.drawerLoaded) {
+      this.loadDrawerRows();
+    }
+  }
+
+  private closeDrawer(): void {
+    if (!this.drawerOpen) {
+      return;
+    }
+    animateTo({ duration: Theme.motionFast, curve: Curve.FastOutSlowIn }, () => {
+      this.drawerOpen = false;
+    });
+  }
+
+  /** 抽屉第一次展开时才拉会话列表：进来只发一条请求。 */
+  private async loadDrawerRows(): Promise<void> {
+    const api = appState.api;
+    if (api === undefined || this.drawerLoading) {
+      return;
+    }
+    this.drawerLoading = true;
+    try {
+      const page: SessionsPage = await api.sessions(false, 0, 30);
+      this.drawerRows = page.items.filter((row: SessionRow): boolean => row.parentSessionId.length === 0);
+      this.drawerLoaded = true;
+    } catch (err) {
+      Logger.warn(TAG, `抽屉里的会话列表拉取失败：${errorText(err)}`);
+    } finally {
+      this.drawerLoading = false;
+    }
+  }
+
+  /** 换成另一个会话：整页替换，避免返回时还要一层层退。 */
+  private openSession(row: SessionRow): void {
+    this.closeDrawer();
+    if (row.sessionId === this.sessionId) {
+      return;
+    }
+    this.nav.replacePathByName('chat', { sessionId: row.sessionId, title: row.title });
+  }
+
+  @Builder
+  drawerSessionRow(row: SessionRow) {
+    Column() {
+      Row() {
+        if (row.running) {
+          Circle()
+            .width(8)
+            .height(8)
+            .fill(Theme.accent)
+            .margin({ right: 6 })
+        }
+        Text(row.title.length > 0 ? row.title : '未命名会话')
+          .fontSize(Theme.fontBody)
+          .fontColor(row.sessionId === this.sessionId ? Theme.accent : Theme.text)
+          .fontWeight(row.sessionId === this.sessionId ? FontWeight.Medium : FontWeight.Normal)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .layoutWeight(1)
+      }
+      .width('100%')
+
+      if (row.previewText.length > 0) {
+        Text(row.previewText)
+          .fontSize(Theme.fontTiny)
+          .fontColor(Theme.textFaint)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .width('100%')
+          .margin({ top: 2 })
+      }
+    }
+    .width('100%')
+    .constraintSize({ minHeight: Theme.rowHeight })
+    .justifyContent(FlexAlign.Center)
+    .alignItems(HorizontalAlign.Start)
+    .stateStyles({ pressed: { .opacity(0.6) } })
+    .onClick(() => {
+      this.openSession(row);
+    })
+  }
+
+  @Builder
+  drawerPane() {
+    Column() {
+      Row() {
+        Text('会话')
+          .fontSize(Theme.fontTitle)
+          .fontColor(Theme.text)
+          .fontWeight(FontWeight.Medium)
+          .layoutWeight(1)
+        SymbolGlyph(Icons.close)
+          .fontSize(Theme.iconSizeSm)
+          .fontColor([Theme.textDim])
+          .width(Theme.touchTarget)
+          .height(Theme.touchTarget)
+          .accessibilityText('收起会话列表')
+          .stateStyles({ pressed: { .opacity(0.6) } })
+          .onClick(() => {
+            this.closeDrawer();
+          })
+      }
+      .width('100%')
+      .height(Theme.topBarHeight)
+      .alignItems(VerticalAlign.Center)
+
+      Text(this.drawerRows.length > 0 ? `共 ${this.drawerRows.length} 个会话` : '正在加载会话…')
+        .fontSize(Theme.fontTiny)
+        .fontColor(Theme.textFaint)
+        .width('100%')
+        .padding({ bottom: Theme.gapSm })
+
+      Divider().color(Theme.divider).strokeWidth(0.5)
+
+      List() {
+        ForEach(this.drawerRows, (row: SessionRow) => {
+          ListItem() {
+            this.drawerSessionRow(row)
+          }
+        }, (row: SessionRow) => row.sessionId)
+      }
+      .layoutWeight(1)
+      .width('100%')
+      .edgeEffect(EdgeEffect.Spring)
+      .scrollBar(BarState.Off)
+
+      Divider().color(Theme.divider).strokeWidth(0.5)
+
+      Row() {
+        SymbolGlyph(Icons.back)
+          .fontSize(Theme.iconSize)
+          .fontColor([Theme.textDim])
+          .width(Theme.touchTarget)
+          .height(Theme.touchTarget)
+        Text('返回会话列表')
+          .fontSize(Theme.fontBody)
+          .fontColor(Theme.text)
+          .layoutWeight(1)
+      }
+      .width('100%')
+      .height(Theme.rowHeight)
+      .alignItems(VerticalAlign.Center)
+      .stateStyles({ pressed: { .opacity(0.6) } })
+      .onClick(() => {
+        this.closeDrawer();
+        this.nav.pop();
+      })
+    }
+    .width('100%')
+    .height('100%')
+    .padding({ left: Theme.gutter, right: Theme.gutter, top: Theme.gapSm })
+    .backgroundColor(Theme.surface)
+  }
+
   @Builder
   topBar() {
     Row() {
@@ -718,6 +887,16 @@ export struct ChatPage {
         .stateStyles({ pressed: { .opacity(0.6) } })
         .onClick(() => {
           this.nav.pop();
+        })
+      SymbolGlyph(Icons.menu)
+        .fontSize(Theme.iconSize)
+        .fontColor([this.drawerOpen ? Theme.accent : Theme.text])
+        .width(Theme.touchTarget)
+        .height(Theme.touchTarget)
+        .accessibilityText(this.drawerOpen ? '收起会话列表' : '打开会话列表')
+        .stateStyles({ pressed: { .opacity(0.6) } })
+        .onClick(() => {
+          this.toggleDrawer();
         })
       Column() {
         Text(this.title.length > 0 ? this.title : '会话')
@@ -1103,7 +1282,10 @@ export struct ChatPage {
   }
 
   build() {
-    Stack() {
+    SideBarContainer(SideBarContainerType.Overlay) {
+      this.drawerPane()
+
+      Stack() {
       // 背景层：铺满到状态栏 / 手势条下面，内容自身保持默认安全区避让。
       Column()
         .width('100%')
@@ -1131,6 +1313,16 @@ export struct ChatPage {
       }
       .width('100%')
       .height('100%')
+
+      if (this.drawerOpen) {
+        Column()
+          .width('100%')
+          .height('100%')
+          .backgroundColor(Theme.scrim)
+          .onClick(() => {
+            this.closeDrawer();
+          })
+      }
     }
     .width('100%')
     .height('100%')
@@ -1144,5 +1336,19 @@ export struct ChatPage {
         this.menuOpen = false;
       }
     })
+    }
+    .showSideBar(this.drawerOpen)
+    .sideBarPosition(SideBarPosition.Start)
+    .sideBarWidth(280)
+    .minSideBarWidth(240)
+    .maxSideBarWidth(320)
+    .autoHide(false)
+    .showControlButton(false)
+    .divider({ strokeWidth: 0.5, color: Theme.divider })
+    .onChange((value: boolean) => {
+      this.drawerOpen = value;
+    })
+    .width('100%')
+    .height('100%')
   }
 }

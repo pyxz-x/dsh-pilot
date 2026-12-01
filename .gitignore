@@ -18,3 +18,4 @@
 # 本地凭据（绝不入库）
 /.gh-token.json
 /.e2e-device.json
+/tmp/

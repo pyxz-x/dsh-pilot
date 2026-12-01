@@ -856,7 +856,7 @@ export struct SettingsPage {
   aboutCard() {
     Column() {
       Row() {
-        Text('DSH 遥控')
+        Text('DSH Pilot')
           .fontSize(Theme.fontBody)
           .fontColor(Theme.text)
           .fontWeight(FontWeight.Medium)

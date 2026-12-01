@@ -299,7 +299,7 @@ export struct PairingPage {
 
       Scroll() {
         Column() {
-          Text('用手机里的「扫一扫」对准电脑上 DSH 遥控的配对二维码。配对成功后，电脑上的会话会出现在首页。')
+          Text('用手机里的「扫一扫」对准电脑上 DSH Pilot 的配对二维码。配对成功后，电脑上的会话会出现在首页。')
             .fontSize(Theme.fontSmall)
             .fontColor(Theme.textDim)
             .width('100%')

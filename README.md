@@ -1,6 +1,6 @@
-# DSH 遥控 · HarmonyOS
+# DSH Pilot · HarmonyOS
 
-把安卓版「AI-HUB / DSH 遥控」（`com.dsh.mobile`）搬到鸿蒙的原生 ArkTS 客户端。手机扫码配对电脑上的
+把安卓版「AI-HUB / DSH 遥控」（`com.dsh.mobile`）搬到鸿蒙的原生 ArkTS 客户端，取名 **DSH Pilot**。手机扫码配对电脑上的
 `dsh-mobile-plugin` 宿主，之后就能在手机上浏览会话列表、和智能体连续对话、审批工具调用、回答提问，
 所有请求与推送都走 E2EE 协议 v2（端到端加密 + 签名），中途的局域网/中转服务器看不到明文。
 
@@ -16,9 +16,9 @@
 
 | 页面 | 能力 |
 | --- | --- |
-| 首页 `pages/HomePage` | 会话列表（标题、最后发言预览、相对时间、运行中/待审批徽标、置顶、错误提示）、下拉刷新、归档切换、新建会话（填绝对路径）、搜索（`/session/search`）、长按操作面板（改名 / 分叉 / 置顶 / 归档）、左上角 **☰ 工具菜单**（工作区 / 模型与渠道 / 定时任务 / Git / 连接线路与设置） |
+| 首页 `pages/HomePage` | 会话列表（标题、最后发言预览、相对时间、运行中/待审批徽标、置顶、错误提示）、下拉刷新、归档切换、新建会话（填绝对路径）、长按操作面板（改名 / 分叉 / 置顶 / 归档）、左上角 **☰ 左侧会话抽屉**（会话列表与新建 / 工作区与项目 / 模型与渠道 / 定时任务 / Git / 连接线路与设置） |
 | 配对 `pages/PairingPage` | 扫二维码（ScanKit）或粘贴 `dshpair://` 链接、多入口自动尝试（局域网直连 → 直连地址 → 中转）、配对进度日志、失败原因归类 |
-| 聊天 `pages/ChatPage` | 历史消息分页、SSE 实时流式增量、工具调用卡片、审批卡、提问卡、停止/发送（运行中自动改用 `mode=queue` 排队）、模型切换、自动滚底、断线重连与缺口重同步；右上角菜单可进 **子代理 / 该会话的定时任务 / 模型与渠道 / 工作区文件 / Git** |
+| 聊天 `pages/ChatPage` | 历史消息分页、SSE 实时流式增量、工具调用卡片、审批卡、提问卡、停止/发送（运行中自动改用 `mode=queue` 排队）、模型切换、自动滚底、断线重连与缺口重同步；左上角 **☰ 左侧会话抽屉**（切换会话、返回会话列表），右上角菜单可进 **子代理 / 该会话的定时任务 / 模型与渠道 / 工作区文件 / Git** |
 | 设置 `pages/SettingsPage` | 宿主信息与凭据有效期、**连接线路探测**（局域网 / 直连 / IPv6 / 中转逐条测速并标出当前在用的一条）、连接测试、宿主切换/解绑、**外观（跟随系统 / 浅色 / 深色）**、清除数据、关于 |
 | 工作区 `pages/WorkspacesPage` | 宿主侧工作区列表与文件树、目录下新建会话、工作区级 Git 状态入口 |
 | 文件 `pages/FilesPage` | 工作区文件浏览、读取预览（`path`/`refs` 走 `X-Dsh-Params` 信封，不进 URL） |
@@ -99,7 +99,7 @@ entry/src/main/ets/
 ├── service/
 │   ├── PairingService.ets          QR → 多候选地址握手 → HostProfile
 │   ├── DshClient.ets               签名请求 + 信封 + 地址故障切换 + SSE 解密/重连 + RpcError(含 details)
-│   ├── ApiService.ets              业务接口（会话/消息/发送/审批/提问/模型/搜索/分叉/置顶/归档…）
+│   ├── ApiService.ets              业务接口（会话/消息/发送/审批/提问/模型/分叉/置顶/归档…）
 │   ├── ApiWorkspace.ets            工作区与文件树
 │   ├── ApiFiles.ets                文件读取 / 预览 / 引用
 │   ├── ApiGit.ets                  Git 状态 / diff / 提交
@@ -114,9 +114,10 @@ entry/src/main/ets/
 
 `docs/` 下是移植时用到的资料：`mobile-api-contract.md`（协议契约）、`host-api-shapes.md`（宿主逐字段响应手册）、
 `e2ee-vectors.json`（测试向量，与 `resources/rawfile/` 里的是同一份）、**`对齐矩阵.md`（插件 README 里每一项能力
-在鸿蒙这边的状态、落点与缺口，附已知宿主缺陷）**、`验证记录.md`（四轮验证的原始输出与结论）、
+在鸿蒙这边的状态、落点与缺口，附已知宿主缺陷）**、`验证记录.md`（六轮验证的原始输出与结论，含真机与模拟器联调）、
 以及四个页面级端点手册：`api-workspace.md`、`api-files.md`、`api-git.md`、`api-connection.md`
 （每个文件记录该页真正用到的端点、入参出参、权限位与错误码，字段名与宿主源码对齐）；
+模拟器实测截图 9 张在 `docs/screenshots/`（见第 7 节末）；
 界面规范两份：`harmony-ui-conventions.md`（本仓库的落地写法与自查清单）、`harmony-design-checklist.md`
 （官方条文、数值与抓取来源，附本工程的「不符合项」清单）。
 
@@ -163,7 +164,7 @@ node "D:/app/DevEco Studio/tools/hvigor/bin/hvigorw.js" \
 ```
 
 产物：`entry/build/default/outputs/default/entry-default-unsigned.hap`。真机安装前需要在 DevEco Studio 里
-配置签名（自动签名即可）。电脑侧不需要额外设置：打开 DSH 遥控配对二维码，手机「扫码配对」即可；
+配置签名（自动签名即可）。电脑侧不需要额外设置：打开插件「移动端」页的配对二维码，手机「扫码配对」即可；
 同一 Wi-Fi 时优先局域网直连，否则走中转。
 
 ---
@@ -231,10 +232,30 @@ node scripts/check-contrast.cjs                                             # 54
 - 各页仍是自绘标题栏（`NavDestination.hideTitleBar(true)`），没有收敛到系统的 `.title()`：标题里要放宿主名、
   连接状态点与 2~3 个动作，系统标题栏放不下这些；已按 `docs/harmony-ui-conventions.md` §13.3 统一了规格
   （高 56、`gutter` 16、返回键一律 `Icons.back`、标题 `fontTitle` + Medium、右侧图标 ≤3）。
-- 系统符号图标、半模态手势、深浅色切换、键盘避让都只做了编译与静态核对，**没有真机验证**（`hdc list targets`
-  为空）；真机清单见 [`docs/验证记录.md`](docs/验证记录.md) 最后一节。
+- 系统符号图标、半模态手势、深浅色切换、键盘避让已在模拟器上随截图逐页确认；真机只验过会话显示与左侧抽屉，
+  **其余仍没有真机回归**；真机清单见 [`docs/验证记录.md`](docs/验证记录.md) 最后一节。
 - `docs/harmony-design-checklist.md` 里标「惯例」的数值（40vp 热区、正文 14fp、4.5:1 对比度）官方 Markdown
   没有给数，本工程按惯例执行，取舍理由写在该文件里。
+### 界面的实测截图
+
+在 HarmonyOS 模拟器上完成配对后逐页截图（1280×2832，`hdc shell snapshot_display`）。
+这些图同时是「界面符合鸿蒙设计规范」的直观依据（本节上半部分的数值都能用 `grep` 复算）：
+
+| 截图 | 看点 |
+| --- | --- |
+| [01-首页-会话列表](docs/screenshots/01-首页-会话列表.jpeg) | 顶栏（DSH Pilot + 宿主名 + 连接状态点）、`9 个会话`、归档切换、会话行（标题 / 预览 / 相对时间 / 运行中徽标） |
+| [02-首页-左侧抽屉](docs/screenshots/02-首页-左侧抽屉.jpeg) | `☰` 展开的系统 `SideBarContainer`：工具入口 + 会话列表 + `新建` |
+| [03-工作区与项目](docs/screenshots/03-工作区与项目.jpeg) | `4 个工作区 · 37 个会话`、已归档 (3) |
+| [04-模型与渠道](docs/screenshots/04-模型与渠道.jpeg) | 分组与当前模型、渠道列表 |
+| [05-定时任务](docs/screenshots/05-定时任务.jpeg) | 空态文案与主按钮 |
+| [06-Git](docs/screenshots/06-Git.jpeg) | 分支、与 `origin/main` 的同步状态、暂存统计 |
+| [07-设置](docs/screenshots/07-设置.jpeg) | 当前宿主 / instanceId / 平台、连接线路、外观三选一 |
+| [08-会话页](docs/screenshots/08-会话页.jpeg) | 消息流、工具调用卡片、`↑589 ↓459 缓存142.0k` 用量行 |
+| [09-会话页-左侧抽屉](docs/screenshots/09-会话页-左侧抽屉.jpeg) | 会话页的 `☰` 抽屉：`共 9 个会话`、`返回会话列表` |
+
+复现：`hdc -t 127.0.0.1:10005 install -r entry/build/default/outputs/default/entry-default-signed.hap`，
+首页「扫描二维码配对」→「手动粘贴配对链接」→ 贴 `dshpair://` 串 →「解析链接」→「开始配对」。
+
 ## 8. 与安卓版的差异
 
 逐项对照表在 [`docs/对齐矩阵.md`](docs/对齐矩阵.md)（按插件 README 的「功能」一节组织，每项标注状态与落点）。

@@ -18,7 +18,14 @@ export class Bytes {
   private static hexChars: string = '0123456789abcdef';
 
   static utf8(text: string): Uint8Array {
-    return Bytes.encoder.encodeInto(text);
+    // 真机实测（2025-12-01，HarmonyOS 6.1.1）：util.TextEncoder.encodeInto('') 返回 undefined，
+    // 不是长度为 0 的数组。空 body 的 GET 请求会把这个 undefined 一路带到
+    // md.updateSync，宿主日志里只看到 `invalid parameters.`（code 401）。
+    let out: Object = Bytes.encoder.encodeInto(text) as Object;
+    if (out === undefined || out === null) {
+      return new Uint8Array(0);
+    }
+    return out as Uint8Array;
   }
 
   static str(data: Uint8Array): string {
