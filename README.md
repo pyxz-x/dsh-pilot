@@ -4,6 +4,10 @@
 `dsh-mobile-plugin` 宿主，之后就能在手机上浏览会话列表、和智能体连续对话、审批工具调用、回答提问，
 所有请求与推送都走 E2EE 协议 v2（端到端加密 + 签名），中途的局域网/中转服务器看不到明文。
 
+> **这不是官方客户端。** 电脑端的宿主是开源插件 [dsh-mobile-plugin](https://github.com/WNLUO/dsh-mobile-plugin)
+> （作者 WNLUO，MIT 许可），协议、端点、权限档位都以它和它的 `docs/mobile-api-contract.md` 为准。
+> 本仓库只实现手机这一端；两边怎么配合着装、怎么配对、各自负责什么，见下面第 2 节。
+
 > 目标机型/工具链：DevEco Studio，`targetSdkVersion 26.0.0`（HarmonyOS SDK），`compatibleSdkVersion 6.1.1(24)`。
 
 ---
@@ -27,7 +31,56 @@
 
 ---
 
-## 2. 目录结构
+## 2. 和电脑端插件一起用
+
+这个仓库只是**手机这一端**。真正干活的是电脑上的 DeepSeek Harness 和它加载的插件
+[`dsh-mobile-plugin`](https://github.com/WNLUO/dsh-mobile-plugin)：插件在电脑侧开出 `/api/mobile/v1`
+接口，管着设备凭据、权限档位和中转连接；鸿蒙 App 通过它读会话、发消息、点审批、看文件。
+两边缺一不可 —— 只装 App 而没有插件，扫码会一直停在「找不到宿主」。
+
+| | 电脑端（宿主） | 手机端（本项目） |
+| --- | --- | --- |
+| 是什么 | DeepSeek Harness + `dsh-mobile-plugin` | 鸿蒙原生 ArkTS App |
+| 负责 | 跑模型与工具、存会话和文件、发配对二维码、鉴权与权限档位、向中转注册 | 扫码配对、端到端加解密、界面与交互 |
+| 怎么装 | DSH 的 **设置 → 插件** 里搜索安装 `dsh-mobile-plugin`（本项目验证过的版本：`0.5.149`） | 用 DevEco Studio 编译本工程，或用本仓库产出的 HAP（见第 5 节） |
+| 从哪开始 | **设置 → 移动端 → 打开配置页面**：二维码、当前监听地址、中转状态都在这一页 | 首页的「扫码配对」，或设置页里的配对入口 |
+
+### 第一次接通
+
+1. 电脑上装好 DeepSeek Harness，在 **设置 → 插件** 里安装 `dsh-mobile-plugin`，按提示重启（插件后续自动更新，通常不用重启）。
+2. 打开 **设置 → 移动端 → 打开配置页面**，那一页会显示配对二维码、当前监听地址和中转状态。
+3. 手机上把这个工程编译装好（见第 5 节），首页点「扫码配对」扫那个二维码；不方便扫时也可以复制页面上的
+   `dshpair://` 链接，走「粘贴链接」入口。
+4. **在电脑侧选权限档位** —— 这一步只能在插件那一页做，手机上改不了：
+   - **完整（full）**：能装插件、读写登记过的工作区路径、改模型与渠道配置。文件、Git、定时任务、模型渠道
+     这几个页面要有它才真正可写。
+   - **审批（approve）**：能看会话和文件、能替你点审批和提问，但不直接写文件、不改配置。
+   - **只读（readonly）**：只能看。App 里的发送、审批、上传会拿到 403，界面会明确告诉你缺哪一位、
+     当前是什么档位、要去哪里提权。
+5. 通了以后回首页就能看到会话列表。手机与电脑在同一 Wi-Fi 时优先局域网直连；不在同一网络时插件会主动
+   往中转注册，手机顺着中转回来（不要求公网 IP，不用在路由器上开端口、配 DDNS）。
+
+### 上面那些页面，分别是插件的哪部分
+
+逐项对照在 [`docs/对齐矩阵.md`](docs/对齐矩阵.md)，四个页面级的端点手册在 `docs/api-*.md`。一句话概括：
+会话、消息、发送、审批、提问、模型走 `ApiService`；工作区与文件树走 `ApiWorkspace`；读写文件走 `ApiFiles`；
+Git 走 `ApiGit`；模型渠道、定时任务、子代理走 `ApiExtras`。这些文件里的字段名都以宿主实现为准 ——
+插件升级后如果响应形状变了，先改它们。
+
+权限位的权威定义在插件的 `lib/mobile/permissions.js`；三档是手写枚举而不是算出来的，写操作里
+`/upload/*` 要的是 `transfer` 位、不是 `files.write`，这类细节记在 [`docs/api-files.md`](docs/api-files.md)。
+
+### 连不上时先看哪
+
+- **扫码一直「找不到宿主」**：确认插件在运行、手机和电脑在同一 Wi-Fi。设置页的「连接线路」会逐条列出
+  局域网 / 直连 / IPv6 / 中转的探测结果和耗时，哪条通、哪条不通一眼能看到。
+- **某个操作提示权限不足**：App 会把宿主 403 里的 `required` / `granted` 翻译成中文
+  （「当前档位『只读』不含『写文件』，请在电脑端提权」），照着去插件那一页调档位即可。
+- **插件自身的缺陷**：目前有一条，见第 8 节第一条 —— `0.5.149` 上 `POST /device-credential/revoke` 会 500。
+
+---
+
+## 3. 目录结构
 
 ```
 entry/src/main/ets/
@@ -67,7 +120,7 @@ entry/src/main/ets/
 
 ---
 
-## 3. 协议 v2 速查
+## 4. 协议 v2 速查
 
 ```
 配对：ticket(32B) 印在二维码里
@@ -94,7 +147,7 @@ SSE ：data 里是同一个信封，aad = "v2|down|sse|<PATH>|<请求 ts>|<请�
 
 ---
 
-## 4. 编译 / 运行
+## 5. 编译 / 运行
 
 ```bash
 # 工程根目录
@@ -113,9 +166,9 @@ node "D:/app/DevEco Studio/tools/hvigor/bin/hvigorw.js" \
 
 ---
 
-## 5. 验证方式
+## 6. 验证方式
 
-三层验证，结论见 [`docs/验证记录.md`](docs/验证记录.md)：
+验证分五层，结论见 [`docs/验证记录.md`](docs/验证记录.md)：
 
 1. **协议向量（不连电脑）**：设置 → 协议自检。逐字节比对 `docs/e2ee-vectors.json`（HKDF / GCM / HMAC /
    canonical 拼接 / base64url / 二维码解析，14 项）；失败会列出「期望 vs 实际」。
@@ -132,7 +185,7 @@ node "D:/app/DevEco Studio/tools/hvigor/bin/hvigorw.js" \
 
 ---
 
-## 6. 与安卓版的差异
+## 7. 与安卓版的差异
 
 逐项对照表在 [`docs/对齐矩阵.md`](docs/对齐矩阵.md)（按插件 README 的「功能」一节组织，每项标注状态与落点）。
 概要：
@@ -148,7 +201,7 @@ node "D:/app/DevEco Studio/tools/hvigor/bin/hvigorw.js" \
 
 ---
 
-## 7. 已知限制
+## 8. 已知限制
 
 - **宿主缺陷**：`dsh-mobile-plugin@0.5.149` 的 `lib/impl.js:42` 从 `lib/routes/mobile-api.js` 解构
   `dropVoiceDeviceStreams`，而它实际导出在 `lib/mobile/voice/routes.js:247`。结果是
@@ -162,3 +215,25 @@ node "D:/app/DevEco Studio/tools/hvigor/bin/hvigorw.js" \
 - `promptAction.showToast` / `AlertDialog.show` 在 target 26 已 deprecated（仅告警），后续可换
   `UIContext.getPromptAction()` / `openCustomDialog`。
 - 没有连接真机测试环境时只能做到「编译通过 + 自检向量通过 + 活体联调通过」，交互层面以代码审查为准。
+
+---
+
+## 9. 致谢
+
+这个客户端能跑起来，是因为有人先把宿主那一端做完了。
+
+- **[dsh-mobile-plugin](https://github.com/WNLUO/dsh-mobile-plugin)** —— 感谢作者 **WNLUO**。电脑侧的
+  `/api/mobile/v1` 接口、E2EE 协议 v2 的信封与签名规则、设备凭据与权限档位、中转与局域网发现，
+  全是这个插件实现的；本仓库一行宿主代码都没有，只是照着它的行为写了一个鸿蒙客户端。
+  它的 [`docs/mobile-api-contract.md`](https://github.com/WNLUO/dsh-mobile-plugin/blob/main/docs/mobile-api-contract.md)
+  是「自己实现一个客户端」的入口文档，这个工程的协议层基本是对着它写的，也是靠它才敢说向量对得上。
+  插件以 MIT 许可开源，仓库地址：https://github.com/WNLUO/dsh-mobile-plugin
+- **安卓版「AI-HUB / DSH 遥控」（`com.dsh.mobile`）** —— 本项目的界面层级、功能取舍和交互习惯都仿照它，
+  相当于把它的形态在鸿蒙上重画了一遍；对齐情况逐项记在 [`docs/对齐矩阵.md`](docs/对齐矩阵.md)。
+- **DeepSeek Harness** —— 插件跑在它上面，本 App 说到底只是它的一个遥控端。
+- 还要感谢插件作者把手记进了错误码和文档里：没有那些明确的 `code`、`required` / `granted` 字段，
+  客户端这边不可能把 403 翻译成「当前档位『只读』不含『写文件』」这种能直接照做的提示。
+
+需要说明的是：**本仓库是第三方客户端，与插件作者、与深度求索都没有隶属或背书关系**；
+插件本身的问题请提到[它的仓库](https://github.com/WNLUO/dsh-mobile-plugin/issues)，客户端这边的问题提到
+[本仓库](https://github.com/pyxz-x/dsh-harmony/issues)。
