@@ -1,0 +1,112 @@
+/**
+ * 一轮对话的思考/工具轨迹条（挂在开启该轮的 user 消息下面）。
+ *
+ * 折叠态一行：「思考 x 步 · 工具 y 次」，展开列出每一步的 name/summary/状态。
+ * steps 来自 historyItem.turnProcess.steps 或 session/live-steps。
+ */
+import { StepInfo } from '../model/Session';
+import { Theme } from '../common/Theme';
+
+@Component
+export struct LiveStepsBar {
+  @Prop steps: StepInfo[] = [];
+
+  @State open: boolean = false;
+
+  private toolCount(): number {
+    let n = 0;
+    for (let i = 0; i < this.steps.length; i++) {
+      if (LiveStepsBar.isToolStatic(this.steps[i])) {
+        n++;
+      }
+    }
+    return n;
+  }
+
+  private static isToolStatic(step: StepInfo): boolean {
+    return step.callId.length > 0 || step.name.length > 0;
+  }
+
+  /** 「思考 x 步 · 工具 y 次」，两个都为 0 时不显示。 */
+  private label(): string {
+    const tools = this.toolCount();
+    const think = this.steps.length - tools;
+    const parts: string[] = [];
+    if (think > 0) {
+      parts.push(`思考 ${think} 步`);
+    }
+    if (tools > 0) {
+      parts.push(`工具 ${tools} 次`);
+    }
+    return parts.join(' · ');
+  }
+
+  private stepStateColor(step: StepInfo): string {
+    if (step.state === 'running') {
+      return Theme.warn;
+    }
+    if (step.state === 'ok') {
+      return Theme.success;
+    }
+    if (step.state === 'error') {
+      return Theme.danger;
+    }
+    return Theme.textFaint;
+  }
+
+  /** 一步的一行描述：name（工具）+ summary（宿主给的摘要），都没有就退化成 kind。 */
+  private stepLine(step: StepInfo): string {
+    const head = step.name.length > 0 ? step.name : step.kind;
+    if (step.summary.length === 0) {
+      return head;
+    }
+    return `${head} · ${step.summary}`;
+  }
+
+  build() {
+    Column() {
+      Row() {
+        Text('◇')
+          .fontSize(Theme.fontTiny)
+          .fontColor(Theme.textFaint)
+        Text(this.label())
+          .fontSize(Theme.fontTiny)
+          .fontColor(Theme.textDim)
+          .margin({ left: 6 })
+        Blank()
+        Text(this.open ? '▾' : '▸')
+          .fontSize(Theme.fontTiny)
+          .fontColor(Theme.textFaint)
+      }
+      .width('100%')
+      .padding({ left: 10, right: 10, top: 6, bottom: 6 })
+      .onClick(() => {
+        this.open = !this.open;
+      })
+
+      if (this.open) {
+        ForEach(this.steps, (step: StepInfo, index: number) => {
+          Row() {
+            Text('●')
+              .fontSize(9)
+              .fontColor(this.stepStateColor(step))
+            Text(this.stepLine(step))
+              .fontSize(Theme.fontTiny)
+              .fontColor(Theme.textDim)
+              .maxLines(2)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+              .layoutWeight(1)
+              .margin({ left: 6 })
+          }
+          .width('100%')
+          .alignItems(VerticalAlign.Top)
+          .padding({ left: 20, right: 10, top: 3, bottom: 3 })
+        }, (step: StepInfo, index: number) => `${index}_${step.kind}_${step.callId}_${step.name}_${step.state}_${step.summary.length}`)
+      }
+    }
+    .width('100%')
+    .backgroundColor(Theme.surfaceAlt)
+    .borderRadius(Theme.radiusSm)
+    .margin({ top: 6 })
+  }
+}

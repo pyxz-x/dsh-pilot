@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "在手机上远程操作电脑上的 DSH 智能体"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "DSH 遥控主界面"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "DSH 遥控"
+    }
+  ]
+}

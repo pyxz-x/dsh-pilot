@@ -1,0 +1,20 @@
+/node_modules
+/oh_modules
+/local.properties
+/.idea
+**/build
+/.hvigor
+.cxx
+/.clangd
+/.clang-format
+/.clang-tidy
+**/.test
+/.appanalyzer
+/.tmp
+/_apk
+/.e2e-device.json
+/scripts/*.log
+
+# 本地凭据（绝不入库）
+/.gh-token.json
+/.e2e-device.json

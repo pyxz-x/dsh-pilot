@@ -1,0 +1,174 @@
+/**
+ * 一条普通消息气泡。
+ *
+ * - role==='user'：右侧、Theme.bubbleUser、气泡内只显示 text，图片一律占位（手机线路不带
+ *   base64 图片数据，拿不到就不画，绝不因为图片字段缺失崩）。
+ * - role==='assistant'：左侧、Theme.bubbleAssistant，按 blocks 逐块渲染：text 用 Text，
+ *   tool-call 用 ToolCallCard，image 用占位框。
+ * - 气泡下方：开启该轮的 user 消息挂 LiveStepsBar（思考/工具轨迹）；assistant 消息底部
+ *   小字显示 actualModel / timingText / usageText / streaming 光标。
+ */
+import { HistoryItem, Block } from '../model/Session';
+import { Theme } from '../common/Theme';
+import { ChatReducer } from '../viewmodel/ChatReducer';
+import { ToolCallCard } from './ToolCallCard';
+import { LiveStepsBar } from './LiveStepsBar';
+
+@Component
+export struct MessageBubble {
+  @Prop item: HistoryItem = ChatReducer.emptyItem();
+
+  /** 图片占位框：不加载真实数据，只告诉用户「这里有张图」。 */
+  @Builder
+  imagePlaceholder(block: Block) {
+    Row() {
+      Text('▨')
+        .fontSize(Theme.fontBody)
+        .fontColor(Theme.textDim)
+      Text(MessageBubble.imageLabel(block))
+        .fontSize(Theme.fontTiny)
+        .fontColor(Theme.textDim)
+        .margin({ left: 8 })
+    }
+    .padding({ left: 10, right: 10, top: 8, bottom: 8 })
+    .backgroundColor(Theme.surfaceHi)
+    .borderRadius(Theme.radiusSm)
+    .margin({ top: 6 })
+  }
+
+  /** 用户消息里那些没有正文只有图片的附件也给个占位。 */
+  @Builder
+  attachmentPlaceholder() {
+    Row() {
+      Text('▨')
+        .fontSize(Theme.fontBody)
+        .fontColor(Theme.textDim)
+      Text('图片')
+        .fontSize(Theme.fontTiny)
+        .fontColor(Theme.textDim)
+        .margin({ left: 8 })
+    }
+    .padding({ left: 10, right: 10, top: 8, bottom: 8 })
+    .backgroundColor(Theme.surfaceHi)
+    .borderRadius(Theme.radiusSm)
+    .margin({ top: 6 })
+  }
+
+  /** 无 blocks 但有 text 的兜底正文。 */
+  @Builder
+  plainText(text: string) {
+    Text(text)
+      .fontSize(Theme.fontBody)
+      .fontColor(Theme.text)
+      .lineHeight(22)
+      .width('100%')
+  }
+
+  /** 底部小字：模型 / 耗时 / 用量，有啥显示啥。 */
+  @Builder
+  footer() {
+    Row() {
+      if (this.item.actualModel.length > 0) {
+        Text(this.item.actualModel)
+          .fontSize(Theme.fontTiny)
+          .fontColor(Theme.textFaint)
+      }
+      if (this.item.timingText.length > 0) {
+        Text(this.item.timingText)
+          .fontSize(Theme.fontTiny)
+          .fontColor(Theme.textFaint)
+          .margin({ left: this.item.actualModel.length > 0 ? 8 : 0 })
+      }
+      if (this.item.usageText.length > 0) {
+        Text(this.item.usageText)
+          .fontSize(Theme.fontTiny)
+          .fontColor(Theme.textFaint)
+          .margin({ left: 8 })
+      }
+    }
+    .width('100%')
+    .margin({ top: 4 })
+  }
+
+  private static imageLabel(block: Block): string {
+    if (block.width > 0 && block.height > 0) {
+      return `图片 ${block.width}×${block.height}`;
+    }
+    return '图片';
+  }
+
+  /** user 消息左对齐时的最大宽度比例；气泡不许顶满整行。 */
+  private static bubbleWidth(): string {
+    return '82%';
+  }
+
+  build() {
+    Column() {
+      if (this.item.role === 'user') {
+        Column() {
+          if (this.item.text.length > 0) {
+            Text(this.item.text)
+              .fontSize(Theme.fontBody)
+              .fontColor(Theme.text)
+              .lineHeight(22)
+              .width('100%')
+          }
+          if (this.item.images.length > 0) {
+            this.attachmentPlaceholder()
+          }
+          if (this.item.state === 'failed') {
+            Text('发送失败')
+              .fontSize(Theme.fontTiny)
+              .fontColor(Theme.danger)
+              .margin({ top: 4 })
+          }
+        }
+        .alignItems(HorizontalAlign.Start)
+        .padding({ left: 12, right: 12, top: 10, bottom: 10 })
+        .backgroundColor(Theme.bubbleUser)
+        .borderRadius(Theme.radius)
+        .constraintSize({ maxWidth: MessageBubble.bubbleWidth() })
+      } else {
+        Column() {
+          if (this.item.blocks.length > 0) {
+            ForEach(this.item.blocks, (block: Block, index: number) => {
+              if (block.type === 'text') {
+                Text(block.text)
+                  .fontSize(Theme.fontBody)
+                  .fontColor(Theme.text)
+                  .lineHeight(22)
+                  .width('100%')
+                  .margin({ top: index === 0 ? 0 : 6 })
+              } else if (block.type === 'tool-call') {
+                ToolCallCard({ block: block })
+              } else if (block.type === 'image') {
+                this.imagePlaceholder(block)
+              }
+            }, (block: Block, index: number) => `${index}_${block.type}_${block.callId}_${block.state}_${block.text.length}_${block.output.length}`)
+          } else if (this.item.text.length > 0) {
+            this.plainText(this.item.text)
+          }
+          if (this.item.streaming) {
+            Text('▍')
+              .fontSize(Theme.fontBody)
+              .fontColor(Theme.accent)
+              .margin({ top: 2 })
+          }
+          this.footer()
+        }
+        .alignItems(HorizontalAlign.Start)
+        .padding({ left: 12, right: 12, top: 10, bottom: 10 })
+        .backgroundColor(Theme.bubbleAssistant)
+        .borderRadius(Theme.radius)
+        .constraintSize({ maxWidth: MessageBubble.bubbleWidth() })
+      }
+
+      if (this.item.steps.length > 0) {
+        LiveStepsBar({ steps: this.item.steps })
+      }
+    }
+    .width('100%')
+    .alignItems(this.item.role === 'user' ? HorizontalAlign.End : HorizontalAlign.Start)
+    .padding({ left: Theme.gutter, right: Theme.gutter, top: 4, bottom: 4 })
+  }
+}

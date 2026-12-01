@@ -1,0 +1,642 @@
+import { promptAction } from '@kit.ArkUI';
+import { bundleManager } from '@kit.AbilityKit';
+import { Theme } from '../common/Theme';
+import { appState } from '../common/AppState';
+import { Logger } from '../common/Logger';
+import { HostProfile } from '../model/Host';
+import { Parse, StatusInfo } from '../model/Session';
+import { HostStore } from '../store/HostStore';
+
+const TAG = 'SettingsPage';
+const DAY_MS: number = 86400000;
+
+function toast(message: string): void {
+  promptAction.showToast({ message: message, duration: 2500 });
+}
+
+function errorText(err: Object): string {
+  if (err instanceof Error) {
+    const text: string = err.message;
+    return text.length > 0 ? text : '未知错误';
+  }
+  return String(err);
+}
+
+function pad2(n: number): string {
+  return n < 10 ? `0${n}` : `${n}`;
+}
+
+/** 时间戳 → YYYY-MM-DD HH:mm（本地时区）。 */
+function formatDateTime(ms: number): string {
+  if (ms <= 0) {
+    return '—';
+  }
+  const d: Date = new Date(ms);
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+
+/** 凭据剩余有效期文案。 */
+function remainText(expiresAt: number, now: number): string {
+  if (expiresAt <= 0) {
+    return '无有效期限制';
+  }
+  const diff: number = expiresAt - now;
+  if (diff <= 0) {
+    return '已过期';
+  }
+  const days: number = Math.floor(diff / DAY_MS);
+  if (days >= 1) {
+    return `剩余 ${days} 天`;
+  }
+  const hours: number = Math.floor(diff / 3600000);
+  if (hours >= 1) {
+    return `剩余 ${hours} 小时`;
+  }
+  return `剩余 ${Math.floor(diff / 60000)} 分钟`;
+}
+
+/**
+ * 设置页：当前宿主、已配对宿主、诊断、关于。
+ * 主控用 NavDestination 包住并隐藏标题栏，这里自己画顶部栏（左侧返回）。
+ */
+@Component
+export struct SettingsPage {
+  nav: NavPathStack = new NavPathStack();
+
+  @State hostName: string = '';
+  @State instanceId: string = '';
+  @State urls: string[] = [];
+  @State platform: string = '';
+  @State pairedAt: number = 0;
+  @State expiresAt: number = 0;
+  @State relayUrl: string = '';
+
+  @State hostIds: string[] = [];
+  @State hostTitles: string[] = [];
+  @State activeId: string = '';
+
+  @State statusLines: string[] = [];
+  @State busy: string = '';
+  @State version: string = '1.0.0';
+  @State nowMs: number = Date.now();
+
+  aboutToAppear(): void {
+    this.reload();
+    this.readVersion();
+  }
+
+  // ------------------------------------------------------------ 数据
+
+  private reload(): void {
+    this.nowMs = Date.now();
+    const host: HostProfile | undefined = appState.activeHost();
+    if (host === undefined) {
+      this.hostName = '';
+      this.instanceId = '';
+      this.urls = [];
+      this.platform = '';
+      this.pairedAt = 0;
+      this.expiresAt = 0;
+      this.relayUrl = '';
+    } else {
+      this.hostName = host.name;
+      this.instanceId = host.instanceId;
+      this.platform = host.hostPlatform;
+      this.pairedAt = host.pairedAt;
+      this.expiresAt = host.credentialExpiresAt;
+      this.relayUrl = host.relayUrl;
+      const list: string[] = [];
+      for (let i = 0; i < host.baseUrls.length; i++) {
+        list.push(host.baseUrls[i]);
+      }
+      this.urls = list;
+    }
+    const titles: string[] = [];
+    const ids: string[] = [];
+    for (let i = 0; i < appState.hosts.length; i++) {
+      const h: HostProfile = appState.hosts[i];
+      titles.push(h.name.length > 0 ? h.name : '未命名宿主');
+      ids.push(h.instanceId);
+    }
+    this.hostTitles = titles;
+    this.hostIds = ids;
+    this.activeId = appState.activeInstanceId;
+  }
+
+  private readVersion(): void {
+    try {
+      const info = bundleManager.getBundleInfoForSelfSync(bundleManager.BundleFlag.GET_BUNDLE_INFO_DEFAULT);
+      if (info.versionName.length > 0) {
+        this.version = info.versionName;
+      }
+    } catch (err) {
+      Logger.warn(`${TAG} 读取版本号失败：${errorText(err)}`);
+    }
+  }
+
+  // ------------------------------------------------------------ 动作
+
+  private async testHealth(): Promise<void> {
+    if (this.busy.length > 0) {
+      return;
+    }
+    const client = appState.client;
+    if (client === undefined) {
+      toast('还没有配对任何电脑');
+      return;
+    }
+    this.busy = 'health';
+    try {
+      const body: Record<string, Object> = await client.health();
+      const name: string = Parse.str(body['name']);
+      toast(name.length > 0 ? `连接正常：${name}` : '连接正常');
+    } catch (err) {
+      toast(`连接失败：${errorText(err)}`);
+    } finally {
+      this.busy = '';
+    }
+  }
+
+  private async refreshStatus(): Promise<void> {
+    if (this.busy.length > 0) {
+      return;
+    }
+    const api = appState.api;
+    if (api === undefined) {
+      toast('还没有配对任何电脑');
+      return;
+    }
+    this.busy = 'status';
+    try {
+      const st: StatusInfo = await api.status();
+      const lines: string[] = [];
+      lines.push(`名称：${st.name.length > 0 ? st.name : '—'}`);
+      lines.push(`平台：${st.hostPlatform.length > 0 ? st.hostPlatform : '—'}`);
+      lines.push(`中转：${st.relayUrl.length > 0 ? st.relayUrl : '未配置'}`);
+      lines.push(`远程控制：${st.remoteEnabled ? '可用' : '关闭'}`);
+      lines.push(`团队协作：${st.teamAvailable ? '可用' : '不可用'}`);
+      lines.push(`凭据到期：${formatDateTime(st.credentialExpiresAt)}`);
+      this.statusLines = lines;
+      toast('状态已刷新');
+    } catch (err) {
+      toast(`刷新状态失败：${errorText(err)}`);
+    } finally {
+      this.busy = '';
+    }
+  }
+
+  private switchHost(instanceId: string): void {
+    if (instanceId.length === 0 || instanceId === appState.activeInstanceId) {
+      return;
+    }
+    appState.selectHost(instanceId).then(() => {
+      this.reload();
+      this.statusLines = [];
+      toast('已切换宿主');
+    }).catch((err: Error) => {
+      toast(`切换失败：${err.message}`);
+    });
+  }
+
+  private confirmUnbind(instanceId: string, name: string): void {
+    AlertDialog.show({
+      title: '解绑宿主',
+      message: `解绑「${name}」后需要重新扫码配对，确定吗？`,
+      autoCancel: true,
+      primaryButton: {
+        value: '取消',
+        action: () => {
+        }
+      },
+      secondaryButton: {
+        value: '解绑',
+        fontColor: Theme.danger,
+        action: () => {
+          this.unbind(instanceId);
+        }
+      }
+    });
+  }
+
+  private async unbind(instanceId: string): Promise<void> {
+    try {
+      await appState.removeHost(instanceId);
+      this.reload();
+      this.statusLines = [];
+      toast('已解绑');
+      if (!appState.hasHost()) {
+        this.nav.pop();
+      }
+    } catch (err) {
+      toast(`解绑失败：${errorText(err)}`);
+    }
+  }
+
+  private confirmClearAll(): void {
+    AlertDialog.show({
+      title: '清除所有数据',
+      message: '会删除本机保存的全部宿主、密钥与凭据，之后需要重新扫码配对。该操作不可撤销。',
+      autoCancel: true,
+      primaryButton: {
+        value: '取消',
+        action: () => {
+        }
+      },
+      secondaryButton: {
+        value: '全部清除',
+        fontColor: Theme.danger,
+        action: () => {
+          this.clearAll();
+        }
+      }
+    });
+  }
+
+  private clearAll(): void {
+    try {
+      const empty: HostProfile[] = [];
+      HostStore.save(empty);
+      HostStore.setActive('');
+      appState.hosts = empty;
+      appState.activeInstanceId = '';
+      appState.bindActive();
+      this.reload();
+      this.statusLines = [];
+      toast('已清除所有数据');
+      this.nav.pop();
+    } catch (err) {
+      toast(`清除失败：${errorText(err)}`);
+    }
+  }
+
+  // ------------------------------------------------------------ 视图
+
+  @Builder
+  topBar() {
+    Row() {
+      Text('‹')
+        .fontSize(28)
+        .fontColor(Theme.textDim)
+        .padding({ left: 2, right: 10, top: 0, bottom: 2 })
+        .onClick(() => {
+          this.nav.pop();
+        })
+      Text('设置')
+        .fontSize(Theme.fontTitle)
+        .fontColor(Theme.text)
+        .fontWeight(FontWeight.Medium)
+        .layoutWeight(1)
+    }
+    .width('100%')
+    .alignItems(VerticalAlign.Center)
+    .padding({ left: Theme.gutter, right: Theme.gutter, top: 10, bottom: 6 })
+  }
+
+  @Builder
+  sectionTitle(title: string) {
+    Text(title)
+      .fontSize(Theme.fontSmall)
+      .fontColor(Theme.textFaint)
+      .width('100%')
+      .margin({ top: 18, bottom: 6 })
+  }
+
+  @Builder
+  infoRow(label: string, value: string) {
+    Row() {
+      Text(label)
+        .fontSize(Theme.fontTiny)
+        .fontColor(Theme.textDim)
+        .width(76)
+      Text(value.length > 0 ? value : '—')
+        .fontSize(Theme.fontSmall)
+        .fontColor(Theme.text)
+        .layoutWeight(1)
+        .maxLines(2)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+    }
+    .width('100%')
+    .alignItems(VerticalAlign.Top)
+    .margin({ top: 6 })
+  }
+
+  @Builder
+  monoRow(label: string, value: string) {
+    Row() {
+      Text(label)
+        .fontSize(Theme.fontTiny)
+        .fontColor(Theme.textDim)
+        .width(76)
+      Text(value.length > 0 ? value : '—')
+        .fontSize(Theme.fontTiny)
+        .fontColor(Theme.textDim)
+        .fontFamily('monospace')
+        .layoutWeight(1)
+        .maxLines(2)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+    }
+    .width('100%')
+    .alignItems(VerticalAlign.Top)
+    .margin({ top: 6 })
+  }
+
+  @Builder
+  currentHostCard() {
+    Column() {
+      if (this.instanceId.length === 0) {
+        Text('还没有配对电脑')
+          .fontSize(Theme.fontSmall)
+          .fontColor(Theme.textDim)
+          .width('100%')
+        Button('扫描二维码配对')
+          .type(ButtonType.Capsule)
+          .width('100%')
+          .height(42)
+          .backgroundColor(Theme.accent)
+          .fontColor(Theme.accentText)
+          .margin({ top: 12 })
+          .onClick(() => {
+            this.nav.pushPathByName('pair', '');
+          })
+      } else {
+        Text(this.hostName.length > 0 ? this.hostName : '未命名宿主')
+          .fontSize(Theme.fontBody)
+          .fontColor(Theme.text)
+          .fontWeight(FontWeight.Medium)
+          .width('100%')
+        this.monoRow('instanceId', this.instanceId)
+        this.infoRow('平台', this.platform)
+        this.infoRow('配对时间', formatDateTime(this.pairedAt))
+        this.infoRow('中转地址', this.relayUrl)
+        Row() {
+          Text('凭据')
+            .fontSize(Theme.fontTiny)
+            .fontColor(Theme.textDim)
+            .width(76)
+          Text(remainText(this.expiresAt, this.nowMs))
+            .fontSize(Theme.fontSmall)
+            .fontColor(this.expiresAt > 0 && this.nowMs > this.expiresAt ? Theme.danger : Theme.success)
+            .layoutWeight(1)
+        }
+        .width('100%')
+        .alignItems(VerticalAlign.Top)
+        .margin({ top: 6 })
+
+        // 连接地址（可能有多条候选）
+        Text('连接地址')
+          .fontSize(Theme.fontTiny)
+          .fontColor(Theme.textDim)
+          .width('100%')
+          .margin({ top: 10 })
+        if (this.urls.length === 0) {
+          Text('—')
+            .fontSize(Theme.fontTiny)
+            .fontColor(Theme.textFaint)
+            .width('100%')
+            .margin({ top: 4 })
+        } else {
+          ForEach(this.urls, (url: string) => {
+            Text(url)
+              .fontSize(Theme.fontTiny)
+              .fontColor(Theme.textDim)
+              .fontFamily('monospace')
+              .width('100%')
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+              .margin({ top: 4 })
+          }, (url: string) => url)
+        }
+
+        Row() {
+          Button(this.busy === 'health' ? '测试中…' : '测试连接')
+            .layoutWeight(1)
+            .type(ButtonType.Capsule)
+            .backgroundColor(Theme.surfaceHi)
+            .fontColor(Theme.text)
+            .enabled(this.busy.length === 0)
+            .onClick(() => {
+              this.testHealth();
+            })
+          Button(this.busy === 'status' ? '刷新中…' : '刷新状态')
+            .layoutWeight(1)
+            .type(ButtonType.Capsule)
+            .backgroundColor(Theme.surfaceHi)
+            .fontColor(Theme.text)
+            .enabled(this.busy.length === 0)
+            .margin({ left: 10 })
+            .onClick(() => {
+              this.refreshStatus();
+            })
+        }
+        .width('100%')
+        .margin({ top: 14 })
+
+        if (this.statusLines.length > 0) {
+          Column() {
+            ForEach(this.statusLines, (line: string) => {
+              Text(line)
+                .fontSize(Theme.fontTiny)
+                .fontColor(Theme.textDim)
+                .width('100%')
+                .margin({ top: 3 })
+            }, (line: string) => line)
+          }
+          .width('100%')
+          .alignItems(HorizontalAlign.Start)
+          .padding(10)
+          .margin({ top: 10 })
+          .backgroundColor(Theme.codeBg)
+          .borderRadius(Theme.radiusSm)
+        }
+      }
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+    .padding(14)
+    .backgroundColor(Theme.surface)
+    .borderRadius(Theme.radius)
+  }
+
+  @Builder
+  hostListCard() {
+    Column() {
+      if (this.hostIds.length === 0) {
+        Text('还没有配对任何电脑')
+          .fontSize(Theme.fontSmall)
+          .fontColor(Theme.textDim)
+          .width('100%')
+      } else {
+        ForEach(this.hostIds, (id: string, index: number) => {
+          Row() {
+            Column() {
+              Text(index < this.hostTitles.length ? this.hostTitles[index] : '未命名宿主')
+                .fontSize(Theme.fontBody)
+                .fontColor(Theme.text)
+                .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
+              Text(`…${id.length > 6 ? id.substring(id.length - 6) : id}`)
+                .fontSize(Theme.fontTiny)
+                .fontColor(Theme.textFaint)
+                .fontFamily('monospace')
+                .margin({ top: 2 })
+            }
+            .alignItems(HorizontalAlign.Start)
+            .layoutWeight(1)
+
+            if (id === this.activeId) {
+              Text('当前')
+                .fontSize(Theme.fontTiny)
+                .fontColor(Theme.accent)
+                .padding({ left: 8, right: 8, top: 2, bottom: 2 })
+                .borderRadius(Theme.radiusSm)
+                .backgroundColor(Theme.accentDim)
+                .margin({ right: 8 })
+            }
+            Text('解绑')
+              .fontSize(Theme.fontTiny)
+              .fontColor(Theme.danger)
+              .padding({ left: 8, right: 4, top: 6, bottom: 6 })
+              .onClick(() => {
+                const name: string = index < this.hostTitles.length ? this.hostTitles[index] : '未命名宿主';
+                this.confirmUnbind(id, name);
+              })
+          }
+          .width('100%')
+          .alignItems(VerticalAlign.Center)
+          .padding({ top: 10, bottom: 10 })
+          .onClick(() => {
+            this.switchHost(id);
+          })
+        }, (id: string) => id)
+      }
+
+      Button('＋ 再配一台电脑')
+        .type(ButtonType.Capsule)
+        .width('100%')
+        .height(40)
+        .backgroundColor(Theme.surfaceHi)
+        .fontColor(Theme.text)
+        .margin({ top: 12 })
+        .onClick(() => {
+          this.nav.pushPathByName('pair', '');
+        })
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+    .padding(14)
+    .backgroundColor(Theme.surface)
+    .borderRadius(Theme.radius)
+  }
+
+  @Builder
+  diagnoseCard() {
+    Column() {
+      Row() {
+        Text('协议自检')
+          .fontSize(Theme.fontBody)
+          .fontColor(Theme.text)
+          .layoutWeight(1)
+        Text('›')
+          .fontSize(Theme.fontBody)
+          .fontColor(Theme.textFaint)
+      }
+      .width('100%')
+      .padding({ top: 8, bottom: 8 })
+      .onClick(() => {
+        this.nav.pushPathByName('selftest', '');
+      })
+
+      Divider()
+        .color(Theme.divider)
+        .margin({ top: 2, bottom: 2 })
+
+      Row() {
+        Column() {
+          Text('清除所有数据')
+            .fontSize(Theme.fontBody)
+            .fontColor(Theme.danger)
+          Text('删除已保存的宿主、密钥与凭据')
+            .fontSize(Theme.fontTiny)
+            .fontColor(Theme.textFaint)
+            .margin({ top: 2 })
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+      }
+      .width('100%')
+      .padding({ top: 10, bottom: 10 })
+      .onClick(() => {
+        this.confirmClearAll();
+      })
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+    .padding(14)
+    .backgroundColor(Theme.surface)
+    .borderRadius(Theme.radius)
+  }
+
+  @Builder
+  aboutCard() {
+    Column() {
+      Row() {
+        Text('DSH 遥控')
+          .fontSize(Theme.fontBody)
+          .fontColor(Theme.text)
+          .fontWeight(FontWeight.Medium)
+        Blank()
+        Text(`v${this.version}`)
+          .fontSize(Theme.fontTiny)
+          .fontColor(Theme.textFaint)
+      }
+      .width('100%')
+      Text('把电脑上的 DSH 智能体会话搬到手机上。')
+        .fontSize(Theme.fontTiny)
+        .fontColor(Theme.textDim)
+        .width('100%')
+        .margin({ top: 6 })
+      Text('配对走局域网直连或中转，消息端到端加密（协议 v2）。')
+        .fontSize(Theme.fontTiny)
+        .fontColor(Theme.textFaint)
+        .width('100%')
+        .margin({ top: 4 })
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+    .padding(14)
+    .backgroundColor(Theme.surface)
+    .borderRadius(Theme.radius)
+  }
+
+  build() {
+    Column() {
+      this.topBar()
+      Scroll() {
+        Column() {
+          this.sectionTitle('当前宿主')
+          this.currentHostCard()
+
+          this.sectionTitle('已配对宿主')
+          this.hostListCard()
+
+          this.sectionTitle('诊断')
+          this.diagnoseCard()
+
+          this.sectionTitle('关于')
+          this.aboutCard()
+        }
+        .width('100%')
+        .alignItems(HorizontalAlign.Start)
+        .padding({ left: Theme.gutter, right: Theme.gutter, bottom: 36 })
+      }
+      .width('100%')
+      .layoutWeight(1)
+      .scrollBar(BarState.Off)
+      .edgeEffect(EdgeEffect.Spring)
+      .align(Alignment.Top)
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor(Theme.bg)
+  }
+}
