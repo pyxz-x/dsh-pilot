@@ -61,7 +61,9 @@ entry/src/main/ets/
 
 `docs/` 下是移植时用到的资料：`mobile-api-contract.md`（协议契约）、`host-api-shapes.md`（宿主逐字段响应手册）、
 `e2ee-vectors.json`（测试向量，与 `resources/rawfile/` 里的是同一份）、**`对齐矩阵.md`（插件 README 里每一项能力
-在鸿蒙这边的状态、落点与缺口，附已知宿主缺陷）**、`验证记录.md`（三轮验证的原始输出与结论）。
+在鸿蒙这边的状态、落点与缺口，附已知宿主缺陷）**、`验证记录.md`（三轮验证的原始输出与结论）、
+以及四个页面级端点手册：`api-workspace.md`、`api-files.md`、`api-git.md`、`api-connection.md`
+（每个文件记录该页真正用到的端点、入参出参、权限位与错误码，字段名与宿主源码对齐）。
 
 ---
 

@@ -3,6 +3,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
 import { appState } from '../common/AppState';
 import { Logger } from '../common/Logger';
+import { connectionService } from '../service/ConnectionService';
 
 const DOMAIN = 0x0d5b;
 
@@ -44,6 +45,12 @@ export default class EntryAbility extends UIAbility {
 
   onForeground(): void {
     hilog.info(DOMAIN, 'DshRemote', '%{public}s', 'Ability onForeground');
+    // 回前台补一次线路刷新：电脑端的地址集合与中转票据可能已经变了。
+    // 没有配对（client 为空）时什么都不做，不要在这里触发配对流程。
+    const client = appState.api?.raw;
+    if (client !== undefined) {
+      connectionService.onForeground(client);
+    }
   }
 
   onBackground(): void {

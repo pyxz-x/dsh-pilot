@@ -1,6 +1,7 @@
 import { ApiService } from './ApiService';
 import { RpcError } from './DshClient';
 import { Parse } from '../model/Session';
+import { Permission, PermissionDenial } from './Permission';
 
 /**
  * 宿主 /api/mobile/v1/git/* 的客户端封装。
@@ -566,6 +567,10 @@ export class ApiGit {
 export function gitErrorText(err: Error): string {
   const raw = err.message;
   if (err instanceof RpcError) {
+    const denial: PermissionDenial | undefined = Permission.fromError(err);
+    if (denial !== undefined) {
+      return Permission.explain(denial);
+    }
     const code = err.code;
     if (code === 'TIMEOUT') {
       return '操作超时，稍后重试';

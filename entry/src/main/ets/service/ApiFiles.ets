@@ -3,6 +3,7 @@ import { util } from '@kit.ArkTS';
 import { DshClient, RpcError } from './DshClient';
 import { Logger } from '../common/Logger';
 import { Parse } from '../model/Session';
+import { Permission, PermissionDenial } from './Permission';
 
 const TAG = 'ApiFiles';
 const P = '/api/mobile/v1';
@@ -115,6 +116,10 @@ interface UploadIdBody {
 /** 把失败翻成一句能给用户看的中文（宿主的中文错误原样透传）。 */
 export function filesErrorText(err: Object): string {
   if (err instanceof RpcError) {
+    const denial: PermissionDenial | undefined = Permission.fromError(err);
+    if (denial !== undefined) {
+      return Permission.explain(denial);
+    }
     const code = err.code;
     if (code === 'network') {
       return '连不上电脑，检查网络后再试';

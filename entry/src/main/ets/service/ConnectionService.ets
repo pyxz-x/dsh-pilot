@@ -178,20 +178,31 @@ export class ConnectionService {
         error: declared[i] === 'tcp' ? 'TCP 通道客户端暂未实现' : '点对点通道客户端暂未实现'
       });
     }
-    let bestUrl: string = '';
-    let bestMs: number = -1;
-    for (let i = 0; i < results.length; i++) {
-      if (results[i].ok && (bestMs < 0 || results[i].latencyMs < bestMs)) {
-        bestMs = results[i].latencyMs;
-        bestUrl = results[i].url;
-      }
-    }
+    const bestUrl: string = ConnectionService.pickBest(results);
     this.candidates = results;
     this.best = bestUrl;
     this.updatedAt = Date.now();
     this.probing = false;
     Logger.info(TAG, `探测 ${results.length} 条线路，选中 ${bestUrl.length > 0 ? bestUrl : '（无）'}`);
     return this.snapshot();
+  }
+
+  /**
+   * 从候选里挑最快的一条可用线路（都不通返回空串）。
+   *
+   * 单独抽出来是因为两条路径都要用它：`probe()` 全量探完后，以及 `refreshInfo()` 合并
+   * 新地址后 —— 两边算法必须一致，否则「当前最快」的判定会随调用顺序变。
+   */
+  private static pickBest(list: RouteCandidate[]): string {
+    let bestUrl: string = '';
+    let bestMs: number = -1;
+    for (let i = 0; i < list.length; i++) {
+      if (list[i].ok && (bestMs < 0 || list[i].latencyMs < bestMs)) {
+        bestMs = list[i].latencyMs;
+        bestUrl = list[i].url;
+      }
+    }
+    return bestUrl;
   }
 
   private static transportOf(url: string): string {
@@ -261,6 +272,9 @@ export class ConnectionService {
         for (let i = 0; i < fresh.length; i++) {
           this.candidates.push(fresh[i]);
         }
+        // 新线路也要参与择优：否则「当前最快」会一直停在上一轮 probe() 的结论上，
+        // 用户看到一条 5ms 的线路排在列表里、而顶上还写着旧的 200ms 地址。
+        this.best = ConnectionService.pickBest(this.candidates);
         this.updatedAt = Date.now();
       }
     } catch (err) {

@@ -1,6 +1,7 @@
 import { DshClient, RpcError } from './DshClient';
 import { Logger } from '../common/Logger';
 import { Parse, SessionRow } from '../model/Session';
+import { Permission, PermissionDenial } from './Permission';
 
 const TAG = 'ApiWorkspace';
 const P = '/api/mobile/v1';
@@ -255,6 +256,10 @@ export function isAbsolutePath(path: string): boolean {
 /** 错误 → 手机上看得懂的一句话。 */
 export function workspaceErrorText(err: Object): string {
   if (err instanceof RpcError) {
+    const denial: PermissionDenial | undefined = Permission.fromError(err);
+    if (denial !== undefined) {
+      return Permission.explain(denial);
+    }
     const code = err.code;
     if (code === 'workspace/name-conflict') {
       return '这个名字已经被别的工作区占用了';

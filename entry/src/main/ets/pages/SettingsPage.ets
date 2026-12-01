@@ -95,6 +95,25 @@ export struct SettingsPage {
     this.reload();
     this.readVersion();
     this.probeRoutes();
+    this.startRouteWatch();
+  }
+
+  /**
+   * 设置页可见期间每 45 秒刷一次线路（宿主地址集合可能变）。
+   *
+   * 定时器由 connectionService 持有，aboutToDisappear 里的 stop() 负责清掉；
+   * 页面不持有 timer，避免销毁后回调还在往不可见页面上写 @State。
+   */
+  private startRouteWatch(): void {
+    const host: HostProfile | undefined = appState.activeHost();
+    const client = appState.api?.raw;
+    if (host === undefined || client === undefined) {
+      return;
+    }
+    connectionService.startAuto(host, client, (snap: ConnectionSnapshot) => {
+      this.routes = snap.candidates;
+      this.bestRoute = snap.bestUrl;
+    });
   }
 
   aboutToDisappear(): void {
