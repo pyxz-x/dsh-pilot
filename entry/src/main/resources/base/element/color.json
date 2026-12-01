@@ -2,7 +2,115 @@
   "color": [
     {
       "name": "start_window_background",
+      "value": "#F1F3F5"
+    },
+    {
+      "name": "dsh_bg",
+      "value": "#F1F3F5"
+    },
+    {
+      "name": "dsh_surface",
       "value": "#FFFFFF"
+    },
+    {
+      "name": "dsh_surface_alt",
+      "value": "#F7F8FA"
+    },
+    {
+      "name": "dsh_surface_hi",
+      "value": "#EBEEF3"
+    },
+    {
+      "name": "dsh_surface_sunken",
+      "value": "#E9ECF1"
+    },
+    {
+      "name": "dsh_divider",
+      "value": "#E4E6EB"
+    },
+    {
+      "name": "dsh_stroke",
+      "value": "#D9DEE5"
+    },
+    {
+      "name": "dsh_scrim",
+      "value": "#66000000"
+    },
+    {
+      "name": "dsh_text",
+      "value": "#182431"
+    },
+    {
+      "name": "dsh_text_dim",
+      "value": "#6B7480"
+    },
+    {
+      "name": "dsh_text_faint",
+      "value": "#99A2AD"
+    },
+    {
+      "name": "dsh_accent",
+      "value": "#0A59F7"
+    },
+    {
+      "name": "dsh_accent_dim",
+      "value": "#DCE7FF"
+    },
+    {
+      "name": "dsh_accent_text",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "dsh_success",
+      "value": "#1FA84C"
+    },
+    {
+      "name": "dsh_success_dim",
+      "value": "#DCF3E3"
+    },
+    {
+      "name": "dsh_warn",
+      "value": "#C77700"
+    },
+    {
+      "name": "dsh_warn_dim",
+      "value": "#FBEFD9"
+    },
+    {
+      "name": "dsh_danger",
+      "value": "#E84026"
+    },
+    {
+      "name": "dsh_danger_dim",
+      "value": "#FBE3DF"
+    },
+    {
+      "name": "dsh_bubble_user",
+      "value": "#D6E3FF"
+    },
+    {
+      "name": "dsh_bubble_assistant",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "dsh_bubble_tool",
+      "value": "#F2F4F8"
+    },
+    {
+      "name": "dsh_code_bg",
+      "value": "#F5F6F8"
+    },
+    {
+      "name": "dsh_code_text",
+      "value": "#1F2937"
+    },
+    {
+      "name": "dsh_icon",
+      "value": "#182431"
+    },
+    {
+      "name": "dsh_icon_dim",
+      "value": "#6B7480"
     }
   ]
 }

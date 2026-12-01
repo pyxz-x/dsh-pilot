@@ -225,7 +225,7 @@ export struct SelfTestPage {
     return qr.instanceId;
   }
 
-  private runColor(ok: boolean): string {
+  private runColor(ok: boolean): ResourceColor {
     return ok ? Theme.success : Theme.danger;
   }
 
@@ -233,9 +233,13 @@ export struct SelfTestPage {
   header() {
     Row() {
       Text('←')
-        .fontSize(22)
+        .fontSize(Theme.fontLarge)
         .fontColor(Theme.text)
-        .width(40)
+        .width(Theme.touchTarget)
+        .height(Theme.touchTarget)
+        .textAlign(TextAlign.Center)
+        .accessibilityText('返回')
+        .stateStyles({ pressed: { .opacity(0.6) } })
         .onClick(() => {
           this.nav.pop();
         })
@@ -244,17 +248,24 @@ export struct SelfTestPage {
         .fontWeight(FontWeight.Medium)
         .fontColor(Theme.text)
         .layoutWeight(1)
-      Text(this.running ? '…' : '重跑')
-        .fontSize(Theme.fontSmall)
-        .fontColor(Theme.accent)
-        .padding({ left: 10, right: 4 })
-        .onClick(() => {
-          this.run();
-        })
+        .margin({ left: Theme.gapSm })
+      Row() {
+        Text(this.running ? '…' : '重跑')
+          .fontSize(Theme.fontSmall)
+          .fontColor(Theme.accent)
+      }
+      .height(Theme.touchTarget)
+      .padding({ left: Theme.gap, right: Theme.gap })
+      .alignItems(VerticalAlign.Center)
+      .accessibilityText('重新运行自检')
+      .stateStyles({ pressed: { .opacity(0.6) } })
+      .onClick(() => {
+        this.run();
+      })
     }
     .width('100%')
-    .height(52)
-    .padding({ left: 6, right: 12 })
+    .height(Theme.topBarHeight)
+    .padding({ left: Theme.gapSm, right: Theme.gutter })
     .alignItems(VerticalAlign.Center)
     .border({ width: { bottom: 1 }, color: Theme.divider })
   }
@@ -264,7 +275,7 @@ export struct SelfTestPage {
     Column() {
       Row() {
         Text(row.ok ? '✓' : '✗')
-          .fontSize(14)
+          .fontSize(Theme.fontSmall)
           .fontColor(this.runColor(row.ok))
           .width(20)
         Text(row.name)
@@ -280,17 +291,24 @@ export struct SelfTestPage {
           .fontFamily('monospace')
           .fontColor(Theme.textDim)
           .width('100%')
+          .maxLines(3)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .accessibilityText('期望 ' + row.expected)
           .margin({ top: 4 })
         Text('实际 ' + row.actual)
           .fontSize(Theme.fontTiny)
           .fontFamily('monospace')
           .fontColor(Theme.danger)
           .width('100%')
+          .maxLines(3)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .accessibilityText('实际 ' + row.actual)
           .margin({ top: 2 })
       }
     }
     .width('100%')
-    .padding({ top: 8, bottom: 8, left: 4, right: 4 })
+    .constraintSize({ minHeight: Theme.rowHeight })
+    .padding({ top: Theme.gapSm, bottom: Theme.gapSm, left: 4, right: 4 })
     .alignItems(HorizontalAlign.Start)
   }
 

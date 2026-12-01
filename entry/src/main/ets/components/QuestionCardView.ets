@@ -102,11 +102,11 @@ export struct QuestionCardView {
     return answers;
   }
 
-  private optionColor(qIndex: number, optionId: string): string {
+  private optionColor(qIndex: number, optionId: string): ResourceColor {
     return this.isPicked(qIndex, optionId) ? Theme.accentDim : Theme.surfaceHi;
   }
 
-  private optionTextColor(qIndex: number, optionId: string): string {
+  private optionTextColor(qIndex: number, optionId: string): ResourceColor {
     return this.isPicked(qIndex, optionId) ? Theme.text : Theme.textDim;
   }
 

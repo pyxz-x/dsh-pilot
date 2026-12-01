@@ -19,7 +19,7 @@
 | 首页 `pages/HomePage` | 会话列表（标题、最后发言预览、相对时间、运行中/待审批徽标、置顶、错误提示）、下拉刷新、归档切换、新建会话（填绝对路径）、搜索（`/session/search`）、长按操作面板（改名 / 分叉 / 置顶 / 归档）、左上角 **☰ 工具菜单**（工作区 / 模型与渠道 / 定时任务 / Git / 连接线路与设置） |
 | 配对 `pages/PairingPage` | 扫二维码（ScanKit）或粘贴 `dshpair://` 链接、多入口自动尝试（局域网直连 → 直连地址 → 中转）、配对进度日志、失败原因归类 |
 | 聊天 `pages/ChatPage` | 历史消息分页、SSE 实时流式增量、工具调用卡片、审批卡、提问卡、停止/发送（运行中自动改用 `mode=queue` 排队）、模型切换、自动滚底、断线重连与缺口重同步；右上角菜单可进 **子代理 / 该会话的定时任务 / 模型与渠道 / 工作区文件 / Git** |
-| 设置 `pages/SettingsPage` | 宿主信息与凭据有效期、**连接线路探测**（局域网 / 直连 / IPv6 / 中转逐条测速并标出当前在用的一条）、连接测试、宿主切换/解绑、清除数据、关于 |
+| 设置 `pages/SettingsPage` | 宿主信息与凭据有效期、**连接线路探测**（局域网 / 直连 / IPv6 / 中转逐条测速并标出当前在用的一条）、连接测试、宿主切换/解绑、**外观（跟随系统 / 浅色 / 深色）**、清除数据、关于 |
 | 工作区 `pages/WorkspacesPage` | 宿主侧工作区列表与文件树、目录下新建会话、工作区级 Git 状态入口 |
 | 文件 `pages/FilesPage` | 工作区文件浏览、读取预览（`path`/`refs` 走 `X-Dsh-Params` 信封，不进 URL） |
 | Git `pages/GitPage` | 仓库状态 / 分支 / 改动 diff / 最近提交；提交、切换分支等写操作按权限档位提示 |
@@ -76,7 +76,7 @@ Git 走 `ApiGit`；模型渠道、定时任务、子代理走 `ApiExtras`。这�
   局域网 / 直连 / IPv6 / 中转的探测结果和耗时，哪条通、哪条不通一眼能看到。
 - **某个操作提示权限不足**：App 会把宿主 403 里的 `required` / `granted` 翻译成中文
   （「当前档位『只读』不含『写文件』，请在电脑端提权」），照着去插件那一页调档位即可。
-- **插件自身的缺陷**：目前有一条，见第 8 节第一条 —— `0.5.149` 上 `POST /device-credential/revoke` 会 500。
+- **插件自身的缺陷**：目前有一条，见第 9 节第一条 —— `0.5.149` 上 `POST /device-credential/revoke` 会 500。
 
 ---
 
@@ -84,7 +84,7 @@ Git 走 `ApiGit`；模型渠道、定时任务、子代理走 `ApiExtras`。这�
 
 ```
 entry/src/main/ets/
-├── entryability/EntryAbility.ets   应用入口：注入 appContext、初始化全局状态、深色主题
+├── entryability/EntryAbility.ets   应用入口：注入 appContext、初始化全局状态、跟随系统深浅色与系统栏、回前台恢复线路探测
 ├── pages/                          Index(路由容器) / HomePage / ChatPage / PairingPage / SettingsPage / SelfTestPage
 │                                   + WorkspacesPage / FilesPage / GitPage / ModelsPage / SchedulesPage / SubagentsPage
 ├── components/                     SessionTile / MessageBubble / ToolCallCard / ApprovalCardView / QuestionCardView / ChatComposer / LiveStepsBar …
@@ -109,14 +109,16 @@ entry/src/main/ets/
 │   └── Scanner.ets                 ScanKit 扫码
 ├── model/                          Host / Session（含 Parse 容错取值工具）
 ├── store/HostStore.ets             preferences 持久化（宿主列表 + 当前宿主）
-└── common/                         Theme（暗色设计令牌）/ Logger / AppState（全局单例）
+└── common/                         Theme（视觉令牌，颜色走资源）/ Appearance（跟随系统深浅色 + 系统栏）/ Logger / AppState（全局单例）
 ```
 
 `docs/` 下是移植时用到的资料：`mobile-api-contract.md`（协议契约）、`host-api-shapes.md`（宿主逐字段响应手册）、
 `e2ee-vectors.json`（测试向量，与 `resources/rawfile/` 里的是同一份）、**`对齐矩阵.md`（插件 README 里每一项能力
-在鸿蒙这边的状态、落点与缺口，附已知宿主缺陷）**、`验证记录.md`（三轮验证的原始输出与结论）、
+在鸿蒙这边的状态、落点与缺口，附已知宿主缺陷）**、`验证记录.md`（四轮验证的原始输出与结论）、
 以及四个页面级端点手册：`api-workspace.md`、`api-files.md`、`api-git.md`、`api-connection.md`
-（每个文件记录该页真正用到的端点、入参出参、权限位与错误码，字段名与宿主源码对齐）。
+（每个文件记录该页真正用到的端点、入参出参、权限位与错误码，字段名与宿主源码对齐）；
+界面规范两份：`harmony-ui-conventions.md`（本仓库的落地写法与自查清单）、`harmony-design-checklist.md`
+（官方条文、数值与抓取来源，附本工程的「不符合项」清单）。
 
 ---
 
@@ -168,7 +170,7 @@ node "D:/app/DevEco Studio/tools/hvigor/bin/hvigorw.js" \
 
 ## 6. 验证方式
 
-验证分五层，结论见 [`docs/验证记录.md`](docs/验证记录.md)：
+验证分六层，结论见 [`docs/验证记录.md`](docs/验证记录.md)：
 
 1. **协议向量（不连电脑）**：设置 → 协议自检。逐字节比对 `docs/e2ee-vectors.json`（HKDF / GCM / HMAC /
    canonical 拼接 / base64url / 二维码解析，14 项）；失败会列出「期望 vs 实际」。
@@ -182,10 +184,52 @@ node "D:/app/DevEco Studio/tools/hvigor/bin/hvigorw.js" \
    没被 `Index.ets` 引入的 `.ets` 不会被编译，"构建成功"并不代表文件可用。
 5. **真机手工**：扫码配对 → 首页出现会话 → 进会话看历史与流式输出 → 触发一次工具调用并点「允许一次」→
    设置里「测试连接」。本机没有鸿蒙设备（`hdc list targets` 为空），这一层未执行。
+6. **界面规范核对（用 grep，不靠肉眼）**：硬编码色与自绘底部弹层必须为 0，半模态/按压反馈/无障碍文案要有实际命中；
+   口径与复现命令见第 7 节。
 
 ---
 
-## 7. 与安卓版的差异
+## 7. 界面与鸿蒙设计规范
+
+界面按 HarmonyOS Design 重做过一轮：颜色全部走资源（跟随系统深浅色）、弹层全部交给系统半模态、
+分段控件用系统 `Tabs`。落地写法与自查清单在 [`docs/harmony-ui-conventions.md`](docs/harmony-ui-conventions.md)，
+官方条文、数值与抓取来源（含本工程「不符合项」）在
+[`docs/harmony-design-checklist.md`](docs/harmony-design-checklist.md)。
+
+| 规范点 | 之前 | 现在 |
+| --- | --- | --- |
+| 颜色 | 8 个文件共 27 处硬编码 `#RRGGBB` | 全部 `$r('app.color.dsh_*')`；`resources/base` 与 `resources/dark` 两份 `color.json` 一一对应，系统切深浅色时资源框架自动替换 |
+| 深浅色 | 启动即钉死深色 | `common/Appearance.ets` 默认跟随系统，设置页「外观」可切**跟随系统 / 浅色 / 深色**，偏好存 preferences，系统栏颜色跟着主题变 |
+| 弹层 | 19 处自绘 `Stack` 底对齐 + `#B3000000` 遮罩，无进出场动画 | 8 处 `bindSheet`（系统给遮罩、转场与下滑关闭）；确认框用 `getUIContext().showAlertDialog` |
+| 分段/标签 | 自绘 `Row` + `@State` | 3 处 `Tabs` + `SubTabBarStyle`：Git（变更/分支/历史）、模型（可用模型/渠道）、定时任务（全部/本会话） |
+| 触控热区 | 图标按钮 24~30vp | 「惯例」≥40vp（`Theme.touchTarget`）；列表行 `Theme.rowHeight`(56) |
+| 按压与动效 | 零动效 | `stateStyles` 132 处按压/禁用反馈，`animateTo` 13 处展开收起与切页 |
+| 无障碍 | 无 | `accessibilityText` 80 处（图标按钮、进度、选中态） |
+| 字号 | 11fp 起、取值随意 | 12 / 14 / 16 / 18 / 20 / 24 梯度（12fp 是官方最小值） |
+
+统计口径可复现：
+
+```bash
+grep -rno '#[0-9A-Fa-f]\{6\}' entry/src/main/ets --include=*.ets | wc -l    # 0：没有硬编码色
+grep -rn 'alignContent: Alignment.Bottom' entry/src/main/ets --include=*.ets | wc -l   # 0：没有自绘底部弹层
+grep -rc 'bindSheet(' entry/src/main/ets --include=*.ets | awk -F: '{s+=$2} END {print s}'   # 8
+grep -rc 'stateStyles' entry/src/main/ets --include=*.ets | awk -F: '{s+=$2} END {print s}'  # 132
+```
+
+**还没做的（如实列）**
+
+- 图标仍是 `Text('←')` / `Text('✕')` / `Text('⋯')` 这类 Unicode 字形，没换成 `SymbolGlyph` + `sys.symbol.*`
+  或 24vp 图标资源 —— 换字体/换设备可能走形，也拿不到规范里的 24vp 绘制区。
+- 各页仍是自绘标题栏（`NavDestination.hideTitleBar(true)`），没有收敛到系统的 `.title()`：标题里要放宿主名、
+  连接状态与实时状态点，系统标题栏放不下这些。
+- 只有文件页用了 `expandSafeArea`；其余页依赖系统默认避让（不沉浸）。系统栏底色由 `EntryAbility` 统一设成
+  `Theme.bg`，视觉上仍是一体的。
+- 深浅色切换、半模态手势、键盘避让都只做了编译与静态核对，**没有真机验证**；真机清单见
+  [`docs/验证记录.md`](docs/验证记录.md) 最后一节。
+
+---
+
+## 8. 与安卓版的差异
 
 逐项对照表在 [`docs/对齐矩阵.md`](docs/对齐矩阵.md)（按插件 README 的「功能」一节组织，每项标注状态与落点）。
 概要：
@@ -201,7 +245,7 @@ node "D:/app/DevEco Studio/tools/hvigor/bin/hvigorw.js" \
 
 ---
 
-## 8. 已知限制
+## 9. 已知限制
 
 - **宿主缺陷**：`dsh-mobile-plugin@0.5.149` 的 `lib/impl.js:42` 从 `lib/routes/mobile-api.js` 解构
   `dropVoiceDeviceStreams`，而它实际导出在 `lib/mobile/voice/routes.js:247`。结果是
@@ -218,7 +262,7 @@ node "D:/app/DevEco Studio/tools/hvigor/bin/hvigorw.js" \
 
 ---
 
-## 9. 致谢
+## 10. 致谢
 
 这个客户端能跑起来，是因为有人先把宿主那一端做完了。
 

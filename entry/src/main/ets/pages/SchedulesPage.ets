@@ -55,6 +55,10 @@ export struct SchedulesPage {
   /** 长按出来的动作面板。 */
   @State actionFor: ScheduleEntry | undefined = undefined;
 
+  /** 弹层：一个组件只能挂一个 bindSheet，用 sheetKind 分发（'action' | 'form' | 'history'）。 */
+  @State sheetOpen: boolean = false;
+  @State sheetKind: string = '';
+
   /** 新建 / 编辑表单。 */
   @State formOpen: boolean = false;
   @State editingId: string = '';
@@ -139,7 +143,7 @@ export struct SchedulesPage {
     return e.state === 'active' || e.state === 'scheduled' || e.executionActive;
   }
 
-  private stateColor(e: ScheduleEntry): string {
+  private stateColor(e: ScheduleEntry): ResourceColor {
     if (e.executionActive) {
       return Theme.warn;
     }
@@ -205,7 +209,7 @@ export struct SchedulesPage {
     this.busyId = e.id;
     apiExtras.scheduleRun(e.id).then((ran: boolean) => {
       this.busyId = '';
-      this.actionFor = undefined;
+      this.closeSheet();
       this.toast(ran ? '已经开跑' : '这个任务正在执行，本次不重复触发');
     }).catch((err: Error) => {
       this.busyId = '';
@@ -222,7 +226,7 @@ export struct SchedulesPage {
     this.busyId = e.id;
     apiExtras.scheduleSetActive(e.id, want, e.updatedAt).then(() => {
       this.busyId = '';
-      this.actionFor = undefined;
+      this.closeSheet();
       this.toast(want ? '已恢复' : '已暂停');
       this.load();
     }).catch((err: Error) => {
@@ -242,7 +246,7 @@ export struct SchedulesPage {
     apiExtras.scheduleDelete(e.sessionId.length > 0 ? e.sessionId : this.sessionId, e.id, e.updatedAt)
       .then(() => {
         this.busyId = '';
-        this.actionFor = undefined;
+        this.closeSheet();
         this.toast('已删除');
         this.load();
       }).catch((err: Error) => {
@@ -251,11 +255,27 @@ export struct SchedulesPage {
       });
   }
 
+  /** 打开半模态弹层：先定 kind 再置 true，避免高度/内容先闪错。 */
+  private openSheet(kind: string): void {
+    this.sheetKind = kind;
+    this.sheetOpen = true;
+  }
+
+  /** 关闭半模态：下滑关闭、取消、业务完成都走这里。 */
+  private closeSheet(): void {
+    this.sheetOpen = false;
+    this.sheetKind = '';
+    this.actionFor = undefined;
+    this.formOpen = false;
+    this.historyFor = '';
+  }
+
   private openHistory(e: ScheduleEntry): void {
     this.actionFor = undefined;
     this.historyFor = e.id;
     this.history = undefined;
     this.historyLoading = true;
+    this.openSheet('history');
     apiExtras.scheduleHistory(e.id, 50).then((h: ScheduleHistory) => {
       this.history = h;
       this.historyLoading = false;
@@ -283,6 +303,7 @@ export struct SchedulesPage {
     this.fZone = 'Asia/Shanghai';
     this.formError = '';
     this.formOpen = true;
+    this.openSheet('form');
   }
 
   private openEdit(e: ScheduleEntry): void {
@@ -303,6 +324,7 @@ export struct SchedulesPage {
     this.fZone = e.timeZone.length > 0 ? e.timeZone : 'Asia/Shanghai';
     this.formError = '';
     this.formOpen = true;
+    this.openSheet('form');
   }
 
   private static kindOf(e: ScheduleEntry): string {
@@ -410,7 +432,7 @@ export struct SchedulesPage {
       const patch: SchedulePatch = { title: title, prompt: prompt, timing: timing };
       apiExtras.scheduleUpdate(this.editingId, patch, this.editingUpdatedAt).then(() => {
         this.saving = false;
-        this.formOpen = false;
+        this.closeSheet();
         this.toast('已保存');
         this.load();
       }).catch((err: Error) => {
@@ -427,7 +449,7 @@ export struct SchedulesPage {
     }
     apiExtras.scheduleCreate(this.sessionId, title, prompt, timing).then(() => {
       this.saving = false;
-      this.formOpen = false;
+      this.closeSheet();
       this.toast('任务已建好');
       this.load();
     }).catch((err: Error) => {
@@ -444,8 +466,11 @@ export struct SchedulesPage {
       Text('‹')
         .fontSize(26)
         .fontColor(Theme.text)
-        .width(40)
+        .width(Theme.touchTarget)
+        .height(Theme.touchTarget)
         .textAlign(TextAlign.Center)
+        .accessibilityText('返回')
+        .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
         .onClick(() => {
           this.nav.pop();
         })
@@ -464,42 +489,62 @@ export struct SchedulesPage {
       Text('新建')
         .fontSize(Theme.fontSmall)
         .fontColor(Theme.accent)
-        .padding({ left: 10, right: 4, top: 8, bottom: 8 })
+        .height(Theme.touchTarget)
+        .textAlign(TextAlign.Center)
+        .padding({ left: 10, right: 10 })
+        .accessibilityText('新建定时任务')
+        .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
         .onClick(() => {
           this.openCreate();
         })
     }
     .width('100%')
-    .height(54)
+    .height(Theme.topBarHeight)
     .padding({ left: 6, right: 12 })
     .alignItems(VerticalAlign.Center)
     .border({ width: { bottom: 1 }, color: Theme.divider })
   }
 
   @Builder
-  tabBar() {
-    Row() {
-      this.tabItem('全部', 0)
+  body() {
+    Tabs({ barPosition: BarPosition.Start, index: this.sessionId.length > 0 ? this.tab : 0 }) {
+      TabContent() {
+        this.tabBody()
+      }
+      .tabBar(new SubTabBarStyle('全部'))
+
       if (this.sessionId.length > 0) {
-        this.tabItem('本会话', 1)
+        TabContent() {
+          this.tabBody()
+        }
+        .tabBar(new SubTabBarStyle('本会话'))
+      }
+    }
+    .barMode(BarMode.Fixed)
+    .barHeight(48)
+    .animationDuration(Theme.motionBase)
+    .width('100%')
+    .layoutWeight(1)
+    .onChange((index: number) => {
+      this.tab = index;
+    })
+  }
+
+  /** 列表主体：说明条 + 加载 / 空态 / 列表，两个标签页共用。 */
+  @Builder
+  tabBody() {
+    Column() {
+      this.noticeBar()
+      if (this.loading) {
+        this.loadingView()
+      } else if (this.visible().length === 0) {
+        this.emptyView()
+      } else {
+        this.listView()
       }
     }
     .width('100%')
-    .padding({ left: Theme.gutter, right: Theme.gutter, top: 8, bottom: 4 })
-  }
-
-  @Builder
-  tabItem(label: string, index: number) {
-    Text(label)
-      .fontSize(Theme.fontSmall)
-      .fontColor(this.tab === index ? Theme.accentText : Theme.textDim)
-      .padding({ left: 12, right: 12, top: 6, bottom: 6 })
-      .backgroundColor(this.tab === index ? Theme.accent : Theme.surfaceAlt)
-      .borderRadius(Theme.radiusSm)
-      .margin({ right: 8 })
-      .onClick(() => {
-        this.tab = index;
-      })
+    .layoutWeight(1)
   }
 
   @Builder
@@ -580,8 +625,11 @@ export struct SchedulesPage {
     .backgroundColor(Theme.surface)
     .borderRadius(Theme.radius)
     .margin({ bottom: 10 })
+    .constraintSize({ minHeight: Theme.rowHeight })
+    .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
     .onClick(() => {
       this.actionFor = e;
+      this.openSheet('action');
     })
   }
 
@@ -612,6 +660,18 @@ export struct SchedulesPage {
         .fontSize(Theme.fontTiny)
         .fontColor(Theme.textFaint)
         .margin({ top: 6 })
+      Text('新建任务')
+        .fontSize(Theme.fontSmall)
+        .fontColor(Theme.accent)
+        .height(Theme.touchTarget)
+        .textAlign(TextAlign.Center)
+        .padding({ left: 12, right: 12 })
+        .margin({ top: 8 })
+        .accessibilityText('新建任务')
+        .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+        .onClick(() => {
+          this.openCreate();
+        })
     }
     .width('100%')
     .layoutWeight(1)
@@ -648,18 +708,16 @@ export struct SchedulesPage {
     }
     .width('100%')
     .padding({ top: 13, bottom: 13 })
+    .constraintSize({ minHeight: Theme.rowHeight })
+    .borderRadius(Theme.radiusSm)
+    .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+    .accessibilityText(label)
     .onClick(tap)
   }
 
   @Builder
-  actionSheet() {
+  actionSheetBody() {
     Column() {
-      Blank()
-        .layoutWeight(1)
-        .onClick(() => {
-          this.actionFor = undefined;
-        })
-      Column() {
         if (this.actionFor !== undefined) {
           Text(this.actionFor.title.length > 0 ? this.actionFor.title : '(无标题)')
             .fontSize(Theme.fontBody)
@@ -704,19 +762,17 @@ export struct SchedulesPage {
           .fontColor(Theme.textDim)
           .width('100%')
           .textAlign(TextAlign.Center)
+          .height(Theme.touchTarget)
           .padding({ top: 13, bottom: 8 })
+          .accessibilityText('取消')
+          .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
           .onClick(() => {
-            this.actionFor = undefined;
+            this.closeSheet();
           })
-      }
-      .width('100%')
-      .padding({ left: 20, right: 20, top: 16, bottom: 20 })
-      .backgroundColor(Theme.surfaceHi)
-      .borderRadius({ topLeft: Theme.radius, topRight: Theme.radius })
     }
     .width('100%')
-    .height('100%')
-    .backgroundColor('#99000000')
+    .padding({ left: Theme.gutter, right: Theme.gutter, top: Theme.gapSm, bottom: Theme.gapLg })
+    .alignItems(HorizontalAlign.Start)
   }
 
   // ------------------------------------------------------------------ 表单
@@ -733,7 +789,9 @@ export struct SchedulesPage {
           .borderRadius(Theme.radiusSm)
           .margin({ right: 6, bottom: 6 })
           .onClick(() => {
-            this.fKind = k.key;
+            animateTo({ duration: Theme.motionBase, curve: Curve.Friction }, () => {
+              this.fKind = k.key;
+            });
           })
       }, (k: KindOption) => k.key)
     }
@@ -829,16 +887,8 @@ export struct SchedulesPage {
   }
 
   @Builder
-  formSheet() {
+  formSheetBody() {
     Column() {
-      Blank()
-        .layoutWeight(1)
-        .onClick(() => {
-          if (!this.saving) {
-            this.formOpen = false;
-          }
-        })
-      Column() {
         Text(this.editingId.length > 0 ? '编辑定时任务' : '新建定时任务')
           .fontSize(Theme.fontBody)
           .fontColor(Theme.text)
@@ -875,10 +925,13 @@ export struct SchedulesPage {
                 .fontColor(Theme.textDim)
                 .layoutWeight(1)
                 .textAlign(TextAlign.Center)
+                .height(Theme.touchTarget)
                 .padding({ top: 12, bottom: 12 })
+                .accessibilityText('取消')
+                .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
                 .onClick(() => {
                   if (!this.saving) {
-                    this.formOpen = false;
+                    this.closeSheet();
                   }
                 })
               Text(this.saving ? '保存中…' : '保存')
@@ -886,10 +939,13 @@ export struct SchedulesPage {
                 .fontColor(Theme.accentText)
                 .layoutWeight(1)
                 .textAlign(TextAlign.Center)
+                .height(Theme.touchTarget)
                 .padding({ top: 12, bottom: 12 })
                 .backgroundColor(this.saving ? Theme.accentDim : Theme.accent)
                 .borderRadius(Theme.radiusSm)
                 .margin({ left: 10 })
+                .accessibilityText('保存')
+                .stateStyles({ pressed: { .backgroundColor(Theme.accentDim) } })
                 .onClick(() => {
                   if (!this.saving) {
                     this.submit();
@@ -904,28 +960,17 @@ export struct SchedulesPage {
         }
         .constraintSize({ maxHeight: 460 })
         .scrollBar(BarState.Off)
-      }
-      .width('100%')
-      .padding({ left: 18, right: 18, top: 16, bottom: 18 })
-      .backgroundColor(Theme.surfaceHi)
-      .borderRadius({ topLeft: Theme.radius, topRight: Theme.radius })
     }
     .width('100%')
-    .height('100%')
-    .backgroundColor('#99000000')
+    .padding({ left: Theme.gutter, right: Theme.gutter, top: Theme.gapSm, bottom: Theme.gapLg })
+    .alignItems(HorizontalAlign.Start)
   }
 
   // ---------------------------------------------------------------- 投递记录
 
   @Builder
-  historySheet() {
+  historyBody() {
     Column() {
-      Blank()
-        .layoutWeight(1)
-        .onClick(() => {
-          this.historyFor = '';
-        })
-      Column() {
         Text('投递记录')
           .fontSize(Theme.fontBody)
           .fontColor(Theme.text)
@@ -942,12 +987,20 @@ export struct SchedulesPage {
             .fontSize(Theme.fontTiny)
             .fontColor(Theme.textFaint)
             .margin({ top: 10 })
+          Text('宿主暂时没返回这份记录；关掉这个面板再打开可以重试。')
+            .fontSize(Theme.fontTiny)
+            .fontColor(Theme.textFaint)
+            .margin({ top: 4 })
         } else {
           if (this.history.records.length === 0) {
             Text('这个任务还没投递过。')
               .fontSize(Theme.fontTiny)
               .fontColor(Theme.textFaint)
               .margin({ top: 10 })
+            Text('到点跑过第一次之后，这里会按时间列出每次投递的指令和消息号。')
+              .fontSize(Theme.fontTiny)
+              .fontColor(Theme.textFaint)
+              .margin({ top: 4 })
           }
           if (this.history.earlierPruned || this.history.earlierUnavailable) {
             Text(`只保留最近 ${this.history.retentionDays} 天 / ${this.history.retentionRecords} 条，更早的看不到。`)
@@ -994,52 +1047,47 @@ export struct SchedulesPage {
           .fontColor(Theme.textDim)
           .width('100%')
           .textAlign(TextAlign.Center)
+          .height(Theme.touchTarget)
           .padding({ top: 13, bottom: 6 })
+          .accessibilityText('关闭')
+          .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
           .onClick(() => {
-            this.historyFor = '';
+            this.closeSheet();
           })
-      }
-      .width('100%')
-      .padding({ left: 18, right: 18, top: 16, bottom: 18 })
-      .backgroundColor(Theme.surfaceHi)
-      .borderRadius({ topLeft: Theme.radius, topRight: Theme.radius })
     }
     .width('100%')
-    .height('100%')
-    .backgroundColor('#99000000')
+    .padding({ left: Theme.gutter, right: Theme.gutter, top: Theme.gapSm, bottom: Theme.gapLg })
+    .alignItems(HorizontalAlign.Start)
+  }
+
+  @Builder
+  sheetBody() {
+    if (this.sheetKind === 'action') {
+      this.actionSheetBody()
+    } else if (this.sheetKind === 'form') {
+      this.formSheetBody()
+    } else if (this.sheetKind === 'history') {
+      this.historyBody()
+    }
   }
 
   build() {
-    Stack() {
-      Column() {
-        this.topBar()
-        this.tabBar()
-        this.noticeBar()
-        if (this.loading) {
-          this.loadingView()
-        } else if (this.visible().length === 0) {
-          this.emptyView()
-        } else {
-          this.listView()
-        }
-      }
-      .width('100%')
-      .height('100%')
-
-      if (this.actionFor !== undefined) {
-        this.actionSheet()
-      }
-
-      if (this.formOpen) {
-        this.formSheet()
-      }
-
-      if (this.historyFor.length > 0) {
-        this.historySheet()
-      }
+    Column() {
+      this.topBar()
+      this.body()
     }
     .width('100%')
     .height('100%')
     .backgroundColor(Theme.bg)
+    .bindSheet($$this.sheetOpen, this.sheetBody(), {
+      height: this.sheetKind === 'action' ? SheetSize.FIT_CONTENT : SheetSize.MEDIUM,
+      dragBar: true,
+      showClose: false,
+      backgroundColor: Theme.surface,
+      keyboardAvoidMode: SheetKeyboardAvoidMode.RESIZE_ONLY,
+      onDisappear: () => {
+        this.closeSheet();
+      }
+    })
   }
 }

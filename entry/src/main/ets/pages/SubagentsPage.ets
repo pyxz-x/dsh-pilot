@@ -35,7 +35,8 @@ export struct SubagentsPage {
   @State busyId: string = '';
   @State nowMs: number = Date.now();
 
-  /** 补话弹层。 */
+  /** 补话半模态：promptOpen 控制开合，promptFor 提供内容。 */
+  @State promptOpen: boolean = false;
   @State promptFor: SubagentRow | undefined = undefined;
   @State promptText: string = '';
   @State promptDelivery: string = 'queue';
@@ -102,7 +103,7 @@ export struct SubagentsPage {
     return row.kind === 'child' && row.targetAvailable;
   }
 
-  private activityColor(row: SubagentRow): string {
+  private activityColor(row: SubagentRow): ResourceColor {
     if (row.activity === 'running' || row.activity === 'working') {
       return Theme.warn;
     }
@@ -167,6 +168,7 @@ export struct SubagentsPage {
     this.promptText = '';
     this.promptError = '';
     this.promptDelivery = this.caps.steer ? 'steer' : 'queue';
+    this.promptOpen = true;
   }
 
   private sendPrompt(): void {
@@ -185,6 +187,7 @@ export struct SubagentsPage {
     this.promptError = '';
     apiExtras.subagentPrompt(this.parentId(), row.id, text, delivery).then(() => {
       this.sending = false;
+      this.promptOpen = false;
       this.promptFor = undefined;
       this.toast(delivery === 'steer' ? '已经插进它的当前回合' : '已排队，等它这一轮结束')
       this.load();
@@ -203,8 +206,11 @@ export struct SubagentsPage {
       Text('‹')
         .fontSize(26)
         .fontColor(Theme.text)
-        .width(40)
+        .width(Theme.touchTarget)
+        .height(Theme.touchTarget)
         .textAlign(TextAlign.Center)
+        .accessibilityText('返回')
+        .stateStyles({ pressed: { .opacity(0.6) } })
         .onClick(() => {
           this.nav.pop();
         })
@@ -220,16 +226,21 @@ export struct SubagentsPage {
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
-      Text('刷新')
-        .fontSize(Theme.fontSmall)
-        .fontColor(Theme.accent)
-        .padding({ left: 10, right: 4, top: 8, bottom: 8 })
-        .onClick(() => {
-          this.load();
-        })
+      Row() {
+        Text('刷新')
+          .fontSize(Theme.fontSmall)
+          .fontColor(Theme.accent)
+      }
+      .height(Theme.touchTarget)
+      .padding({ left: Theme.gapSm, right: Theme.gapSm })
+      .alignItems(VerticalAlign.Center)
+      .stateStyles({ pressed: { .opacity(0.6) } })
+      .onClick(() => {
+        this.load();
+      })
     }
     .width('100%')
-    .height(54)
+    .height(Theme.topBarHeight)
     .padding({ left: 6, right: 12 })
     .alignItems(VerticalAlign.Center)
     .border({ width: { bottom: 1 }, color: Theme.divider })
@@ -243,6 +254,8 @@ export struct SubagentsPage {
           .fontSize(Theme.fontTiny)
           .fontColor(this.denial !== undefined ? Theme.warn : Theme.danger)
           .width('100%')
+          .maxLines(3)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
       }
       if (this.rootSessionId.length > 0 && this.rootSessionId !== this.parentId()) {
         Text(`根会话：${Fmt.shortId(this.rootSessionId)}`)
@@ -300,26 +313,38 @@ export struct SubagentsPage {
             .color(Theme.accent)
         } else {
           if (this.canInterrupt(row)) {
-            Text('打断')
-              .fontSize(Theme.fontTiny)
-              .fontColor(Theme.danger)
-              .padding({ left: 12, right: 12, top: 6, bottom: 6 })
-              .backgroundColor(Theme.surfaceAlt)
-              .borderRadius(Theme.radiusSm)
-              .margin({ right: 8 })
-              .onClick(() => {
-                this.interrupt(row);
-              })
-          }
-          Text(row.targetKnown ? '补一句话' : '补话（目标未知）')
-            .fontSize(Theme.fontTiny)
-            .fontColor(row.targetKnown ? Theme.accentText : Theme.textFaint)
-            .padding({ left: 12, right: 12, top: 6, bottom: 6 })
-            .backgroundColor(row.targetKnown ? Theme.accent : Theme.surfaceAlt)
+            Row() {
+              Text('打断')
+                .fontSize(Theme.fontTiny)
+                .fontColor(Theme.danger)
+            }
+            .height(Theme.touchTarget)
+            .padding({ left: Theme.gap, right: Theme.gap })
+            .alignItems(VerticalAlign.Center)
+            .backgroundColor(Theme.surfaceAlt)
             .borderRadius(Theme.radiusSm)
+            .margin({ right: Theme.gapSm })
+            .accessibilityText('打断子代理')
+            .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
             .onClick(() => {
-              this.openPrompt(row);
+              this.interrupt(row);
             })
+          }
+          Row() {
+            Text(row.targetKnown ? '补一句话' : '补话（目标未知）')
+              .fontSize(Theme.fontTiny)
+              .fontColor(row.targetKnown ? Theme.accentText : Theme.textFaint)
+          }
+          .height(Theme.touchTarget)
+          .padding({ left: Theme.gap, right: Theme.gap })
+          .alignItems(VerticalAlign.Center)
+          .backgroundColor(row.targetKnown ? Theme.accent : Theme.surfaceAlt)
+          .borderRadius(Theme.radiusSm)
+          .accessibilityText('给子代理补一句话')
+          .stateStyles({ pressed: { .opacity(0.6) } })
+          .onClick(() => {
+            this.openPrompt(row);
+          })
         }
       }
       .width('100%')
@@ -363,6 +388,23 @@ export struct SubagentsPage {
         .fontColor(Theme.textFaint)
         .margin({ top: 6 })
         .textAlign(TextAlign.Center)
+      Row() {
+        Text(this.parentAvailable ? '刷新' : '返回上一层')
+          .fontSize(Theme.fontSmall)
+          .fontColor(Theme.accent)
+      }
+      .height(Theme.touchTarget)
+      .padding({ left: Theme.gapLg, right: Theme.gapLg })
+      .alignItems(VerticalAlign.Center)
+      .margin({ top: Theme.gapLg })
+      .stateStyles({ pressed: { .opacity(0.6) } })
+      .onClick(() => {
+        if (this.parentAvailable) {
+          this.load();
+        } else {
+          this.nav.pop();
+        }
+      })
     }
     .width('100%')
     .layoutWeight(1)
@@ -388,140 +430,137 @@ export struct SubagentsPage {
     .align(Alignment.Top)
   }
 
+  /**
+   * 补话半模态内容：遮罩、拖拽条、下滑关闭都交给系统 sheet，
+   * 开合由 promptOpen 控制（bindSheet 挂在 build 的根容器上）。
+   */
   @Builder
   promptSheet() {
     Column() {
-      Blank()
-        .layoutWeight(1)
-        .onClick(() => {
-          if (!this.sending) {
-            this.promptFor = undefined;
-          }
-        })
-      Column() {
-        if (this.promptFor !== undefined) {
-          Text('给 ' + this.title(this.promptFor) + ' 补一句')
-            .fontSize(Theme.fontBody)
-            .fontColor(Theme.text)
-            .fontWeight(FontWeight.Medium)
-            .width('100%')
-
-          Row() {
-            this.deliveryChip('插进当前回合', 'steer', this.caps.steer)
-            this.deliveryChip('排在下一轮', 'queue', true)
-          }
+      if (this.promptFor !== undefined) {
+        Text('给 ' + this.title(this.promptFor) + ' 补一句')
+          .fontSize(Theme.fontBody)
+          .fontColor(Theme.text)
+          .fontWeight(FontWeight.Medium)
           .width('100%')
-          .margin({ top: 12 })
 
-          Text(this.promptDelivery === 'steer'
-            ? 'steer：宿主把它插进子代理正在跑的回合里。'
-            : 'queue：等子代理这一轮结束再投递。')
-            .fontSize(Theme.fontTiny)
-            .fontColor(Theme.textFaint)
-            .width('100%')
-            .margin({ top: 8 })
-
-          TextArea({ text: this.promptText, placeholder: '说点什么…' })
-            .fontSize(Theme.fontSmall)
-            .fontColor(Theme.text)
-            .backgroundColor(Theme.surfaceAlt)
-            .borderRadius(Theme.radiusSm)
-            .height(110)
-            .width('100%')
-            .margin({ top: 12 })
-            .onChange((v: string) => {
-              this.promptText = v;
-            })
-
-          if (this.promptError.length > 0) {
-            Text(this.promptError)
-              .fontSize(Theme.fontTiny)
-              .fontColor(Theme.danger)
-              .width('100%')
-              .margin({ top: 8 })
-          }
-
-          Row() {
-            Text('取消')
-              .fontSize(Theme.fontBody)
-              .fontColor(Theme.textDim)
-              .layoutWeight(1)
-              .textAlign(TextAlign.Center)
-              .padding({ top: 12, bottom: 12 })
-              .onClick(() => {
-                if (!this.sending) {
-                  this.promptFor = undefined;
-                }
-              })
-            Text(this.sending ? '发送中…' : '发送')
-              .fontSize(Theme.fontBody)
-              .fontColor(Theme.accentText)
-              .layoutWeight(1)
-              .textAlign(TextAlign.Center)
-              .padding({ top: 12, bottom: 12 })
-              .backgroundColor(this.sending ? Theme.accentDim : Theme.accent)
-              .borderRadius(Theme.radiusSm)
-              .margin({ left: 10 })
-              .onClick(() => {
-                if (!this.sending) {
-                  this.sendPrompt();
-                }
-              })
-          }
-          .width('100%')
-          .margin({ top: 16, bottom: 6 })
+        Row() {
+          this.deliveryChip('插进当前回合', 'steer', this.caps.steer)
+          this.deliveryChip('排在下一轮', 'queue', true)
         }
+        .width('100%')
+        .margin({ top: Theme.gap })
+
+        Text(this.promptDelivery === 'steer'
+          ? 'steer：宿主把它插进子代理正在跑的回合里。'
+          : 'queue：等子代理这一轮结束再投递。')
+          .fontSize(Theme.fontTiny)
+          .fontColor(Theme.textFaint)
+          .width('100%')
+          .margin({ top: Theme.gapSm })
+
+        TextArea({ text: this.promptText, placeholder: '说点什么…' })
+          .fontSize(Theme.fontSmall)
+          .fontColor(Theme.text)
+          .backgroundColor(Theme.surfaceAlt)
+          .borderRadius(Theme.radiusSm)
+          .height(110)
+          .width('100%')
+          .margin({ top: Theme.gap })
+          .onChange((v: string) => {
+            this.promptText = v;
+          })
+
+        if (this.promptError.length > 0) {
+          Text(this.promptError)
+            .fontSize(Theme.fontTiny)
+            .fontColor(Theme.danger)
+            .width('100%')
+            .margin({ top: Theme.gapSm })
+        }
+
+        Row() {
+          Text('取消')
+            .fontSize(Theme.fontBody)
+            .fontColor(Theme.textDim)
+            .layoutWeight(1)
+            .textAlign(TextAlign.Center)
+            .padding({ top: 12, bottom: 12 })
+            .onClick(() => {
+              if (!this.sending) {
+                this.promptOpen = false;
+              }
+            })
+          Text(this.sending ? '发送中…' : '发送')
+            .fontSize(Theme.fontBody)
+            .fontColor(Theme.accentText)
+            .layoutWeight(1)
+            .textAlign(TextAlign.Center)
+            .padding({ top: 12, bottom: 12 })
+            .backgroundColor(this.sending ? Theme.accentDim : Theme.accent)
+            .borderRadius(Theme.radiusSm)
+            .margin({ left: Theme.gap })
+            .onClick(() => {
+              if (!this.sending) {
+                this.sendPrompt();
+              }
+            })
+        }
+        .width('100%')
+        .margin({ top: Theme.gapLg, bottom: Theme.gapSm })
       }
-      .width('100%')
-      .padding({ left: 18, right: 18, top: 16, bottom: 18 })
-      .backgroundColor(Theme.surfaceHi)
-      .borderRadius({ topLeft: Theme.radius, topRight: Theme.radius })
     }
     .width('100%')
-    .height('100%')
-    .backgroundColor('#99000000')
+    .padding({ left: Theme.gutter, right: Theme.gutter, top: Theme.gapLg, bottom: Theme.gapLg })
   }
 
   @Builder
   deliveryChip(label: string, key: string, enabled: boolean) {
-    Text(enabled ? label : label + '（宿主不支持）')
-      .fontSize(Theme.fontTiny)
-      .fontColor(!enabled ? Theme.textFaint
-        : (this.promptDelivery === key ? Theme.accentText : Theme.textDim))
-      .padding({ left: 12, right: 12, top: 6, bottom: 6 })
-      .backgroundColor(!enabled ? Theme.surfaceAlt
-        : (this.promptDelivery === key ? Theme.accent : Theme.surfaceAlt))
-      .borderRadius(Theme.radiusSm)
-      .margin({ right: 8 })
-      .onClick(() => {
-        if (enabled) {
-          this.promptDelivery = key;
-        }
-      })
+    Row() {
+      Text(enabled ? label : label + '（宿主不支持）')
+        .fontSize(Theme.fontTiny)
+        .fontColor(!enabled ? Theme.textFaint
+          : (this.promptDelivery === key ? Theme.accentText : Theme.textDim))
+    }
+    .height(Theme.touchTarget)
+    .padding({ left: Theme.gap, right: Theme.gap })
+    .alignItems(VerticalAlign.Center)
+    .backgroundColor(!enabled ? Theme.surfaceAlt
+      : (this.promptDelivery === key ? Theme.accent : Theme.surfaceAlt))
+    .borderRadius(Theme.radiusSm)
+    .margin({ right: Theme.gapSm })
+    .stateStyles({ pressed: { .opacity(0.6) } })
+    .onClick(() => {
+      if (enabled) {
+        this.promptDelivery = key;
+      }
+    })
   }
 
   build() {
-    Stack() {
-      Column() {
-        this.topBar()
-        this.noticeBar()
-        if (this.loading) {
-          this.loadingView()
-        } else if (this.entries.length === 0) {
-          this.emptyView()
-        } else {
-          this.listView()
-        }
-      }
-      .width('100%')
-      .height('100%')
-
-      if (this.promptFor !== undefined) {
-        this.promptSheet()
+    Column() {
+      this.topBar()
+      this.noticeBar()
+      if (this.loading) {
+        this.loadingView()
+      } else if (this.entries.length === 0) {
+        this.emptyView()
+      } else {
+        this.listView()
       }
     }
     .width('100%')
     .height('100%')
     .backgroundColor(Theme.bg)
+    .bindSheet($$this.promptOpen, this.promptSheet(), {
+      height: SheetSize.FIT_CONTENT,
+      dragBar: true,
+      showClose: false,
+      backgroundColor: Theme.surface,
+      keyboardAvoidMode: SheetKeyboardAvoidMode.RESIZE_ONLY,
+      onDisappear: () => {
+        this.promptOpen = false;
+      }
+    })
   }
 }

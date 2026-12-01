@@ -70,7 +70,7 @@ export struct SessionTile {
             .width(14)
             .height(14)
             .color(Theme.accent)
-            .margin({ left: 6 })
+            .margin({ left: Theme.gapSm })
         }
       }
       .width('100%')
@@ -84,7 +84,7 @@ export struct SessionTile {
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .width('100%')
         .textAlign(TextAlign.Start)
-        .margin({ top: 4 })
+        .margin({ top: Theme.gapXs })
 
       // 宿主最近一次回合的错误
       if (this.lastError.length > 0) {
@@ -94,7 +94,7 @@ export struct SessionTile {
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .width('100%')
-          .margin({ top: 4 })
+          .margin({ top: Theme.gapXs })
       }
 
       // 底行：待处理 / 运行中 徽标 + 相对时间
@@ -107,7 +107,7 @@ export struct SessionTile {
             Text('待处理')
               .fontSize(Theme.fontTiny)
               .fontColor(Theme.danger)
-              .margin({ left: 3 })
+              .margin({ left: Theme.gapXs })
           }
         } else if (this.running) {
           Text('运行中')
@@ -121,12 +121,14 @@ export struct SessionTile {
       }
       .width('100%')
       .alignItems(VerticalAlign.Center)
-      .margin({ top: 8 })
+      .margin({ top: Theme.gapSm })
     }
     .width('100%')
-    .padding({ left: 14, right: 14, top: 12, bottom: 12 })
+    .constraintSize({ minHeight: Theme.rowHeight })
+    .padding({ left: Theme.gutter, right: Theme.gutter, top: Theme.gap, bottom: Theme.gap })
     .backgroundColor(Theme.surface)
     .borderRadius(Theme.radius)
+    .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
     .onClick(() => {
       this.onSelect(this.sessionId);
     })

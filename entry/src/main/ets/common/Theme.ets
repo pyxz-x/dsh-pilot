@@ -1,47 +1,110 @@
 /**
- * 视觉常量：照 Android 版那套深色配色（App 80% 时间在深色下用）。
- * 页面里只引用这里的常量，避免各处散落 #RRGGBB。
+ * 视觉令牌 —— 取色方式与数值都对齐 HarmonyOS Design。
+ * 官方通用设计原则是四条：差异性 / 一致性 / 灵活性 / 兼容性（OpenHarmony UX 设计 app-ux-design.md）。
+ *
+ * 1) 颜色不再是硬编码的 #RRGGBB，而是资源引用 app.color.dsh_*：
+ *    - 浅色值在 resources/base/element/color.json
+ *    - 深色值在 resources/dark/element/color.json
+ *    系统切深浅色时由资源框架自动替换，页面不需要任何重建逻辑；
+ *    App 也不再钉死深色（见 EntryAbility：跟随系统，用户可在设置里覆盖）。
+ * 2) 间距走 4 / 8 / 12 / 16 四档（官方基础网格 8vp、小控件 4vp；官方把 <16vp 的间距列为
+ *    「过于拥挤」项）。其中 gap(12) 属于「4 的倍数例外」，只用于卡片内部元素间距，
+ *    页面边距一律 gutter(16)、区块之间 gapLg(16)。
+ *    圆角按「容器 16 / 小组件 12 / 控件 8」分档、字号走 12 / 14 / 16 / 18 / 20 / 24 fp 的梯度、
+ *    触控热区不小于 40vp —— 都做成常量，页面只引用这里。
  */
 export class Theme {
+  // ---------------- 颜色 ----------------
   // 背景层次
-  static readonly bg: string = '#0B0D12';
-  static readonly surface: string = '#12151D';
-  static readonly surfaceAlt: string = '#191D28';
-  static readonly surfaceHi: string = '#212636';
-  static readonly divider: string = '#232936';
+  static readonly bg: Resource = $r('app.color.dsh_bg');
+  static readonly surface: Resource = $r('app.color.dsh_surface');
+  static readonly surfaceAlt: Resource = $r('app.color.dsh_surface_alt');
+  static readonly surfaceHi: Resource = $r('app.color.dsh_surface_hi');
+  /** 比背景更暗的一层（代码块、输入框底），用于「下沉」语义。 */
+  static readonly surfaceSunken: Resource = $r('app.color.dsh_surface_sunken');
+  static readonly divider: Resource = $r('app.color.dsh_divider');
+  /** 描边：卡片/输入框在浅色下需要一条细边才站得住。 */
+  static readonly stroke: Resource = $r('app.color.dsh_stroke');
+  /** 半模态之外的遮罩（尽量用 bindSheet，它自带遮罩）。 */
+  static readonly scrim: Resource = $r('app.color.dsh_scrim');
 
   // 文字
-  static readonly text: string = '#E9ECF5';
-  static readonly textDim: string = '#99A2B6';
-  static readonly textFaint: string = '#6B748A';
+  static readonly text: Resource = $r('app.color.dsh_text');
+  static readonly textDim: Resource = $r('app.color.dsh_text_dim');
+  static readonly textFaint: Resource = $r('app.color.dsh_text_faint');
 
   // 品牌与语义色
-  static readonly accent: string = '#5B8CFF';
-  static readonly accentDim: string = '#2A3C6B';
-  static readonly accentText: string = '#FFFFFF';
-  static readonly success: string = '#3ECF7A';
-  static readonly warn: string = '#F5A524';
-  static readonly danger: string = '#F2555A';
+  static readonly accent: Resource = $r('app.color.dsh_accent');
+  static readonly accentDim: Resource = $r('app.color.dsh_accent_dim');
+  static readonly accentText: Resource = $r('app.color.dsh_accent_text');
+  static readonly success: Resource = $r('app.color.dsh_success');
+  static readonly successDim: Resource = $r('app.color.dsh_success_dim');
+  static readonly warn: Resource = $r('app.color.dsh_warn');
+  static readonly warnDim: Resource = $r('app.color.dsh_warn_dim');
+  static readonly danger: Resource = $r('app.color.dsh_danger');
+  static readonly dangerDim: Resource = $r('app.color.dsh_danger_dim');
 
-  // 气泡
-  static readonly bubbleUser: string = '#2C4A86';
-  static readonly bubbleAssistant: string = '#171B25';
-  static readonly bubbleTool: string = '#131722';
+  // 图标
+  static readonly icon: Resource = $r('app.color.dsh_icon');
+  static readonly iconDim: Resource = $r('app.color.dsh_icon_dim');
 
-  // 尺寸
-  static readonly radius: number = 14;
-  static readonly radiusSm: number = 10;
-  static readonly gap: number = 12;
-  static readonly gapSm: number = 8;
-  static readonly gutter: number = 16;
-
-  // 字号
-  static readonly fontTitle: number = 18;
-  static readonly fontBody: number = 15;
-  static readonly fontSmall: number = 13;
-  static readonly fontTiny: number = 11;
+  // 气泡（浅色下用户气泡也要够浅，深色文字才读得清）
+  static readonly bubbleUser: Resource = $r('app.color.dsh_bubble_user');
+  static readonly bubbleAssistant: Resource = $r('app.color.dsh_bubble_assistant');
+  static readonly bubbleTool: Resource = $r('app.color.dsh_bubble_tool');
 
   // 代码块
-  static readonly codeBg: string = '#0E1118';
-  static readonly codeText: string = '#C8D3F0';
+  static readonly codeBg: Resource = $r('app.color.dsh_code_bg');
+  static readonly codeText: Resource = $r('app.color.dsh_code_text');
+
+  // ---------------- 圆角（vp）----------------
+  /** 容器 / 卡片 / 半模态内块 */
+  static readonly radius: number = 16;
+  /** 小组件：列表项、输入框、次级卡片 */
+  static readonly radiusSm: number = 12;
+  /** 控件：chip、标签、小按钮 */
+  static readonly radiusXs: number = 8;
+  /** 大容器：整页底部面板 */
+  static readonly radiusLg: number = 24;
+  /** 胶囊：主按钮、搜索框、标签 */
+  static readonly radiusPill: number = 999;
+
+  // ---------------- 间距（vp，8 的倍数）----------------
+  static readonly gapXs: number = 4;
+  static readonly gapSm: number = 8;
+  static readonly gap: number = 12;
+  static readonly gapLg: number = 16;
+  /** 页面左右安全边距 */
+  static readonly gutter: number = 16;
+
+  // ---------------- 字号（fp，官方阶梯）----------------
+  /** 辅助信息 / 角标（下限，不再用 11） */
+  static readonly fontTiny: number = 12;
+  /** 次要文字、列表副标题 */
+  static readonly fontSmall: number = 14;
+  /** 正文 */
+  static readonly fontBody: number = 16;
+  /** 小标题 */
+  static readonly fontTitle: number = 18;
+  /** 页面主标题 */
+  static readonly fontLarge: number = 20;
+  /** 大标题 / 空态主文案 */
+  static readonly fontH2: number = 24;
+
+  // ---------------- 触控与尺寸（vp）----------------
+  /** 最小可点热区（HarmonyOS 规范：不小于 40vp） */
+  static readonly touchTarget: number = 40;
+  /** 单行列表项最小高度 */
+  static readonly rowHeight: number = 56;
+  /** 顶部栏高度 */
+  static readonly topBarHeight: number = 56;
+  /** 正文行高倍数 */
+  static readonly lineHeightBody: number = 1.5;
+
+  // ---------------- 动效（ms）----------------
+  /** 常规状态切换 / 展开收起 */
+  static readonly motionFast: number = 150;
+  /** 页面与半模态的进出场 */
+  static readonly motionBase: number = 250;
+  static readonly motionSlow: number = 350;
 }

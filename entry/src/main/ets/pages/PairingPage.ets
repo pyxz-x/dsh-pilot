@@ -164,7 +164,11 @@ export struct PairingPage {
       Text('‹')
         .fontSize(28)
         .fontColor(Theme.textDim)
-        .padding({ left: 2, right: 10, top: 0, bottom: 2 })
+        .width(Theme.touchTarget)
+        .height(Theme.touchTarget)
+        .textAlign(TextAlign.Center)
+        .accessibilityText('返回')
+        .stateStyles({ pressed: { .opacity(0.6) } })
         .onClick(() => {
           this.nav.pop();
         })
@@ -173,10 +177,12 @@ export struct PairingPage {
         .fontColor(Theme.text)
         .fontWeight(FontWeight.Medium)
         .layoutWeight(1)
+        .margin({ left: Theme.gapSm })
     }
     .width('100%')
+    .height(Theme.topBarHeight)
     .alignItems(VerticalAlign.Center)
-    .padding({ left: Theme.gutter, right: Theme.gutter, top: 10, bottom: 6 })
+    .padding({ left: Theme.gapSm, right: Theme.gutter })
   }
 
   @Builder
@@ -191,6 +197,8 @@ export struct PairingPage {
         .fontSize(Theme.fontTiny)
         .fontColor(Theme.textDim)
         .width('100%')
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
         .margin({ top: 4 })
       Text(`可用连接入口：${this.entryCount} 个`)
         .fontSize(Theme.fontTiny)
@@ -218,6 +226,13 @@ export struct PairingPage {
           .fontColor(Theme.textFaint)
           .width('100%')
           .margin({ top: 6 })
+        if (!this.pairing) {
+          Text('点上面的「扫描二维码」，或往下展开「手动粘贴配对链接」，握手过程会逐条显示在这里。')
+            .fontSize(Theme.fontTiny)
+            .fontColor(Theme.textFaint)
+            .width('100%')
+            .margin({ top: 4 })
+        }
       } else {
         ForEach(this.log, (line: string, index: number) => {
           Text(line)
@@ -253,6 +268,8 @@ export struct PairingPage {
         .fontSize(Theme.fontTiny)
         .fontColor(Theme.danger)
         .width('100%')
+        .maxLines(3)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
         .margin({ top: 6 })
       Text('常见原因：二维码已过期或被用过、手机和电脑不在同一局域网、中转服务器不可达。可以重新在电脑端生成二维码再试。')
         .fontSize(Theme.fontTiny)
@@ -365,7 +382,10 @@ export struct PairingPage {
               .fontColor(Theme.accent)
           }
           .width('100%')
-          .padding({ top: 18, bottom: 6 })
+          .constraintSize({ minHeight: Theme.touchTarget })
+          .alignItems(VerticalAlign.Center)
+          .padding({ top: Theme.gapSm, bottom: Theme.gapSm })
+          .stateStyles({ pressed: { .opacity(0.6) } })
           .onClick(() => {
             this.manualOpen = !this.manualOpen;
           })

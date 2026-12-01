@@ -60,7 +60,7 @@ export struct MessageBubble {
     Text(text)
       .fontSize(Theme.fontBody)
       .fontColor(Theme.text)
-      .lineHeight(22)
+      .lineHeight(Theme.fontBody * Theme.lineHeightBody)
       .width('100%')
   }
 
@@ -72,18 +72,25 @@ export struct MessageBubble {
         Text(this.item.actualModel)
           .fontSize(Theme.fontTiny)
           .fontColor(Theme.textFaint)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
       }
       if (this.item.timingText.length > 0) {
         Text(this.item.timingText)
           .fontSize(Theme.fontTiny)
           .fontColor(Theme.textFaint)
-          .margin({ left: this.item.actualModel.length > 0 ? 8 : 0 })
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .margin({ left: this.item.actualModel.length > 0 ? Theme.gapSm : 0 })
       }
       if (this.item.usageText.length > 0) {
         Text(this.item.usageText)
           .fontSize(Theme.fontTiny)
           .fontColor(Theme.textFaint)
-          .margin({ left: 8 })
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .layoutWeight(1)
+          .margin({ left: Theme.gapSm })
       }
     }
     .width('100%')
@@ -110,7 +117,7 @@ export struct MessageBubble {
             Text(this.item.text)
               .fontSize(Theme.fontBody)
               .fontColor(Theme.text)
-              .lineHeight(22)
+              .lineHeight(Theme.fontBody * Theme.lineHeightBody)
               .width('100%')
           }
           if (this.item.images.length > 0) {
@@ -136,7 +143,7 @@ export struct MessageBubble {
                 Text(block.text)
                   .fontSize(Theme.fontBody)
                   .fontColor(Theme.text)
-                  .lineHeight(22)
+                  .lineHeight(Theme.fontBody * Theme.lineHeightBody)
                   .width('100%')
                   .margin({ top: index === 0 ? 0 : 6 })
               } else if (block.type === 'tool-call') {

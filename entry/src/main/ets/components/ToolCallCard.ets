@@ -15,7 +15,7 @@ export struct ToolCallCard {
   @State open: boolean = false;
 
   /** 状态 → 颜色：running 琥珀、ok 绿、error 红、stopped 灰。 */
-  private stateColor(): string {
+  private stateColor(): ResourceColor {
     if (this.block.state === 'running') {
       return Theme.warn;
     }
@@ -95,6 +95,8 @@ export struct ToolCallCard {
           .fontSize(Theme.fontSmall)
           .fontColor(Theme.text)
           .fontWeight(FontWeight.Medium)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
           .margin({ left: 6 })
         if (this.stateText().length > 0) {
           Text(this.stateText())
@@ -108,9 +110,14 @@ export struct ToolCallCard {
           .fontColor(Theme.textFaint)
       }
       .width('100%')
-      .padding({ left: 10, right: 10, top: 8, bottom: 8 })
+      .padding({ left: Theme.gap, right: Theme.gap, top: Theme.gapSm, bottom: Theme.gapSm })
+      .constraintSize({ minHeight: Theme.touchTarget })
+      .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+      .accessibilityText(this.open ? '收起工具详情' : '展开工具详情')
       .onClick(() => {
-        this.open = !this.open;
+        animateTo({ duration: Theme.motionBase, curve: Curve.Friction }, () => {
+          this.open = !this.open;
+        });
       })
 
       if (this.summary().length > 0 && !this.open) {
@@ -130,6 +137,8 @@ export struct ToolCallCard {
             .fontColor(Theme.codeText)
             .fontFamily('monospace')
             .width('100%')
+            .maxLines(12)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
             .padding(8)
             .backgroundColor(Theme.codeBg)
             .borderRadius(Theme.radiusSm)
@@ -142,6 +151,8 @@ export struct ToolCallCard {
             .fontColor(Theme.codeText)
             .fontFamily('monospace')
             .width('100%')
+            .maxLines(20)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
             .padding(8)
             .backgroundColor(Theme.codeBg)
             .borderRadius(Theme.radiusSm)

@@ -680,7 +680,7 @@ export struct ChatPage {
     }, 40);
   }
 
-  private dotColor(): string {
+  private dotColor(): ResourceColor {
     if (this.linkState === 'live') {
       return Theme.success;
     }
@@ -709,10 +709,13 @@ export struct ChatPage {
   topBar() {
     Row() {
       Text('←')
-        .fontSize(22)
+        .fontSize(Theme.fontLarge)
         .fontColor(Theme.text)
-        .width(36)
-        .textAlign(TextAlign.Start)
+        .width(Theme.touchTarget)
+        .height(Theme.touchTarget)
+        .textAlign(TextAlign.Center)
+        .accessibilityText('返回')
+        .stateStyles({ pressed: { .opacity(0.6) } })
         .onClick(() => {
           this.nav.pop();
         })
@@ -726,7 +729,7 @@ export struct ChatPage {
           .width('100%')
         Row() {
           Text('●')
-            .fontSize(8)
+            .fontSize(Theme.fontTiny)
             .fontColor(this.dotColor())
           Text(this.linkLabel())
             .fontSize(Theme.fontTiny)
@@ -745,10 +748,13 @@ export struct ChatPage {
       .padding({ left: 4, right: 4 })
 
       Text('⋯')
-        .fontSize(20)
+        .fontSize(Theme.fontLarge)
         .fontColor(Theme.text)
-        .width(36)
-        .textAlign(TextAlign.End)
+        .width(Theme.touchTarget)
+        .height(Theme.touchTarget)
+        .textAlign(TextAlign.Center)
+        .accessibilityText('更多操作')
+        .stateStyles({ pressed: { .opacity(0.6) } })
         .onClick(() => {
           this.menuOpen = !this.menuOpen;
           if (this.menuOpen) {
@@ -757,7 +763,7 @@ export struct ChatPage {
         })
     }
     .width('100%')
-    .height(52)
+    .height(Theme.topBarHeight)
     .alignItems(VerticalAlign.Center)
     .padding({ left: Theme.gutter, right: Theme.gutter })
     .backgroundColor(Theme.surface)
@@ -770,16 +776,26 @@ export struct ChatPage {
       .fontSize(Theme.fontSmall)
       .fontColor(hot ? Theme.danger : Theme.text)
       .width('100%')
-      .padding({ left: 14, right: 14, top: 12, bottom: 12 })
+      .padding({ top: 12, bottom: 12 })
   }
 
+  /** 顶栏「更多」：约 12 项操作 + 模型列表，内容多且有标题，用系统半模态承载。 */
   @Builder
-  menuPanel() {
-    Column() {
+  menuSheet() {
+    Scroll() {
+      Column() {
+        Text('会话操作')
+          .fontSize(Theme.fontTitle)
+          .fontColor(Theme.text)
+          .width('100%')
+          .padding({ top: Theme.gapLg, bottom: Theme.gapSm })
+          .textAlign(TextAlign.Start)
       Row() {
         this.menuRow('停止本轮', true)
       }
       .width('100%')
+      .constraintSize({ minHeight: 48 })
+      .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
       .onClick(() => {
         this.menuOpen = false;
         this.stopTurn();
@@ -788,6 +804,8 @@ export struct ChatPage {
         this.menuRow('刷新历史', false)
       }
       .width('100%')
+      .constraintSize({ minHeight: 48 })
+      .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
       .onClick(() => {
         this.menuOpen = false;
         this.resync();
@@ -796,6 +814,8 @@ export struct ChatPage {
         this.menuRow('从本轮分出分支', false)
       }
       .width('100%')
+      .constraintSize({ minHeight: 48 })
+      .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
       .onClick(() => {
         this.forkHere();
       })
@@ -803,6 +823,8 @@ export struct ChatPage {
         this.menuRow('置顶会话', false)
       }
       .width('100%')
+      .constraintSize({ minHeight: 48 })
+      .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
       .onClick(() => {
         this.pinHere(true);
       })
@@ -810,6 +832,8 @@ export struct ChatPage {
         this.menuRow('取消置顶', false)
       }
       .width('100%')
+      .constraintSize({ minHeight: 48 })
+      .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
       .onClick(() => {
         this.pinHere(false);
       })
@@ -817,6 +841,8 @@ export struct ChatPage {
         this.menuRow('归档会话（从列表隐藏）', false)
       }
       .width('100%')
+      .constraintSize({ minHeight: 48 })
+      .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
       .onClick(() => {
         this.archiveHere();
       })
@@ -827,6 +853,8 @@ export struct ChatPage {
         this.menuRow('子代理（看进度 / 打断 / 补话）', false)
       }
       .width('100%')
+      .constraintSize({ minHeight: 48 })
+      .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
       .onClick(() => {
         this.menuOpen = false;
         const sub: Record<string, string> = { 'sessionId': this.sessionId };
@@ -836,6 +864,8 @@ export struct ChatPage {
         this.menuRow('这个会话的定时任务', false)
       }
       .width('100%')
+      .constraintSize({ minHeight: 48 })
+      .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
       .onClick(() => {
         this.menuOpen = false;
         const sch: Record<string, string> = { 'sessionId': this.sessionId };
@@ -845,6 +875,8 @@ export struct ChatPage {
         this.menuRow('模型与渠道', false)
       }
       .width('100%')
+      .constraintSize({ minHeight: 48 })
+      .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
       .onClick(() => {
         this.menuOpen = false;
         const mdl: Record<string, string> = { 'sessionId': this.sessionId };
@@ -854,6 +886,8 @@ export struct ChatPage {
         this.menuRow('工作区文件', false)
       }
       .width('100%')
+      .constraintSize({ minHeight: 48 })
+      .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
       .onClick(() => {
         this.menuOpen = false;
         this.nav.pushPathByName('files', '');
@@ -862,6 +896,8 @@ export struct ChatPage {
         this.menuRow('Git', false)
       }
       .width('100%')
+      .constraintSize({ minHeight: 48 })
+      .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
       .onClick(() => {
         this.menuOpen = false;
         this.nav.pushPathByName('git', '');
@@ -873,6 +909,8 @@ export struct ChatPage {
         this.menuRow('关闭会话', false)
       }
       .width('100%')
+      .constraintSize({ minHeight: 48 })
+      .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
       .onClick(() => {
         this.menuOpen = false;
         this.nav.pop();
@@ -885,7 +923,7 @@ export struct ChatPage {
           .fontSize(Theme.fontTiny)
           .fontColor(Theme.textFaint)
           .width('100%')
-          .padding({ left: 14, top: 4, bottom: 4 })
+          .padding({ top: Theme.gapXs, bottom: Theme.gapXs })
         ForEach(this.models, (model: ModelChoice, index: number) => {
           Row() {
             Column() {
@@ -902,26 +940,33 @@ export struct ChatPage {
             .layoutWeight(1)
           }
           .width('100%')
-          .padding({ left: 14, right: 14, top: 8, bottom: 8 })
+          .constraintSize({ minHeight: 48 })
+          .padding({ top: Theme.gapSm, bottom: Theme.gapSm })
+          .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
           .onClick(() => {
             this.pickModel(model);
           })
         }, (model: ModelChoice, index: number) => `${model.provider}/${model.model}`)
       }
+      }
+      .width('100%')
+      .padding({ left: Theme.gutter, right: Theme.gutter, bottom: Theme.gapLg })
     }
     .width('100%')
-    .backgroundColor(Theme.surfaceAlt)
-    .border({ width: { bottom: 1 }, color: Theme.divider })
+    .scrollBar(BarState.Off)
+    .edgeEffect(EdgeEffect.Spring)
   }
 
   @Builder
-  noticeLine(text: string, color: string) {
+  noticeLine(text: string, color: ResourceColor) {
     Row() {
       Text(text)
         .fontSize(Theme.fontTiny)
         .fontColor(color)
         .textAlign(TextAlign.Center)
         .width('100%')
+        .maxLines(3)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
     }
     .width('100%')
     .padding({ left: Theme.gutter, right: Theme.gutter, top: 6, bottom: 6 })
@@ -934,11 +979,15 @@ export struct ChatPage {
         .fontSize(Theme.fontSmall)
         .fontColor(Theme.danger)
         .width('100%')
+        .maxLines(4)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
       if (item.errorCode.length > 0) {
         Text(item.errorCode)
           .fontSize(Theme.fontTiny)
           .fontColor(Theme.textFaint)
           .width('100%')
+          .maxLines(2)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
           .margin({ top: 2 })
       }
     }
@@ -982,6 +1031,7 @@ export struct ChatPage {
           .width('100%')
           .height(42)
           .justifyContent(FlexAlign.Center)
+          .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
           .onClick(() => {
             this.loadEarlier();
           })
@@ -1045,9 +1095,6 @@ export struct ChatPage {
   build() {
     Column() {
       this.topBar()
-      if (this.menuOpen) {
-        this.menuPanel()
-      }
       this.messageList()
       if (this.running && this.liveSteps.length > 0) {
         LiveStepsBar({ steps: this.liveSteps })
@@ -1067,5 +1114,14 @@ export struct ChatPage {
     .width('100%')
     .height('100%')
     .backgroundColor(Theme.bg)
+    .bindSheet($$this.menuOpen, this.menuSheet(), {
+      height: SheetSize.MEDIUM,
+      dragBar: true,
+      showClose: false,
+      backgroundColor: Theme.surface,
+      onDisappear: () => {
+        this.menuOpen = false;
+      }
+    })
   }
 }

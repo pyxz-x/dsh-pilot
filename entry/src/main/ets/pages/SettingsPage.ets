@@ -1,6 +1,7 @@
 import { promptAction } from '@kit.ArkUI';
 import { bundleManager } from '@kit.AbilityKit';
 import { Theme } from '../common/Theme';
+import { Appearance, MODE_SYSTEM, MODE_LIGHT, MODE_DARK } from '../common/Appearance';
 import { appState } from '../common/AppState';
 import { Logger } from '../common/Logger';
 import { HostProfile } from '../model/Host';
@@ -90,6 +91,8 @@ export struct SettingsPage {
   @State bestRoute: string = '';
   @State probing: boolean = false;
   @State routeNote: string = '';
+  /** 外观偏好：system / light / dark。颜色都是资源，切完界面自己跟着变，不用刷新数据。 */
+  @State appearance: string = Appearance.current();
 
   aboutToAppear(): void {
     this.reload();
@@ -234,7 +237,7 @@ export struct SettingsPage {
   }
 
   private confirmUnbind(instanceId: string, name: string): void {
-    AlertDialog.show({
+    this.getUIContext().showAlertDialog({
       title: '解绑宿主',
       message: `解绑「${name}」会在电脑端吊销这台设备的凭据，之后需要重新扫码配对，确定吗？`,
       autoCancel: true,
@@ -284,7 +287,7 @@ export struct SettingsPage {
   }
 
   private confirmClearAll(): void {
-    AlertDialog.show({
+    this.getUIContext().showAlertDialog({
       title: '清除所有数据',
       message: '会删除本机保存的全部宿主、密钥与凭据，之后需要重新扫码配对。该操作不可撤销。',
       autoCancel: true,
@@ -328,7 +331,11 @@ export struct SettingsPage {
       Text('‹')
         .fontSize(28)
         .fontColor(Theme.textDim)
-        .padding({ left: 2, right: 10, top: 0, bottom: 2 })
+        .width(Theme.touchTarget)
+        .height(Theme.touchTarget)
+        .textAlign(TextAlign.Center)
+        .accessibilityText('返回')
+        .stateStyles({ pressed: { .opacity(0.6) } })
         .onClick(() => {
           this.nav.pop();
         })
@@ -337,10 +344,12 @@ export struct SettingsPage {
         .fontColor(Theme.text)
         .fontWeight(FontWeight.Medium)
         .layoutWeight(1)
+        .margin({ left: Theme.gapSm })
     }
     .width('100%')
+    .height(Theme.topBarHeight)
     .alignItems(VerticalAlign.Center)
-    .padding({ left: Theme.gutter, right: Theme.gutter, top: 10, bottom: 6 })
+    .padding({ left: Theme.gapSm, right: Theme.gutter })
   }
 
   @Builder
@@ -349,7 +358,7 @@ export struct SettingsPage {
       .fontSize(Theme.fontSmall)
       .fontColor(Theme.textFaint)
       .width('100%')
-      .margin({ top: 18, bottom: 6 })
+      .margin({ top: Theme.gapLg, bottom: Theme.gapSm })
   }
 
   @Builder
@@ -399,6 +408,11 @@ export struct SettingsPage {
           .fontSize(Theme.fontSmall)
           .fontColor(Theme.textDim)
           .width('100%')
+        Text('配对后这里会显示宿主名称、instanceId 与凭据剩余时间。')
+          .fontSize(Theme.fontTiny)
+          .fontColor(Theme.textFaint)
+          .width('100%')
+          .margin({ top: 4 })
         Button('扫描二维码配对')
           .type(ButtonType.Capsule)
           .width('100%')
@@ -516,6 +530,11 @@ export struct SettingsPage {
           .fontSize(Theme.fontSmall)
           .fontColor(Theme.textDim)
           .width('100%')
+        Text('在上面的「当前宿主」里点「扫描二维码配对」，配对成功的电脑会列在这里。')
+          .fontSize(Theme.fontTiny)
+          .fontColor(Theme.textFaint)
+          .width('100%')
+          .margin({ top: 4 })
       } else {
         ForEach(this.hostIds, (id: string, index: number) => {
           Row() {
@@ -529,6 +548,8 @@ export struct SettingsPage {
                 .fontSize(Theme.fontTiny)
                 .fontColor(Theme.textFaint)
                 .fontFamily('monospace')
+                .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
                 .margin({ top: 2 })
             }
             .alignItems(HorizontalAlign.Start)
@@ -543,21 +564,29 @@ export struct SettingsPage {
                 .backgroundColor(Theme.accentDim)
                 .margin({ right: 8 })
             }
-            Text('解绑')
-              .fontSize(Theme.fontTiny)
-              .fontColor(Theme.danger)
-              .padding({ left: 8, right: 4, top: 6, bottom: 6 })
-              .onClick(() => {
-                const name: string = index < this.hostTitles.length ? this.hostTitles[index] : '未命名宿主';
-                this.confirmUnbind(id, name);
-              })
+            Row() {
+              Text('解绑')
+                .fontSize(Theme.fontTiny)
+                .fontColor(Theme.danger)
+            }
+            .height(Theme.touchTarget)
+            .padding({ left: Theme.gapSm, right: Theme.gapSm })
+            .alignItems(VerticalAlign.Center)
+            .accessibilityText('解绑该宿主')
+            .onClick(() => {
+              const name: string = index < this.hostTitles.length ? this.hostTitles[index] : '未命名宿主';
+              this.confirmUnbind(id, name);
+            })
+            .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
           }
           .width('100%')
+          .constraintSize({ minHeight: Theme.rowHeight })
           .alignItems(VerticalAlign.Center)
-          .padding({ top: 10, bottom: 10 })
+          .padding({ top: Theme.gapSm, bottom: Theme.gapSm })
           .onClick(() => {
             this.switchHost(id);
           })
+          .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
         }, (id: string) => id)
       }
 
@@ -575,6 +604,59 @@ export struct SettingsPage {
     .width('100%')
     .alignItems(HorizontalAlign.Start)
     .padding(14)
+    .backgroundColor(Theme.surface)
+    .borderRadius(Theme.radius)
+  }
+
+  /**
+   * 外观：三选一（跟随系统 / 浅色 / 深色）。
+   *
+   * 颜色全部是资源（base 是浅色、dark 是深色），所以 Appearance.set 只做两件事：
+   * 存偏好 + 切系统颜色模式；界面不需要任何重建/刷新逻辑。
+   */
+  @Builder
+  appearanceRow(mode: string, label: string) {
+    Row() {
+      Text(label)
+        .fontSize(Theme.fontBody)
+        .fontColor(Theme.text)
+        .layoutWeight(1)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+      if (this.appearance === mode) {
+        Text('✓')
+          .fontSize(Theme.fontBody)
+          .fontColor(Theme.accent)
+          .accessibilityText('已选中')
+      }
+    }
+    .width('100%')
+    .constraintSize({ minHeight: Theme.rowHeight })
+    .alignItems(VerticalAlign.Center)
+    .onClick(() => {
+      Appearance.set(mode);
+      this.appearance = mode;
+    })
+    .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+  }
+
+  @Builder
+  appearanceCard() {
+    Column() {
+      this.appearanceRow(MODE_SYSTEM, '跟随系统')
+      Divider().color(Theme.divider)
+      this.appearanceRow(MODE_LIGHT, '浅色')
+      Divider().color(Theme.divider)
+      this.appearanceRow(MODE_DARK, '深色')
+      Text('跟随系统时，深浅色由系统设置决定；界面颜色全部走资源，切换即时生效。')
+        .fontSize(Theme.fontTiny)
+        .fontColor(Theme.textFaint)
+        .width('100%')
+        .margin({ top: Theme.gapSm })
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+    .padding(Theme.gapLg)
     .backgroundColor(Theme.surface)
     .borderRadius(Theme.radius)
   }
@@ -653,7 +735,11 @@ export struct SettingsPage {
           Text('重新探测')
             .fontSize(Theme.fontSmall)
             .fontColor(Theme.accent)
-            .padding({ left: 8, right: 4, top: 4, bottom: 4 })
+            .height(Theme.touchTarget)
+            .padding({ left: Theme.gapSm, right: Theme.gapSm })
+            .textAlign(TextAlign.Center)
+            .accessibilityText('重新探测线路')
+            .stateStyles({ pressed: { .opacity(0.6) } })
             .onClick(() => {
               this.probeRoutes();
             })
@@ -713,7 +799,9 @@ export struct SettingsPage {
           .fontColor(Theme.textFaint)
       }
       .width('100%')
-      .padding({ top: 8, bottom: 8 })
+      .constraintSize({ minHeight: Theme.rowHeight })
+      .alignItems(VerticalAlign.Center)
+      .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
       .onClick(() => {
         this.nav.pushPathByName('selftest', '');
       })
@@ -736,7 +824,9 @@ export struct SettingsPage {
         .layoutWeight(1)
       }
       .width('100%')
-      .padding({ top: 10, bottom: 10 })
+      .constraintSize({ minHeight: Theme.rowHeight })
+      .alignItems(VerticalAlign.Center)
+      .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
       .onClick(() => {
         this.confirmClearAll();
       })
@@ -790,6 +880,9 @@ export struct SettingsPage {
 
           this.sectionTitle('已配对宿主')
           this.hostListCard()
+
+          this.sectionTitle('外观')
+          this.appearanceCard()
 
           this.sectionTitle('连接线路')
           this.routeCard()

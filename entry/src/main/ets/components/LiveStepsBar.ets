@@ -41,7 +41,7 @@ export struct LiveStepsBar {
     return parts.join(' · ');
   }
 
-  private stepStateColor(step: StepInfo): string {
+  private stepStateColor(step: StepInfo): ResourceColor {
     if (step.state === 'running') {
       return Theme.warn;
     }
@@ -72,23 +72,30 @@ export struct LiveStepsBar {
         Text(this.label())
           .fontSize(Theme.fontTiny)
           .fontColor(Theme.textDim)
-          .margin({ left: 6 })
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .margin({ left: Theme.gapSm })
         Blank()
         Text(this.open ? '▾' : '▸')
           .fontSize(Theme.fontTiny)
           .fontColor(Theme.textFaint)
       }
       .width('100%')
-      .padding({ left: 10, right: 10, top: 6, bottom: 6 })
+      .padding({ left: Theme.gap, right: Theme.gap, top: Theme.gapSm, bottom: Theme.gapSm })
+      .constraintSize({ minHeight: Theme.touchTarget })
+      .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+      .accessibilityText(this.open ? '收起思考步骤' : '展开思考步骤')
       .onClick(() => {
-        this.open = !this.open;
+        animateTo({ duration: Theme.motionBase, curve: Curve.Friction }, () => {
+          this.open = !this.open;
+        });
       })
 
       if (this.open) {
         ForEach(this.steps, (step: StepInfo, index: number) => {
           Row() {
             Text('●')
-              .fontSize(9)
+              .fontSize(Theme.fontTiny)
               .fontColor(this.stepStateColor(step))
             Text(this.stepLine(step))
               .fontSize(Theme.fontTiny)

@@ -50,7 +50,7 @@ export struct ChatComposer {
           .fontSize(Theme.fontTiny)
           .fontColor(Theme.warn)
           .width('100%')
-          .padding({ left: 4, bottom: 4 })
+          .padding({ left: Theme.gapXs, bottom: Theme.gapXs })
       }
 
       Row() {
@@ -59,9 +59,9 @@ export struct ChatComposer {
           .fontColor(Theme.text)
           .placeholderColor(Theme.textFaint)
           .backgroundColor(Theme.surfaceAlt)
-          .borderRadius(Theme.radius)
-          .padding({ left: 12, right: 12, top: 8, bottom: 8 })
-          .constraintSize({ minHeight: 40, maxHeight: 132 })
+          .borderRadius(Theme.radiusSm)
+          .padding({ left: Theme.gap, right: Theme.gap, top: Theme.gapSm, bottom: Theme.gapSm })
+          .constraintSize({ minHeight: Theme.touchTarget, maxHeight: 132 })
           .layoutWeight(1)
           .enabled(!this.disabled)
           .onChange((value: string) => {
@@ -74,9 +74,10 @@ export struct ChatComposer {
             .fontSize(Theme.fontSmall)
             .fontColor(Theme.accentText)
             .backgroundColor(this.canSend() ? Theme.accent : Theme.surfaceHi)
-            .height(40)
+            .height(Theme.touchTarget)
             .width(64)
             .enabled(this.canSend())
+            .stateStyles({ pressed: { .opacity(0.6) } })
             .margin({ left: Theme.gapSm })
             .onClick(() => {
               this.submit();
@@ -85,9 +86,10 @@ export struct ChatComposer {
             .fontSize(Theme.fontSmall)
             .fontColor(Theme.text)
             .backgroundColor(Theme.danger)
-            .height(40)
+            .height(Theme.touchTarget)
             .width(56)
-            .margin({ left: 6 })
+            .stateStyles({ pressed: { .opacity(0.6) } })
+            .margin({ left: Theme.gapSm })
             .onClick(() => {
               this.onStop();
             })
@@ -96,9 +98,10 @@ export struct ChatComposer {
             .fontSize(Theme.fontSmall)
             .fontColor(Theme.accentText)
             .backgroundColor(this.canSend() ? Theme.accent : Theme.surfaceHi)
-            .height(40)
+            .height(Theme.touchTarget)
             .width(64)
             .enabled(this.canSend())
+            .stateStyles({ pressed: { .opacity(0.6) } })
             .margin({ left: Theme.gapSm })
             .onClick(() => {
               this.submit();

@@ -24,7 +24,7 @@ export interface ChatRouteParam {
 /** 底部动作弹层里的一行（@Builder 只收一个参数，所以打包成具名接口）。 */
 interface ActionRowParam {
   label: string;
-  color: string;
+  color: ResourceColor;
   onTap: () => void;
 }
 
@@ -141,6 +141,12 @@ export struct WorkspacesPage {
   @State wsActionId: string = '';
   /** 打开动作菜单的会话 id，空串 = 关闭。 */
   @State sessionActionId: string = '';
+
+  // ------------------------------------------------------------ 半模态（六个弹层共用一个 bindSheet）
+  /** 半模态开关：一个组件只能挂一个 bindSheet，所以六个弹层共用这一对状态。 */
+  @State sheetOpen: boolean = false;
+  /** 内容分发：'' 关闭 / 'new' / 'rename' / 'wsAction' / 'sessionAction' / 'moveSession' / 'moveTarget'。 */
+  @State sheetKind: string = '';
 
   /** 移动会话流程：'' 关闭 / 'session' 选会话 / 'target' 选目标工作区。 */
   @State moveStep: string = '';
@@ -262,7 +268,9 @@ export struct WorkspacesPage {
     if (!found) {
       next.push(workspaceId);
     }
-    this.expandedIds = next;
+    animateTo({ duration: Theme.motionBase, curve: Curve.Friction }, () => {
+      this.expandedIds = next;
+    });
   }
 
   private workspaceTitle(ws: WorkspaceRow): string {
@@ -420,6 +428,7 @@ export struct WorkspacesPage {
     this.dirPath = '';
     this.showNew = true;
     this.browseOpen = true;
+    this.openSheet('new');
     this.refreshRootsAndBrowse();
   }
 
@@ -428,6 +437,7 @@ export struct WorkspacesPage {
       return;
     }
     this.showNew = false;
+    this.closeSheet();
   }
 
   /** 打开目录浏览器：先拿盘符，再列电脑主目录。 */
@@ -549,6 +559,7 @@ export struct WorkspacesPage {
         }
       }
       this.showNew = false;
+      this.closeSheet();
       await this.load(true, false);
       const label = name.length > 0 ? name : basenameOf(path);
       toast(created.created ? `已新建工作区「${label}」` : '这个目录已经在工作区列表里了');
@@ -567,6 +578,7 @@ export struct WorkspacesPage {
     this.renameId = ws.workspaceId;
     this.renameInput = this.workspaceTitle(ws);
     this.showRename = true;
+    this.openSheet('rename');
   }
 
   private closeRename(): void {
@@ -574,6 +586,7 @@ export struct WorkspacesPage {
       return;
     }
     this.showRename = false;
+    this.closeSheet();
   }
 
   private async submitRename(): Promise<void> {
@@ -597,6 +610,7 @@ export struct WorkspacesPage {
     try {
       await api.renameWorkspace(id, title);
       this.showRename = false;
+      this.closeSheet();
       await this.load(true, false);
       toast('已改名');
     } catch (err) {
@@ -642,6 +656,7 @@ export struct WorkspacesPage {
     try {
       await api.deleteWorkspace(workspaceId);
       this.wsActionId = '';
+      this.closeSheet();
       await this.load(true, false);
       toast('已删除工作区');
     } catch (err) {
@@ -671,6 +686,7 @@ export struct WorkspacesPage {
     try {
       await api.moveWorkspace(ws.workspaceId, firstId);
       this.wsActionId = '';
+      this.closeSheet();
       await this.load(true, false);
       toast('已置顶到最前');
     } catch (err) {
@@ -702,6 +718,7 @@ export struct WorkspacesPage {
     try {
       await api.setPinned(s.sessionId, nextPinned);
       this.sessionActionId = '';
+      this.closeSheet();
       await this.load(true, false);
       toast(nextPinned ? '已置顶' : '已取消置顶');
     } catch (err) {
@@ -754,6 +771,7 @@ export struct WorkspacesPage {
       await api.archiveSession(sessionId, stopActivity);
       this.sessionActionId = '';
       this.wsActionId = '';
+      this.closeSheet();
       await this.load(true, false);
       toast('已归档');
     } catch (err) {
@@ -777,6 +795,7 @@ export struct WorkspacesPage {
     try {
       await api.unarchiveSession(sessionId);
       this.sessionActionId = '';
+      this.closeSheet();
       await this.load(true, false);
       toast('已取消归档');
     } catch (err) {
@@ -795,6 +814,7 @@ export struct WorkspacesPage {
       return;
     }
     this.wsActionId = '';
+    this.closeSheet();
     AlertDialog.show({
       title: '清空已归档',
       message: `会删除 ${count} 个已归档会话的日志，不可恢复（电脑端下次启动 DSH 时才真正从磁盘删掉）。` +
@@ -843,28 +863,33 @@ export struct WorkspacesPage {
   private startMoveFromWorkspace(ws: WorkspaceRow): void {
     this.wsActionId = '';
     if (this.workspaces.length < 2) {
+      this.closeSheet();
       toast('只有一个工作区，先新建一个再移动');
       return;
     }
     this.moveSourceWsId = ws.workspaceId;
     this.moveSessionId = '';
     this.moveStep = 'session';
+    this.openSheet('moveSession');
   }
 
   private startMoveFromSession(s: SessionBrief): void {
     this.sessionActionId = '';
     if (this.workspaces.length < 2) {
+      this.closeSheet();
       toast('只有一个工作区，先新建一个再移动');
       return;
     }
     this.moveSessionId = s.sessionId;
     this.moveSourceWsId = this.wsOfSession(s.sessionId);
     this.moveStep = 'target';
+    this.openSheet('moveTarget');
   }
 
   private chooseMoveSession(s: SessionBrief): void {
     this.moveSessionId = s.sessionId;
     this.moveStep = 'target';
+    this.openSheet('moveTarget');
   }
 
   private async moveSessionTo(targetId: string): Promise<void> {
@@ -881,6 +906,7 @@ export struct WorkspacesPage {
     try {
       await api.moveSession(targetId, sessionId, '');
       this.moveStep = '';
+      this.closeSheet();
       this.moveSessionId = '';
       await this.load(true, false);
       toast('已移动会话');
@@ -907,7 +933,12 @@ export struct WorkspacesPage {
       Text('←')
         .fontSize(22)
         .fontColor(Theme.textDim)
-        .padding(8)
+        .width(Theme.touchTarget)
+        .height(Theme.touchTarget)
+        .textAlign(TextAlign.Center)
+        .accessibilityText('返回')
+        .borderRadius(Theme.radiusXs)
+        .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
         .onClick(() => {
           this.nav.pop();
         })
@@ -928,14 +959,24 @@ export struct WorkspacesPage {
       Text('⟳')
         .fontSize(17)
         .fontColor(Theme.textDim)
-        .padding(8)
+        .width(Theme.touchTarget)
+        .height(Theme.touchTarget)
+        .textAlign(TextAlign.Center)
+        .accessibilityText('刷新')
+        .borderRadius(Theme.radiusXs)
+        .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
         .onClick(() => {
           this.load(true, true);
         })
       Text('＋')
         .fontSize(22)
         .fontColor(Theme.accent)
-        .padding({ left: 10, right: 10, top: 2, bottom: 2 })
+        .width(Theme.touchTarget)
+        .height(Theme.touchTarget)
+        .textAlign(TextAlign.Center)
+        .accessibilityText('新建工作区')
+        .borderRadius(Theme.radiusXs)
+        .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
         .onClick(() => {
           this.openNew();
         })
@@ -957,7 +998,9 @@ export struct WorkspacesPage {
         Text('清空')
           .fontSize(Theme.fontSmall)
           .fontColor(Theme.danger)
-          .padding({ left: 8, right: 8, top: 6, bottom: 6 })
+          .constraintSize({ minHeight: Theme.touchTarget })
+          .padding({ left: 8, right: 8 })
+          .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
           .onClick(() => {
             this.confirmClearArchived();
           })
@@ -965,9 +1008,14 @@ export struct WorkspacesPage {
       Text(this.archivedView ? '返回工作区' : `已归档 (${this.archivedSessions.length})`)
         .fontSize(Theme.fontSmall)
         .fontColor(Theme.accent)
-        .padding({ left: 8, right: 2, top: 6, bottom: 6 })
+        .constraintSize({ minHeight: Theme.touchTarget })
+        .padding({ left: 8, right: 2 })
+        .accessibilityText(this.archivedView ? '返回工作区列表' : '查看已归档会话')
+        .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
         .onClick(() => {
-          this.archivedView = !this.archivedView;
+          animateTo({ duration: Theme.motionBase, curve: Curve.Friction }, () => {
+            this.archivedView = !this.archivedView;
+          });
         })
     }
     .width('100%')
@@ -1121,6 +1169,8 @@ export struct WorkspacesPage {
                     }
                     .alignItems(HorizontalAlign.Start)
                     .layoutWeight(1)
+                    .borderRadius(Theme.radiusSm)
+                    .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
                     .onClick(() => {
                       this.toggleExpand(ws.workspaceId);
                     })
@@ -1128,9 +1178,15 @@ export struct WorkspacesPage {
                     Text(this.isExpanded(ws.workspaceId) ? '▾' : '⋯')
                       .fontSize(this.isExpanded(ws.workspaceId) ? 16 : 20)
                       .fontColor(Theme.textDim)
-                      .padding({ left: 10, right: 2, top: 4, bottom: 4 })
+                      .width(Theme.touchTarget)
+                      .height(Theme.touchTarget)
+                      .textAlign(TextAlign.Center)
+                      .accessibilityText('工作区操作')
+                      .borderRadius(Theme.radiusXs)
+                      .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
                       .onClick(() => {
                         this.wsActionId = ws.workspaceId;
+                        this.openSheet('wsAction');
                       })
                   }
                   .width('100%')
@@ -1139,11 +1195,20 @@ export struct WorkspacesPage {
                   if (this.isExpanded(ws.workspaceId)) {
                     Column() {
                       if (this.sessionsOf(ws).length === 0) {
-                        Text('这个工作区里还没有会话')
-                          .fontSize(Theme.fontTiny)
-                          .fontColor(Theme.textFaint)
-                          .padding({ top: 10, bottom: 2 })
-                          .width('100%')
+                        Column() {
+                          Text('这个工作区里还没有会话')
+                            .fontSize(Theme.fontTiny)
+                            .fontColor(Theme.textFaint)
+                            .width('100%')
+                          Text('在电脑上开一个会话后，它会出现在这里。')
+                            .fontSize(Theme.fontTiny)
+                            .fontColor(Theme.textFaint)
+                            .width('100%')
+                            .margin({ top: 4 })
+                        }
+                        .width('100%')
+                        .alignItems(HorizontalAlign.Start)
+                        .padding({ top: 10, bottom: 2 })
                       } else {
                         ForEach(this.sessionsOf(ws), (s: SessionBrief) => {
                           Row() {
@@ -1168,19 +1233,28 @@ export struct WorkspacesPage {
                             }
                             .alignItems(HorizontalAlign.Start)
                             .layoutWeight(1)
+                            .borderRadius(Theme.radiusSm)
+                            .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
                             .onClick(() => {
                               this.openChat(s);
                             })
                             Text('⋯')
                               .fontSize(18)
                               .fontColor(Theme.textDim)
-                              .padding({ left: 10, right: 2, top: 2, bottom: 2 })
+                              .width(Theme.touchTarget)
+                              .height(Theme.touchTarget)
+                              .textAlign(TextAlign.Center)
+                              .accessibilityText('会话操作')
+                              .borderRadius(Theme.radiusXs)
+                              .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
                               .onClick(() => {
                                 this.sessionActionId = s.sessionId;
+                                this.openSheet('sessionAction');
                               })
                           }
                           .width('100%')
-                          .padding({ top: 8, bottom: 8 })
+                          .constraintSize({ minHeight: Theme.rowHeight })
+                          .padding({ left: Theme.gapSm, right: Theme.gapSm })
                           .border({ width: { top: 1 }, color: Theme.divider })
                           .alignItems(VerticalAlign.Center)
                         }, (s: SessionBrief) => `${s.sessionId}|${s.title}|${s.pinned}|${s.running}|${s.pendingInteraction}|${s.updatedAt}`)
@@ -1192,6 +1266,7 @@ export struct WorkspacesPage {
                 }
                 .width('100%')
                 .alignItems(HorizontalAlign.Start)
+                .constraintSize({ minHeight: Theme.rowHeight })
                 .padding(12)
                 .backgroundColor(Theme.surface)
                 .borderRadius(Theme.radius)
@@ -1230,6 +1305,16 @@ export struct WorkspacesPage {
             .fontColor(Theme.textFaint)
             .textAlign(TextAlign.Center)
             .margin({ top: 6 })
+          Button('返回工作区')
+            .type(ButtonType.Capsule)
+            .backgroundColor(Theme.accent)
+            .fontColor(Theme.accentText)
+            .margin({ top: 18 })
+            .onClick(() => {
+              animateTo({ duration: Theme.motionBase, curve: Curve.Friction }, () => {
+                this.archivedView = false;
+              });
+            })
         }
         .width('100%')
         .layoutWeight(1)
@@ -1257,19 +1342,25 @@ export struct WorkspacesPage {
                 }
                 .alignItems(HorizontalAlign.Start)
                 .layoutWeight(1)
+                .borderRadius(Theme.radiusSm)
+                .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
                 .onClick(() => {
                   this.openChat(s);
                 })
                 Text('取消归档')
                   .fontSize(Theme.fontTiny)
                   .fontColor(Theme.accent)
-                  .padding({ left: 10, right: 2, top: 6, bottom: 6 })
+                  .constraintSize({ minHeight: Theme.touchTarget })
+                  .padding({ left: 10, right: 2 })
+                  .accessibilityText('取消归档')
+                  .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
                   .onClick(() => {
                     this.unarchive(s.sessionId);
                   })
               }
               .width('100%')
               .alignItems(VerticalAlign.Center)
+              .constraintSize({ minHeight: Theme.rowHeight })
               .padding(12)
               .backgroundColor(Theme.surface)
               .borderRadius(Theme.radius)
@@ -1291,15 +1382,6 @@ export struct WorkspacesPage {
 
   @Builder
   newSheet() {
-    Stack({ alignContent: Alignment.Bottom }) {
-      Column()
-        .width('100%')
-        .height('100%')
-        .backgroundColor('#B3000000')
-        .onClick(() => {
-          this.closeNew();
-        })
-
       Column() {
         Row() {
           Text('新建工作区')
@@ -1310,7 +1392,12 @@ export struct WorkspacesPage {
           Text('✕')
             .fontSize(18)
             .fontColor(Theme.textDim)
-            .padding(6)
+            .width(Theme.touchTarget)
+            .height(Theme.touchTarget)
+            .textAlign(TextAlign.Center)
+            .accessibilityText('关闭')
+            .borderRadius(Theme.radiusXs)
+            .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
             .onClick(() => {
               this.closeNew();
             })
@@ -1337,7 +1424,10 @@ export struct WorkspacesPage {
           Text('打开')
             .fontSize(Theme.fontSmall)
             .fontColor(Theme.accent)
-            .padding({ left: 12, right: 2, top: 10, bottom: 10 })
+            .constraintSize({ minHeight: Theme.touchTarget })
+            .padding({ left: 12, right: 2 })
+            .accessibilityText('打开这个路径')
+            .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
             .onClick(() => {
               this.browse(this.newPath.trim());
             })
@@ -1354,10 +1444,13 @@ export struct WorkspacesPage {
                   Text(root.name)
                     .fontSize(Theme.fontTiny)
                     .fontColor(Theme.textDim)
-                    .padding({ left: 10, right: 10, top: 6, bottom: 6 })
+                    .constraintSize({ minHeight: Theme.touchTarget })
+                    .padding({ left: 10, right: 10 })
                     .backgroundColor(Theme.surfaceHi)
                     .borderRadius(Theme.radiusSm)
                     .margin({ right: 6 })
+                    .accessibilityText(`切换到 ${root.name}`)
+                    .stateStyles({ pressed: { .opacity(0.6) } })
                     .onClick(() => {
                       this.browse(root.path);
                     })
@@ -1377,8 +1470,10 @@ export struct WorkspacesPage {
                 Text(crumb.name.length > 0 ? crumb.name : '/')
                   .fontSize(Theme.fontTiny)
                   .fontColor(Theme.accent)
-                  .padding({ left: 4, right: 4, top: 6, bottom: 6 })
+                  .constraintSize({ minHeight: Theme.touchTarget })
+                  .padding({ left: 4, right: 4 })
                   .maxLines(1)
+                  .stateStyles({ pressed: { .opacity(0.6) } })
                   .onClick(() => {
                     this.browse(crumb.path);
                   })
@@ -1417,7 +1512,10 @@ export struct WorkspacesPage {
               Text('重试')
                 .fontSize(Theme.fontTiny)
                 .fontColor(Theme.accent)
-                .padding(6)
+                .constraintSize({ minHeight: Theme.touchTarget })
+                .padding({ left: 12, right: 12 })
+                .accessibilityText('重试')
+                .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
                 .onClick(() => {
                   this.browse(this.dirPath.length > 0 ? this.dirPath : '');
                 })
@@ -1441,7 +1539,10 @@ export struct WorkspacesPage {
                       .margin({ left: 8 })
                   }
                   .width('100%')
-                  .padding({ left: 8, right: 8, top: 9, bottom: 9 })
+                  .constraintSize({ minHeight: Theme.rowHeight })
+                  .padding({ left: 8, right: 8 })
+                  .borderRadius(Theme.radiusXs)
+                  .stateStyles({ pressed: { .backgroundColor(Theme.surfaceAlt) } })
                   .onClick(() => {
                     this.browse(entry.path);
                   })
@@ -1452,6 +1553,7 @@ export struct WorkspacesPage {
             .height(170)
             .backgroundColor(Theme.surfaceHi)
             .borderRadius(Theme.radiusSm)
+            .edgeEffect(EdgeEffect.Spring)
             .scrollBar(BarState.Auto)
           }
 
@@ -1459,7 +1561,10 @@ export struct WorkspacesPage {
             Text('上一级')
               .fontSize(Theme.fontTiny)
               .fontColor(Theme.accent)
-              .padding({ left: 2, right: 10, top: 8, bottom: 8 })
+              .constraintSize({ minHeight: Theme.touchTarget })
+              .padding({ left: 2, right: 10 })
+              .accessibilityText('上一级目录')
+              .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
               .onClick(() => {
                 this.goUp();
               })
@@ -1467,7 +1572,10 @@ export struct WorkspacesPage {
             Text('用这个目录')
               .fontSize(Theme.fontTiny)
               .fontColor(Theme.accent)
-              .padding({ left: 10, right: 2, top: 8, bottom: 8 })
+              .constraintSize({ minHeight: Theme.touchTarget })
+              .padding({ left: 10, right: 2 })
+              .accessibilityText('用这个目录')
+              .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
               .onClick(() => {
                 this.useCurrentDir();
               })
@@ -1478,9 +1586,14 @@ export struct WorkspacesPage {
           Text('浏览电脑上的目录')
             .fontSize(Theme.fontSmall)
             .fontColor(Theme.accent)
-            .padding({ top: 10, bottom: 6 })
+            .constraintSize({ minHeight: Theme.touchTarget })
+            .padding({ left: 2, right: 2 })
+            .accessibilityText('浏览电脑上的目录')
+            .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
             .onClick(() => {
-              this.browseOpen = true;
+              animateTo({ duration: Theme.motionBase, curve: Curve.Friction }, () => {
+                this.browseOpen = true;
+              });
               if (this.dirEntries.length === 0) {
                 this.refreshRootsAndBrowse();
               }
@@ -1523,27 +1636,13 @@ export struct WorkspacesPage {
       }
       .width('100%')
       .alignItems(HorizontalAlign.Start)
-      .padding({ left: Theme.gutter, right: Theme.gutter, top: 18, bottom: 28 })
-      .backgroundColor(Theme.surfaceAlt)
-      .borderRadius({ topLeft: Theme.radius, topRight: Theme.radius })
-    }
-    .width('100%')
-    .height('100%')
+      .padding({ left: Theme.gutter, right: Theme.gutter, top: Theme.gapLg, bottom: Theme.gapLg })
   }
 
   // ------------------------------------------------------------ 改名弹层
 
   @Builder
   renameSheet() {
-    Stack({ alignContent: Alignment.Bottom }) {
-      Column()
-        .width('100%')
-        .height('100%')
-        .backgroundColor('#B3000000')
-        .onClick(() => {
-          this.closeRename();
-        })
-
       Column() {
         Text('重命名工作区')
           .fontSize(Theme.fontTitle)
@@ -1588,27 +1687,13 @@ export struct WorkspacesPage {
       }
       .width('100%')
       .alignItems(HorizontalAlign.Start)
-      .padding({ left: Theme.gutter, right: Theme.gutter, top: 18, bottom: 28 })
-      .backgroundColor(Theme.surfaceAlt)
-      .borderRadius({ topLeft: Theme.radius, topRight: Theme.radius })
-    }
-    .width('100%')
-    .height('100%')
+      .padding({ left: Theme.gutter, right: Theme.gutter, top: Theme.gapLg, bottom: Theme.gapLg })
   }
 
   // ------------------------------------------------------------ 工作区「⋯」菜单
 
   @Builder
   wsActionSheet() {
-    Stack({ alignContent: Alignment.Bottom }) {
-      Column()
-        .width('100%')
-        .height('100%')
-        .backgroundColor('#B3000000')
-        .onClick(() => {
-          this.wsActionId = '';
-        })
-
       Column() {
         Text(this.workspaceTitle(this.workspaceById(this.wsActionId)))
           .fontSize(Theme.fontTitle)
@@ -1669,16 +1754,12 @@ export struct WorkspacesPage {
           .fontColor(Theme.textDim)
           .onClick(() => {
             this.wsActionId = '';
+            this.closeSheet();
           })
       }
       .width('100%')
       .alignItems(HorizontalAlign.Start)
-      .padding({ left: Theme.gutter, right: Theme.gutter, top: 18, bottom: 28 })
-      .backgroundColor(Theme.surfaceAlt)
-      .borderRadius({ topLeft: Theme.radius, topRight: Theme.radius })
-    }
-    .width('100%')
-    .height('100%')
+      .padding({ left: Theme.gutter, right: Theme.gutter, top: Theme.gapLg, bottom: Theme.gapLg })
   }
 
   @Builder
@@ -1687,10 +1768,17 @@ export struct WorkspacesPage {
       Text(param.label)
         .fontSize(Theme.fontBody)
         .fontColor(param.color)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
     }
     .width('100%')
-    .padding({ top: 14, bottom: 14 })
+    .constraintSize({ minHeight: Theme.rowHeight })
+    .padding({ left: Theme.gapSm, right: Theme.gapSm })
+    .alignItems(VerticalAlign.Center)
     .border({ width: { top: 1 }, color: Theme.divider })
+    .borderRadius(Theme.radiusXs)
+    .accessibilityText(param.label)
+    .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
     .onClick(param.onTap)
   }
 
@@ -1698,15 +1786,6 @@ export struct WorkspacesPage {
 
   @Builder
   sessionActionSheet() {
-    Stack({ alignContent: Alignment.Bottom }) {
-      Column()
-        .width('100%')
-        .height('100%')
-        .backgroundColor('#B3000000')
-        .onClick(() => {
-          this.sessionActionId = '';
-        })
-
       Column() {
         Text(this.sessionLabel(this.sessionById(this.sessionActionId)))
           .fontSize(Theme.fontTitle)
@@ -1728,6 +1807,7 @@ export struct WorkspacesPage {
             onTap: () => {
               const target = this.sessionById(this.sessionActionId);
               this.sessionActionId = '';
+              this.closeSheet();
               this.openChat(target);
             }
           })
@@ -1745,6 +1825,7 @@ export struct WorkspacesPage {
             onTap: () => {
               const target = this.sessionById(this.sessionActionId);
               this.sessionActionId = '';
+              this.closeSheet();
               this.openChat(target);
             }
           })
@@ -1779,31 +1860,18 @@ export struct WorkspacesPage {
           .fontColor(Theme.textDim)
           .onClick(() => {
             this.sessionActionId = '';
+            this.closeSheet();
           })
       }
       .width('100%')
       .alignItems(HorizontalAlign.Start)
-      .padding({ left: Theme.gutter, right: Theme.gutter, top: 18, bottom: 28 })
-      .backgroundColor(Theme.surfaceAlt)
-      .borderRadius({ topLeft: Theme.radius, topRight: Theme.radius })
-    }
-    .width('100%')
-    .height('100%')
+      .padding({ left: Theme.gutter, right: Theme.gutter, top: Theme.gapLg, bottom: Theme.gapLg })
   }
 
   // ------------------------------------------------------------ 移动会话：选会话
 
   @Builder
   moveSessionSheet() {
-    Stack({ alignContent: Alignment.Bottom }) {
-      Column()
-        .width('100%')
-        .height('100%')
-        .backgroundColor('#B3000000')
-        .onClick(() => {
-          this.moveStep = '';
-        })
-
       Column() {
         Text('选择要移动的会话')
           .fontSize(Theme.fontTitle)
@@ -1817,10 +1885,20 @@ export struct WorkspacesPage {
           .textOverflow({ overflow: TextOverflow.Ellipsis })
 
         if (this.sessionsOf(this.workspaceById(this.moveSourceWsId)).length === 0) {
-          Text('这个工作区里还没有会话可以移动')
-            .fontSize(Theme.fontSmall)
-            .fontColor(Theme.textFaint)
-            .padding({ top: 20, bottom: 20 })
+          Column() {
+            Text('这个工作区里还没有会话可以移动')
+              .fontSize(Theme.fontSmall)
+              .fontColor(Theme.textFaint)
+              .width('100%')
+            Text('先在电脑上开一个会话，再回来移动。')
+              .fontSize(Theme.fontTiny)
+              .fontColor(Theme.textFaint)
+              .width('100%')
+              .margin({ top: 6 })
+          }
+          .width('100%')
+          .alignItems(HorizontalAlign.Start)
+          .padding({ top: 20, bottom: 20 })
         } else {
           List({ space: 2 }) {
             ForEach(this.sessionsOf(this.workspaceById(this.moveSourceWsId)), (s: SessionBrief) => {
@@ -1849,7 +1927,10 @@ export struct WorkspacesPage {
                   .margin({ left: 8 })
                 }
                 .width('100%')
-                .padding({ top: 9, bottom: 9 })
+                .constraintSize({ minHeight: Theme.rowHeight })
+                .padding({ left: Theme.gapSm, right: Theme.gapSm })
+                .borderRadius(Theme.radiusXs)
+                .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
                 .onClick(() => {
                   this.chooseMoveSession(s);
                 })
@@ -1858,6 +1939,7 @@ export struct WorkspacesPage {
           }
           .width('100%')
           .height(220)
+          .edgeEffect(EdgeEffect.Spring)
           .scrollBar(BarState.Auto)
         }
 
@@ -1869,31 +1951,18 @@ export struct WorkspacesPage {
           .fontColor(Theme.textDim)
           .onClick(() => {
             this.moveStep = '';
+            this.closeSheet();
           })
       }
       .width('100%')
       .alignItems(HorizontalAlign.Start)
-      .padding({ left: Theme.gutter, right: Theme.gutter, top: 18, bottom: 28 })
-      .backgroundColor(Theme.surfaceAlt)
-      .borderRadius({ topLeft: Theme.radius, topRight: Theme.radius })
-    }
-    .width('100%')
-    .height('100%')
+      .padding({ left: Theme.gutter, right: Theme.gutter, top: Theme.gapLg, bottom: Theme.gapLg })
   }
 
   // ------------------------------------------------------------ 移动会话：选目标工作区
 
   @Builder
   moveTargetSheet() {
-    Stack({ alignContent: Alignment.Bottom }) {
-      Column()
-        .width('100%')
-        .height('100%')
-        .backgroundColor('#B3000000')
-        .onClick(() => {
-          this.moveStep = '';
-        })
-
       Column() {
         Text('移到哪个工作区')
           .fontSize(Theme.fontTitle)
@@ -1922,7 +1991,10 @@ export struct WorkspacesPage {
                   .margin({ left: 8 })
               }
               .width('100%')
-              .padding({ top: 11, bottom: 11 })
+              .constraintSize({ minHeight: Theme.rowHeight })
+              .padding({ left: Theme.gapSm, right: Theme.gapSm })
+              .borderRadius(Theme.radiusXs)
+              .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
               .onClick(() => {
                 if (ws.workspaceId === this.currentMoveWorkspace()) {
                   toast('会话已经在这个工作区里了');
@@ -1935,6 +2007,7 @@ export struct WorkspacesPage {
         }
         .width('100%')
         .height(240)
+        .edgeEffect(EdgeEffect.Spring)
         .scrollBar(BarState.Auto)
 
         Button('取消')
@@ -1945,16 +2018,47 @@ export struct WorkspacesPage {
           .fontColor(Theme.textDim)
           .onClick(() => {
             this.moveStep = '';
+            this.closeSheet();
           })
       }
       .width('100%')
       .alignItems(HorizontalAlign.Start)
-      .padding({ left: Theme.gutter, right: Theme.gutter, top: 18, bottom: 28 })
-      .backgroundColor(Theme.surfaceAlt)
-      .borderRadius({ topLeft: Theme.radius, topRight: Theme.radius })
+      .padding({ left: Theme.gutter, right: Theme.gutter, top: Theme.gapLg, bottom: Theme.gapLg })
+  }
+
+  // ------------------------------------------------------------ 半模态分发
+
+  /** 打开半模态：同一个 bindSheet 已经开着时只换内容，不再重建。 */
+  private openSheet(kind: string): void {
+    this.sheetKind = kind;
+    this.sheetOpen = true;
+  }
+
+  /** 关闭半模态；业务状态（showNew/wsActionId/moveStep…）由 onDisappear 统一收尾。 */
+  private closeSheet(): void {
+    this.sheetOpen = false;
+    this.sheetKind = '';
+  }
+
+  /**
+   * 六个弹层共用一个 bindSheet（一个组件只能挂一个），用 sheetKind 分发内容。
+   * 只换外壳：各分支里的文案、回调、错误提示与原来完全一致。
+   */
+  @Builder
+  sheetBody() {
+    if (this.sheetKind === 'new') {
+      this.newSheet()
+    } else if (this.sheetKind === 'rename') {
+      this.renameSheet()
+    } else if (this.sheetKind === 'wsAction') {
+      this.wsActionSheet()
+    } else if (this.sheetKind === 'sessionAction') {
+      this.sessionActionSheet()
+    } else if (this.sheetKind === 'moveSession') {
+      this.moveSessionSheet()
+    } else if (this.sheetKind === 'moveTarget') {
+      this.moveTargetSheet()
     }
-    .width('100%')
-    .height('100%')
   }
 
   // ------------------------------------------------------------ build
@@ -1985,28 +2089,25 @@ export struct WorkspacesPage {
       }
       .width('100%')
       .height('100%')
-
-      if (this.showNew) {
-        this.newSheet()
-      }
-      if (this.showRename) {
-        this.renameSheet()
-      }
-      if (this.wsActionId.length > 0) {
-        this.wsActionSheet()
-      }
-      if (this.sessionActionId.length > 0) {
-        this.sessionActionSheet()
-      }
-      if (this.moveStep === 'session') {
-        this.moveSessionSheet()
-      }
-      if (this.moveStep === 'target') {
-        this.moveTargetSheet()
-      }
     }
     .width('100%')
     .height('100%')
     .backgroundColor(Theme.bg)
+    .bindSheet($$this.sheetOpen, this.sheetBody(), {
+      height: SheetSize.FIT_CONTENT,
+      dragBar: true,
+      showClose: false,
+      backgroundColor: Theme.surface,
+      keyboardAvoidMode: SheetKeyboardAvoidMode.RESIZE_ONLY,
+      onDisappear: () => {
+        this.sheetOpen = false;
+        this.sheetKind = '';
+        this.showNew = false;
+        this.showRename = false;
+        this.wsActionId = '';
+        this.sessionActionId = '';
+        this.moveStep = '';
+      }
+    })
   }
 }

@@ -46,8 +46,9 @@ export struct ModelsPage {
   @State failures: string[] = [];
   @State sessionScoped: boolean = false;
 
-  // 推理档位弹层
-  @State effortOpen: boolean = false;
+  // 弹层：一个组件只能挂一个 bindSheet，用 sheetKind 分发，sheetOpen 做双向绑定
+  @State sheetOpen: boolean = false;
+  @State sheetKind: string = '';
   @State pickProvider: string = '';
   @State pickModel: string = '';
   @State pickLabel: string = '';
@@ -166,7 +167,7 @@ export struct ModelsPage {
     return this.currentProvider === row.provider && this.currentModel === row.id;
   }
 
-  private badgeColor(tone: string): string {
+  private badgeColor(tone: string): ResourceColor {
     if (tone === 'success') {
       return Theme.success;
     }
@@ -182,15 +183,15 @@ export struct ModelsPage {
     return Theme.textDim;
   }
 
-  private badgeBg(tone: string): string {
+  private badgeBg(tone: string): ResourceColor {
     if (tone === 'success') {
-      return '#173226';
+      return Theme.successDim;
     }
     if (tone === 'warn') {
-      return '#33280F';
+      return Theme.warnDim;
     }
     if (tone === 'danger') {
-      return '#3A1D20';
+      return Theme.dangerDim;
     }
     if (tone === 'accent' || tone === 'info') {
       return Theme.accentDim;
@@ -220,7 +221,24 @@ export struct ModelsPage {
     this.pickModel = row.id;
     this.pickLabel = row.name.length > 0 ? row.name : row.id;
     this.selectError = '';
-    this.effortOpen = true;
+    this.openSheet('effort');
+  }
+
+  private openSheet(kind: string): void {
+    this.sheetKind = kind;
+    this.sheetOpen = true;
+  }
+
+  /** 半模态统一关闭入口：下滑关闭 / 取消 / 业务完成都走这里。 */
+  private closeSheet(): void {
+    const kind: string = this.sheetKind;
+    this.sheetOpen = false;
+    this.sheetKind = '';
+    if (kind === 'effort') {
+      this.selectError = '';
+    } else if (kind === 'delete') {
+      this.cancelDelete();
+    }
   }
 
   applySelect(provider: string, model: string, effort: string): void {
@@ -232,7 +250,7 @@ export struct ModelsPage {
     apiExtras.selectModel(this.sessionId, provider, model, effort)
       .then(() => {
         this.selecting = false;
-        this.effortOpen = false;
+        this.closeSheet();
         toast('已切换');
         this.loadCatalog();
       })
@@ -243,8 +261,7 @@ export struct ModelsPage {
   }
 
   closeEffort(): void {
-    this.effortOpen = false;
-    this.selectError = '';
+    this.closeSheet();
   }
 
   // ================================================================ 渠道动作
@@ -253,8 +270,10 @@ export struct ModelsPage {
     if (this.discoverLoading) {
       return;
     }
-    this.discoverId = row.id;
-    this.discoverRows = [];
+    animateTo({ duration: Theme.motionBase, curve: Curve.Friction }, () => {
+      this.discoverId = row.id;
+      this.discoverRows = [];
+    });
     this.discoverError = '';
     this.discoverLoading = true;
     apiExtras.discoverModels(row.id, row.protocol, row.baseUrl)
@@ -272,6 +291,7 @@ export struct ModelsPage {
     this.deleteId = row.id;
     this.deleteName = row.name;
     this.deleteError = '';
+    this.openSheet('delete');
   }
 
   cancelDelete(): void {
@@ -280,6 +300,8 @@ export struct ModelsPage {
     }
     this.deleteId = '';
     this.deleteError = '';
+    this.sheetOpen = false;
+    this.sheetKind = '';
   }
 
   doDelete(): void {
@@ -291,7 +313,7 @@ export struct ModelsPage {
     apiExtras.deleteChannel(this.deleteId)
       .then(() => {
         this.deleting = false;
-        this.deleteId = '';
+        this.closeSheet();
         toast('已删除渠道');
         this.loadChannels();
       })
@@ -309,8 +331,11 @@ header() {
       Text('←')
         .fontSize(22)
         .fontColor(Theme.text)
-        .width(40)
+        .width(Theme.touchTarget)
+        .height(Theme.touchTarget)
         .textAlign(TextAlign.Center)
+        .accessibilityText('返回')
+        .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
         .onClick(() => {
           this.nav.pop();
         })
@@ -329,58 +354,43 @@ header() {
       Text('刷新')
         .fontSize(Theme.fontSmall)
         .fontColor(Theme.accent)
-        .padding({ left: 10, right: 4, top: 8, bottom: 8 })
+        .height(Theme.touchTarget)
+        .textAlign(TextAlign.Center)
+        .padding({ left: 10, right: 10 })
+        .accessibilityText('刷新')
+        .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
         .onClick(() => {
           this.reloadCurrent();
         })
     }
     .width('100%')
-    .height(54)
+    .height(Theme.topBarHeight)
     .padding({ left: 6, right: 12 })
     .alignItems(VerticalAlign.Center)
     .border({ width: { bottom: 1 }, color: Theme.divider })
   }
 
   @Builder
-tabBar() {
-    Row() {
-      this.tabItem('可用模型', 0)
-      this.tabItem('渠道', 1)
-    }
-    .width('100%')
-    .padding({ left: Theme.gutter, right: Theme.gutter })
-  }
-
-  @Builder
-tabItem(label: string, index: number) {
-    Column() {
-      Text(label)
-        .fontSize(Theme.fontBody)
-        .fontColor(this.tab === index ? Theme.text : Theme.textDim)
-        .fontWeight(this.tab === index ? FontWeight.Medium : FontWeight.Normal)
-        .padding({ top: 10, bottom: 8 })
-      Divider()
-        .strokeWidth(2)
-        .width(28)
-        .color(this.tab === index ? Theme.accent : Color.Transparent)
-    }
-    .layoutWeight(1)
-    .onClick(() => {
-      this.switchTab(index);
-    })
-  }
-
-  @Builder
 body() {
-    Column() {
-      if (this.tab === 0) {
+    Tabs({ barPosition: BarPosition.Start, index: this.tab }) {
+      TabContent() {
         this.modelsBody()
-      } else {
+      }
+      .tabBar(new SubTabBarStyle('可用模型'))
+
+      TabContent() {
         this.channelsBody()
       }
+      .tabBar(new SubTabBarStyle('渠道'))
     }
+    .barMode(BarMode.Fixed)
+    .barHeight(48)
+    .animationDuration(Theme.motionBase)
     .width('100%')
     .layoutWeight(1)
+    .onChange((index: number) => {
+      this.switchTab(index);
+    })
   }
 
   // ================================================================ 可用模型
@@ -397,6 +407,13 @@ modelsBody() {
           if (this.failures.length > 0) {
             ListItem() {
               this.failureBlock()
+            }
+          }
+          if (this.groups.length === 0) {
+            ListItem() {
+              this.emptyBlock('暂无可用模型', '宿主没有返回模型列表；确认已配置好 provider，或稍后重新加载。', '重新加载', () => {
+                this.loadCatalog();
+              })
             }
           }
           ForEach(this.groups, (g: ModelGroup) => {
@@ -519,6 +536,8 @@ modelCard(row: ModelRow) {
     .borderRadius(Theme.radiusSm)
     .border({ width: { left: 3 }, color: this.isCurrent(row) ? Theme.accent : Theme.surfaceAlt })
     .margin({ top: 6 })
+    .constraintSize({ minHeight: Theme.rowHeight })
+    .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
     .onClick(() => {
       this.tapModel(row);
     })
@@ -559,7 +578,9 @@ channelsBody() {
           }
           if (this.providerRows.length === 0) {
             ListItem() {
-              this.hint('宿主没有返回本机渠道')
+              this.emptyBlock('暂无本机渠道', '宿主没有返回本机可用的模型渠道；确认电脑端已经配置好 provider。', '重新加载', () => {
+                this.loadChannels();
+              })
             }
           }
           ForEach(this.providerRows, (p: ProviderRow) => {
@@ -572,7 +593,9 @@ channelsBody() {
           }
           if (this.channelRows.length === 0) {
             ListItem() {
-              this.hint('没有外部渠道')
+              this.emptyBlock('暂无外部渠道', '还没有添加外部渠道；新增渠道需要在电脑端配置。', '重新加载', () => {
+                this.loadChannels();
+              })
             }
           }
           ForEach(this.channelRows, (c: ChannelRow) => {
@@ -636,6 +659,7 @@ providerCard(p: ProviderRow) {
     .backgroundColor(Theme.surface)
     .borderRadius(Theme.radiusSm)
     .margin({ top: 6 })
+    .constraintSize({ minHeight: Theme.rowHeight })
     .alignItems(VerticalAlign.Center)
   }
 
@@ -687,14 +711,22 @@ channelCard(c: ChannelRow) {
         Text(this.discoverId === c.id && this.discoverLoading ? '探测中…' : '探测模型')
           .fontSize(Theme.fontSmall)
           .fontColor(this.discoverLoading ? Theme.textFaint : Theme.accent)
-          .padding({ top: 6, bottom: 6, right: 16 })
+          .height(Theme.touchTarget)
+          .textAlign(TextAlign.Center)
+          .padding({ right: 16 })
+          .accessibilityText('探测模型')
+          .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
           .onClick(() => {
             this.runDiscover(c);
           })
         Text('删除')
           .fontSize(Theme.fontSmall)
           .fontColor(Theme.danger)
-          .padding({ top: 6, bottom: 6, left: 4, right: 4 })
+          .height(Theme.touchTarget)
+          .textAlign(TextAlign.Center)
+          .padding({ left: 4, right: 4 })
+          .accessibilityText('删除渠道')
+          .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
           .onClick(() => {
             this.askDelete(c);
           })
@@ -745,10 +777,44 @@ channelCard(c: ChannelRow) {
     .backgroundColor(Theme.surface)
     .borderRadius(Theme.radiusSm)
     .margin({ top: 6 })
+    .constraintSize({ minHeight: Theme.rowHeight })
     .alignItems(HorizontalAlign.Start)
   }
 
   // ================================================================ 通用块
+
+  /** 空态：一句话说明 + 一个可点的下一步动作。 */
+  @Builder
+emptyBlock(title: string, desc: string, actionLabel: string, action: () => void) {
+    Column() {
+      Text(title)
+        .fontSize(Theme.fontBody)
+        .fontColor(Theme.text)
+        .width('100%')
+        .textAlign(TextAlign.Center)
+      Text(desc)
+        .fontSize(Theme.fontSmall)
+        .fontColor(Theme.textDim)
+        .width('100%')
+        .textAlign(TextAlign.Center)
+        .margin({ top: 6 })
+      Text(actionLabel)
+        .fontSize(Theme.fontSmall)
+        .fontColor(Theme.accent)
+        .height(Theme.touchTarget)
+        .textAlign(TextAlign.Center)
+        .padding({ left: 12, right: 12 })
+        .margin({ top: 6 })
+        .accessibilityText(actionLabel)
+        .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+        .onClick(() => {
+          action();
+        })
+    }
+    .width('100%')
+    .padding({ top: 32, bottom: 24 })
+    .alignItems(HorizontalAlign.Center)
+  }
 
   @Builder
 hint(text: string) {
@@ -771,7 +837,11 @@ errorBlock(message: string, isModelTab: boolean) {
         .fontSize(Theme.fontSmall)
         .fontColor(Theme.accent)
         .margin({ top: 12 })
-        .padding({ top: 6, bottom: 6, left: 4, right: 12 })
+        .height(Theme.touchTarget)
+        .textAlign(TextAlign.Center)
+        .padding({ left: 12, right: 12 })
+        .accessibilityText('重试')
+        .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
         .onClick(() => {
           if (isModelTab) {
             this.loadCatalog();
@@ -797,9 +867,8 @@ noteBlock(text: string) {
   // ================================================================ 弹层
 
   @Builder
-effortOverlay() {
+effortSheet() {
     Column() {
-      Column() {
         Text('选择推理档位')
           .fontSize(Theme.fontTitle)
           .fontWeight(FontWeight.Medium)
@@ -827,7 +896,9 @@ effortOverlay() {
               }
               .width('100%')
               .padding({ left: 4, right: 4, top: 11, bottom: 11 })
+              .constraintSize({ minHeight: 48 })
               .alignItems(VerticalAlign.Center)
+              .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
               .onClick(() => {
                 this.applySelect(this.pickProvider, this.pickModel, e.id);
               })
@@ -849,14 +920,22 @@ effortOverlay() {
           Text('取消')
             .fontSize(Theme.fontSmall)
             .fontColor(Theme.textDim)
-            .padding(8)
+            .height(Theme.touchTarget)
+            .textAlign(TextAlign.Center)
+            .padding({ left: 12, right: 12 })
+            .accessibilityText('取消')
+            .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
             .onClick(() => {
               this.closeEffort();
             })
           Text(this.selecting ? '切换中…' : '直接切换（默认档）')
             .fontSize(Theme.fontSmall)
             .fontColor(this.selecting ? Theme.textFaint : Theme.accent)
-            .padding(8)
+            .height(Theme.touchTarget)
+            .textAlign(TextAlign.Center)
+            .padding({ left: 12, right: 12 })
+            .accessibilityText('直接切换（默认档）')
+            .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
             .onClick(() => {
               this.applySelect(this.pickProvider, this.pickModel, '');
             })
@@ -864,26 +943,15 @@ effortOverlay() {
         .width('100%')
         .justifyContent(FlexAlign.End)
         .margin({ top: 6 })
-      }
-      .width('86%')
-      .padding(16)
-      .backgroundColor(Theme.surfaceAlt)
-      .borderRadius(Theme.radius)
-      .alignItems(HorizontalAlign.Start)
     }
     .width('100%')
-    .height('100%')
-    .backgroundColor('#B3000000')
-    .justifyContent(FlexAlign.Center)
-    .alignItems(HorizontalAlign.Center)
-    .onClick(() => {
-    })
+    .padding({ left: Theme.gutter, right: Theme.gutter, top: Theme.gapSm, bottom: Theme.gapLg })
+    .alignItems(HorizontalAlign.Start)
   }
 
   @Builder
-deleteOverlay() {
+deleteSheet() {
     Column() {
-      Column() {
         Text('删除渠道')
           .fontSize(Theme.fontTitle)
           .fontWeight(FontWeight.Medium)
@@ -904,14 +972,22 @@ deleteOverlay() {
           Text('取消')
             .fontSize(Theme.fontSmall)
             .fontColor(Theme.textDim)
-            .padding(8)
+            .height(Theme.touchTarget)
+            .textAlign(TextAlign.Center)
+            .padding({ left: 12, right: 12 })
+            .accessibilityText('取消')
+            .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
             .onClick(() => {
               this.cancelDelete();
             })
           Text(this.deleting ? '删除中…' : '删除')
             .fontSize(Theme.fontSmall)
             .fontColor(this.deleting ? Theme.textFaint : Theme.danger)
-            .padding(8)
+            .height(Theme.touchTarget)
+            .textAlign(TextAlign.Center)
+            .padding({ left: 12, right: 12 })
+            .accessibilityText('删除渠道')
+            .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
             .onClick(() => {
               this.doDelete();
             })
@@ -919,44 +995,39 @@ deleteOverlay() {
         .width('100%')
         .justifyContent(FlexAlign.End)
         .margin({ top: 12 })
-      }
-      .width('86%')
-      .padding(16)
-      .backgroundColor(Theme.surfaceAlt)
-      .borderRadius(Theme.radius)
-      .alignItems(HorizontalAlign.Start)
     }
     .width('100%')
-    .height('100%')
-    .backgroundColor('#B3000000')
-    .justifyContent(FlexAlign.Center)
-    .alignItems(HorizontalAlign.Center)
-    .onClick(() => {
-    })
+    .padding({ left: Theme.gutter, right: Theme.gutter, top: Theme.gapSm, bottom: Theme.gapLg })
+    .alignItems(HorizontalAlign.Start)
+  }
+
+  @Builder
+sheetBody() {
+    if (this.sheetKind === 'effort') {
+      this.effortSheet()
+    } else if (this.sheetKind === 'delete') {
+      this.deleteSheet()
+    }
   }
 
   // ================================================================ build
 
   build() {
-    Stack() {
-      Column() {
-        this.header()
-        this.tabBar()
-        this.body()
-      }
-      .width('100%')
-      .height('100%')
-      .backgroundColor(Theme.bg)
-
-      if (this.effortOpen) {
-        this.effortOverlay()
-      }
-      if (this.deleteId.length > 0) {
-        this.deleteOverlay()
-      }
+    Column() {
+      this.header()
+      this.body()
     }
     .width('100%')
     .height('100%')
     .backgroundColor(Theme.bg)
+    .bindSheet($$this.sheetOpen, this.sheetBody(), {
+      height: SheetSize.FIT_CONTENT,
+      dragBar: true,
+      showClose: false,
+      backgroundColor: Theme.surface,
+      onDisappear: () => {
+        this.closeSheet();
+      }
+    })
   }
 }

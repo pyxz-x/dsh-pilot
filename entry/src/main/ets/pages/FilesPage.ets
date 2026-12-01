@@ -129,14 +129,13 @@ export struct FilesPage {
   @State viewText: string = '';
   @State viewNote: string = '';
 
-  // 长按动作弹层
-  @State menuOpen: boolean = false;
+  // 底部半模态：长按菜单 / 新建 / 改名共用一个 bindSheet，用 sheetKind 分发
+  @State sheetOpen: boolean = false;
+  @State sheetKind: string = '';
   @State menuName: string = '';
   @State menuPath: string = '';
 
   // 新建 / 改名
-  @State showNew: boolean = false;
-  @State showRename: boolean = false;
   @State inputName: string = '';
   @State busy: boolean = false;
 
@@ -239,7 +238,7 @@ export struct FilesPage {
   }
 
   private openViewer(entry: FileEntry): void {
-    this.menuOpen = false;
+    this.closeSheet();
     this.viewName = entry.name;
     this.viewText = '';
     this.viewNote = `正在读取…（${formatSize(entry.size)}）`;
@@ -286,7 +285,7 @@ export struct FilesPage {
     }
     this.menuName = entry.name;
     this.menuPath = entry.path;
-    this.menuOpen = true;
+    this.openSheet('menu');
   }
 
   private async doDelete(): Promise<void> {
@@ -296,7 +295,7 @@ export struct FilesPage {
       return;
     }
     this.busy = true;
-    this.menuOpen = false;
+    this.closeSheet();
     try {
       await api.deleteFile(path);
       this.uploadLabel = `已删除 ${baseName(path)}`;
@@ -308,15 +307,25 @@ export struct FilesPage {
     }
   }
 
+  /** 打开底部半模态：kind = menu / new / rename。 */
+  private openSheet(kind: string): void {
+    this.sheetKind = kind;
+    this.sheetOpen = true;
+  }
+
+  /** 收起半模态；内容留到 onDisappear 再清，避免收起动画里闪空。 */
+  private closeSheet(): void {
+    this.sheetOpen = false;
+  }
+
   private openNew(): void {
     this.inputName = '';
-    this.showNew = true;
+    this.openSheet('new');
   }
 
   private openRename(): void {
     this.inputName = this.menuName;
-    this.menuOpen = false;
-    this.showRename = true;
+    this.openSheet('rename');
   }
 
   /** 新建：在当前目录里写一个空文件。 */
@@ -333,7 +342,7 @@ export struct FilesPage {
     this.busy = true;
     try {
       const created = await api.createFile(joinPath(this.path, name), '');
-      this.showNew = false;
+      this.closeSheet();
       this.uploadLabel = `已新建 ${baseName(created)}`;
       await this.load(this.path, false);
     } catch (err) {
@@ -357,7 +366,7 @@ export struct FilesPage {
     this.busy = true;
     try {
       const renamed = await api.rename(this.menuPath, name);
-      this.showRename = false;
+      this.closeSheet();
       this.uploadLabel = `已改名为 ${baseName(renamed)}`;
       await this.load(this.path, false);
     } catch (err) {
@@ -420,8 +429,11 @@ export struct FilesPage {
       Text('‹')
         .fontSize(26)
         .fontColor(Theme.text)
-        .width(36)
+        .width(Theme.touchTarget)
+        .height(Theme.touchTarget)
         .textAlign(TextAlign.Center)
+        .accessibilityText('返回')
+        .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
         .onClick(() => {
           this.nav.pop();
         })
@@ -440,34 +452,45 @@ export struct FilesPage {
       }
       .layoutWeight(1)
       .alignItems(HorizontalAlign.Start)
+      .padding({ left: Theme.gapXs, right: Theme.gapXs })
 
       Text('＋')
         .fontSize(22)
         .fontColor(Theme.accent)
-        .width(36)
+        .width(Theme.touchTarget)
+        .height(Theme.touchTarget)
         .textAlign(TextAlign.Center)
+        .accessibilityText('新建文件')
+        .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
         .onClick(() => {
           this.openNew();
         })
       Text('⬆')
         .fontSize(18)
         .fontColor(Theme.accent)
-        .width(34)
+        .width(Theme.touchTarget)
+        .height(Theme.touchTarget)
         .textAlign(TextAlign.Center)
+        .accessibilityText('上传文件到电脑')
+        .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
         .onClick(() => {
           this.pickAndUpload();
         })
       Text('⟳')
         .fontSize(18)
         .fontColor(Theme.textDim)
-        .width(34)
+        .width(Theme.touchTarget)
+        .height(Theme.touchTarget)
         .textAlign(TextAlign.Center)
+        .accessibilityText('刷新目录')
+        .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
         .onClick(() => {
           this.refresh();
         })
     }
     .width('100%')
-    .padding({ left: 4, right: 8, top: 10, bottom: 10 })
+    .height(Theme.topBarHeight)
+    .padding({ left: Theme.gapXs, right: Theme.gapSm })
     .alignItems(VerticalAlign.Center)
   }
 
@@ -477,10 +500,14 @@ export struct FilesPage {
       Text('根目录')
         .fontSize(Theme.fontTiny)
         .fontColor(Theme.accent)
-        .padding({ left: 8, right: 8, top: 5, bottom: 5 })
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .constraintSize({ minHeight: Theme.touchTarget })
+        .padding({ left: Theme.gapSm, right: Theme.gapSm })
         .backgroundColor(Theme.surfaceHi)
         .borderRadius(Theme.radiusSm)
         .margin({ right: 6 })
+        .stateStyles({ pressed: { .backgroundColor(Theme.surfaceAlt) } })
         .onClick(() => {
           this.load('', false);
         })
@@ -488,10 +515,14 @@ export struct FilesPage {
         Text(crumb.name.length > 0 ? crumb.name : crumb.path)
           .fontSize(Theme.fontTiny)
           .fontColor(crumb.path === this.path ? Theme.text : Theme.textDim)
-          .padding({ left: 8, right: 8, top: 5, bottom: 5 })
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .constraintSize({ minHeight: Theme.touchTarget })
+          .padding({ left: Theme.gapSm, right: Theme.gapSm })
           .backgroundColor(Theme.surfaceHi)
           .borderRadius(Theme.radiusSm)
           .margin({ right: 6 })
+          .stateStyles({ pressed: { .backgroundColor(Theme.surfaceAlt) } })
           .onClick(() => {
             this.goCrumb(crumb);
           })
@@ -529,6 +560,7 @@ export struct FilesPage {
         .color(Theme.accent)
         .backgroundColor(Theme.surfaceHi)
         .height(4)
+        .accessibilityText(`上传进度 ${this.progress}%`)
     }
   }
 
@@ -548,6 +580,7 @@ export struct FilesPage {
           .fontSize(Theme.fontTiny)
           .fontColor(Theme.textFaint)
           .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
       }
       .layoutWeight(1)
       .alignItems(HorizontalAlign.Start)
@@ -558,8 +591,10 @@ export struct FilesPage {
       }
     }
     .width('100%')
+    .constraintSize({ minHeight: Theme.rowHeight })
     .padding({ left: Theme.gutter, right: Theme.gutter, top: 10, bottom: 10 })
     .alignItems(VerticalAlign.Center)
+    .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
     .onClick(() => {
       this.onEntry(entry);
     })
@@ -592,6 +627,26 @@ export struct FilesPage {
         Text('这个文件夹是空的')
           .fontSize(Theme.fontBody)
           .fontColor(Theme.textDim)
+        Text('文件都在你配对的电脑上：去那边的这个目录新建或放入文件，再回来刷新。')
+          .fontSize(Theme.fontSmall)
+          .fontColor(Theme.textFaint)
+          .textAlign(TextAlign.Center)
+          .maxLines(2)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .padding({ left: Theme.gutter, right: Theme.gutter, top: Theme.gapSm })
+        Text('刷新目录')
+          .fontSize(Theme.fontBody)
+          .fontColor(Theme.accent)
+          .textAlign(TextAlign.Center)
+          .constraintSize({ minHeight: Theme.touchTarget })
+          .padding({ left: Theme.gapLg, right: Theme.gapLg })
+          .margin({ top: Theme.gap })
+          .borderRadius(Theme.radiusSm)
+          .backgroundColor(Theme.surfaceHi)
+          .stateStyles({ pressed: { .backgroundColor(Theme.surfaceAlt) } })
+          .onClick(() => {
+            this.refresh();
+          })
       }
       .width('100%')
       .layoutWeight(1)
@@ -606,7 +661,10 @@ export struct FilesPage {
                 .fontColor(Theme.accent)
             }
             .width('100%')
-            .padding({ left: Theme.gutter, top: 10, bottom: 10 })
+            .constraintSize({ minHeight: Theme.rowHeight })
+            .padding({ left: Theme.gutter, right: Theme.gutter })
+            .alignItems(VerticalAlign.Center)
+            .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
             .onClick(() => {
               this.goUp();
             })
@@ -634,77 +692,71 @@ export struct FilesPage {
     }
   }
 
-  /** 长按弹层：查看 / 重命名 / 删除。 */
+  /** 长按半模态内容：查看 / 重命名 / 删除。 */
   @Builder
-  menuSheet() {
-    if (this.menuOpen) {
-      Stack({ alignContent: Alignment.Bottom }) {
-        Column()
-          .width('100%')
-          .height('100%')
-          .backgroundColor('#B3000000')
+  menuSheetBody() {
+    Column() {
+      Row() {
+        Text(this.menuName)
+          .fontSize(Theme.fontTitle)
+          .fontColor(Theme.text)
+          .fontWeight(FontWeight.Medium)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .layoutWeight(1)
+        Text('✕')
+          .fontSize(18)
+          .fontColor(Theme.textDim)
+          .width(Theme.touchTarget)
+          .height(Theme.touchTarget)
+          .textAlign(TextAlign.Center)
+          .accessibilityText('关闭')
+          .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
           .onClick(() => {
-            this.menuOpen = false;
+            this.closeSheet();
           })
-        Column() {
-          Row() {
-            Text(this.menuName)
-              .fontSize(Theme.fontTitle)
-              .fontColor(Theme.text)
-              .fontWeight(FontWeight.Medium)
-              .maxLines(1)
-              .textOverflow({ overflow: TextOverflow.Ellipsis })
-              .layoutWeight(1)
-            Text('✕')
-              .fontSize(18)
-              .fontColor(Theme.textDim)
-              .padding(6)
-              .onClick(() => {
-                this.menuOpen = false;
-              })
-          }
-          .width('100%')
-          .alignItems(VerticalAlign.Center)
-
-          Row() {
-            Text('查看')
-              .fontSize(Theme.fontBody)
-              .fontColor(Theme.accent)
-              .padding({ top: 14, bottom: 14, right: 20 })
-              .onClick(() => {
-                this.openViewer({
-                  name: this.menuName, path: this.menuPath, isDir: false,
-                  size: 0, modified: 0, hidden: false
-                });
-              })
-            Text('重命名')
-              .fontSize(Theme.fontBody)
-              .fontColor(Theme.text)
-              .padding({ top: 14, bottom: 14, right: 20 })
-              .onClick(() => {
-                this.openRename();
-              })
-            Blank()
-            Text('删除')
-              .fontSize(Theme.fontBody)
-              .fontColor(Theme.danger)
-              .padding({ top: 14, bottom: 14 })
-              .onClick(() => {
-                this.doDelete();
-              })
-          }
-          .width('100%')
-          .margin({ top: 4 })
-          .alignItems(VerticalAlign.Center)
-        }
-        .width('100%')
-        .padding({ left: Theme.gutter, right: Theme.gutter, top: 14, bottom: 26 })
-        .backgroundColor(Theme.surface)
-        .borderRadius({ topLeft: Theme.radius, topRight: Theme.radius })
       }
       .width('100%')
-      .height('100%')
+      .alignItems(VerticalAlign.Center)
+
+      Row() {
+        Text('查看')
+          .fontSize(Theme.fontBody)
+          .fontColor(Theme.accent)
+          .constraintSize({ minHeight: Theme.touchTarget })
+          .padding({ right: Theme.gapLg })
+          .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+          .onClick(() => {
+            this.openViewer({
+              name: this.menuName, path: this.menuPath, isDir: false,
+              size: 0, modified: 0, hidden: false
+            });
+          })
+        Text('重命名')
+          .fontSize(Theme.fontBody)
+          .fontColor(Theme.text)
+          .constraintSize({ minHeight: Theme.touchTarget })
+          .padding({ right: Theme.gapLg })
+          .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+          .onClick(() => {
+            this.openRename();
+          })
+        Blank()
+        Text('删除')
+          .fontSize(Theme.fontBody)
+          .fontColor(Theme.danger)
+          .constraintSize({ minHeight: Theme.touchTarget })
+          .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+          .onClick(() => {
+            this.doDelete();
+          })
+      }
+      .width('100%')
+      .margin({ top: Theme.gapXs })
+      .alignItems(VerticalAlign.Center)
     }
+    .width('100%')
+    .padding({ left: Theme.gutter, right: Theme.gutter, top: Theme.gap, bottom: Theme.gapLg })
   }
 
   /** 全屏文本查看层。 */
@@ -723,7 +775,11 @@ export struct FilesPage {
           Text('✕')
             .fontSize(18)
             .fontColor(Theme.textDim)
-            .padding(6)
+            .width(Theme.touchTarget)
+            .height(Theme.touchTarget)
+            .textAlign(TextAlign.Center)
+            .accessibilityText('关闭查看')
+            .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
             .onClick(() => {
               this.closeViewer();
             })
@@ -761,84 +817,90 @@ export struct FilesPage {
     }
   }
 
-  /** 新建 / 改名共用的输入弹层。 */
+  /** 新建 / 改名共用的输入半模态内容（带输入框，靠键盘避让）。 */
   @Builder
-  inputSheet() {
-    if (this.showNew || this.showRename) {
-      Stack({ alignContent: Alignment.Bottom }) {
-        Column()
-          .width('100%')
-          .height('100%')
-          .backgroundColor('#B3000000')
-          .onClick(() => {
-            this.showNew = false;
-            this.showRename = false;
-          })
-        Column() {
-          Text(this.showRename ? '重命名' : '新建文件')
-            .fontSize(Theme.fontTitle)
-            .fontColor(Theme.text)
-            .fontWeight(FontWeight.Medium)
-            .width('100%')
-          Text(this.showRename ? '只填文件名，不能带路径。' : `在当前目录新建一个空文件：${baseName(this.path)}`)
-            .fontSize(Theme.fontTiny)
-            .fontColor(Theme.textDim)
-            .width('100%')
-            .margin({ top: 6 })
-            .maxLines(2)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-          TextInput({ text: this.inputName, placeholder: '例如 notes.md' })
-            .width('100%')
-            .height(44)
-            .margin({ top: 12 })
-            .backgroundColor(Theme.surfaceHi)
-            .fontColor(Theme.text)
-            .placeholderColor(Theme.textFaint)
-            .borderRadius(Theme.radiusSm)
-            .onChange((value: string) => {
-              this.inputName = value;
-            })
-          Row() {
-            Blank()
-            Text('取消')
-              .fontSize(Theme.fontBody)
-              .fontColor(Theme.textDim)
-              .padding({ left: 16, right: 16, top: 10, bottom: 10 })
-              .onClick(() => {
-                this.showNew = false;
-                this.showRename = false;
-              })
-            Text(this.showRename ? '改名' : '创建')
-              .fontSize(Theme.fontBody)
-              .fontColor(Theme.accentText)
-              .padding({ left: 18, right: 18, top: 10, bottom: 10 })
-              .backgroundColor(this.busy ? Theme.accentDim : Theme.accent)
-              .borderRadius(Theme.radiusSm)
-              .margin({ left: 8 })
-              .onClick(() => {
-                if (this.showRename) {
-                  this.doRename();
-                } else {
-                  this.doCreate();
-                }
-              })
-          }
-          .width('100%')
-          .margin({ top: 12 })
-          .alignItems(VerticalAlign.Center)
-        }
+  inputSheetBody() {
+    Column() {
+      Text(this.sheetKind === 'rename' ? '重命名' : '新建文件')
+        .fontSize(Theme.fontTitle)
+        .fontColor(Theme.text)
+        .fontWeight(FontWeight.Medium)
         .width('100%')
-        .padding({ left: Theme.gutter, right: Theme.gutter, top: 16, bottom: 26 })
-        .backgroundColor(Theme.surface)
-        .borderRadius({ topLeft: Theme.radius, topRight: Theme.radius })
+      Text(this.sheetKind === 'rename' ? '只填文件名，不能带路径。' : `在当前目录新建一个空文件：${baseName(this.path)}`)
+        .fontSize(Theme.fontTiny)
+        .fontColor(Theme.textDim)
+        .width('100%')
+        .margin({ top: 6 })
+        .maxLines(2)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+      TextInput({ text: this.inputName, placeholder: '例如 notes.md' })
+        .width('100%')
+        .height(44)
+        .margin({ top: 12 })
+        .backgroundColor(Theme.surfaceSunken)
+        .fontColor(Theme.text)
+        .placeholderColor(Theme.textFaint)
+        .borderRadius(Theme.radiusSm)
+        .onChange((value: string) => {
+          this.inputName = value;
+        })
+      Row() {
+        Blank()
+        Text('取消')
+          .fontSize(Theme.fontBody)
+          .fontColor(Theme.textDim)
+          .textAlign(TextAlign.Center)
+          .constraintSize({ minHeight: Theme.touchTarget })
+          .padding({ left: Theme.gapLg, right: Theme.gapLg })
+          .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+          .onClick(() => {
+            this.closeSheet();
+          })
+        Text(this.sheetKind === 'rename' ? '改名' : '创建')
+          .fontSize(Theme.fontBody)
+          .fontColor(Theme.accentText)
+          .textAlign(TextAlign.Center)
+          .constraintSize({ minHeight: Theme.touchTarget })
+          .padding({ left: Theme.gapLg, right: Theme.gapLg })
+          .backgroundColor(this.busy ? Theme.accentDim : Theme.accent)
+          .borderRadius(Theme.radiusSm)
+          .margin({ left: Theme.gapSm })
+          .stateStyles({ pressed: { .opacity(0.7) } })
+          .onClick(() => {
+            if (this.sheetKind === 'rename') {
+              this.doRename();
+            } else {
+              this.doCreate();
+            }
+          })
       }
       .width('100%')
-      .height('100%')
+      .margin({ top: Theme.gap })
+      .alignItems(VerticalAlign.Center)
+    }
+    .width('100%')
+    .padding({ left: Theme.gutter, right: Theme.gutter, top: Theme.gapLg, bottom: Theme.gapLg })
+  }
+
+  /** 半模态内容分发：一个组件只能挂一个 bindSheet，用 sheetKind 区分菜单 / 输入。 */
+  @Builder
+  sheetBody() {
+    if (this.sheetKind === 'menu') {
+      this.menuSheetBody()
+    } else {
+      this.inputSheetBody()
     }
   }
 
   build() {
     Stack({ alignContent: Alignment.TopStart }) {
+      // 背景层：铺到状态栏 / 手势条下面；真正的内容保持默认安全区避让
+      Column()
+        .width('100%')
+        .height('100%')
+        .backgroundColor(Theme.bg)
+        .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+
       Column() {
         this.headerBar()
         this.crumbBar()
@@ -851,11 +913,20 @@ export struct FilesPage {
       .alignItems(HorizontalAlign.Start)
 
       this.viewerSheet()
-      this.menuSheet()
-      this.inputSheet()
     }
     .width('100%')
     .height('100%')
     .backgroundColor(Theme.bg)
+    .bindSheet($$this.sheetOpen, this.sheetBody(), {
+      height: SheetSize.FIT_CONTENT,
+      dragBar: true,
+      showClose: false,
+      backgroundColor: Theme.surface,
+      keyboardAvoidMode: SheetKeyboardAvoidMode.RESIZE_ONLY,
+      onDisappear: () => {
+        this.sheetOpen = false;
+        this.sheetKind = '';
+      }
+    })
   }
 }
