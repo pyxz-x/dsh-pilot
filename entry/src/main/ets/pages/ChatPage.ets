@@ -66,6 +66,12 @@ const RAIL_LOBE: number = 30;
 const RAIL_LOBE_TOP: number = 240;
 /** 导轨中心线的 x（vp）：凸耳圆心也放这里，视觉上像一颗挂在导轨上的扣。 */
 const RAIL_CENTER: number = 15;
+/** 扇形菜单的展开半径（安卓 FAN_RADIUS 的鸿蒙版）。 */
+const FAN_RADIUS: number = 108;
+/** 扇形每一项的占位宽度（圆形钮 44 + 左右各 22 的点击留白）。 */
+const FAN_ITEM: number = 88;
+/** 扇形菜单各项的角度（度，从 +x 轴量起）：-62° ~ +62° 摊在右侧。 */
+const FAN_ANGLES: number[] = [-62, -31, 0, 31, 62];
 /** 宿主指纹的轮询周期（毫秒）：appState 不是 @State，只能靠轮询发现变化。 */
 const HOST_TICK: number = 1000;
 /** 超过这么久没心跳就当掉线（心跳 15s 一拍）。 */
@@ -142,6 +148,10 @@ export struct ChatPage {
 
   // 新手引导（安卓版 SwipeHintOverlay）：第一次进工作台时告诉用户「从左边缘往右滑」。
   // 拉开一次抽屉或点「知道了」就记进 preferences，之后不再出现。
+  /** 扇形快捷菜单是否展开（安卓 FanLauncherMenu）。 */
+  @State fanOpen: boolean = false;
+  /** 0..1 展开进度：位移、缩放、透明度都读它。 */
+  @State fanProgress: number = 0;
   @State hintVisible: boolean = false;
   @State hintPulse: boolean = false;
   private hintTimer: number = -1;
@@ -1666,6 +1676,104 @@ export struct ChatPage {
     })
   }
 
+  /** 扇形菜单开关：弹簧曲线，和抽屉同一套手感。 */
+  private toggleFan(open: boolean): void {
+    if (this.fanOpen === open && this.fanProgress > 0.002) {
+      return;
+    }
+    this.fanOpen = open;
+    animateTo({ duration: open ? Theme.motionBase : Theme.motionFast, curve: curves.springMotion(0.42, 0.92) }, () => {
+      this.fanProgress = open ? 1 : 0;
+    });
+  }
+
+  /** 扇形里的一项：圆钮 + 图标 + 文案，随进度从凸耳中心放射出去。 */
+  @Builder
+  fanItem(index: number, icon: Resource, label: string, action: () => void) {
+    Column() {
+      Stack() {
+        Circle()
+          .width(44)
+          .height(44)
+          .fill(Theme.surface)
+          .shadow({ radius: 12, color: '#29000000', offsetY: 3 })
+        SymbolGlyph(icon)
+          .fontSize(Theme.iconSizeSm)
+          .fontColor([Theme.text])
+      }
+      .width(44)
+      .height(44)
+
+      Text(label)
+        .fontSize(Theme.fontMicro)
+        .fontColor(Theme.textDim)
+        .maxLines(1)
+        .margin({ top: 2 })
+    }
+    .width(FAN_ITEM)
+    .alignItems(HorizontalAlign.Center)
+    .position({ x: this.fanX(index), y: this.fanY(index) })
+    .scale({ x: 0.6 + 0.4 * this.fanProgress, y: 0.6 + 0.4 * this.fanProgress })
+    .opacity(this.fanProgress)
+    .accessibilityText(label)
+    .onClick(() => {
+      this.toggleFan(false);
+      action();
+    })
+  }
+
+  /**
+   * 扇形快捷菜单（对齐安卓 `FanLauncherMenu`）：
+   * 长按导轨凸耳展开，五个常用入口从凸耳往右摊开，点空白处收起。
+   */
+  /** 扇形第 index 项相对凸耳圆心的位置（已完成进度换算）。 */
+  private fanX(index: number): number {
+    return RAIL_CENTER + Math.cos(FAN_ANGLES[index] * Math.PI / 180) * FAN_RADIUS * this.fanProgress - FAN_ITEM / 2;
+  }
+
+  private fanY(index: number): number {
+    return RAIL_LOBE_TOP + RAIL_LOBE / 2 + Math.sin(FAN_ANGLES[index] * Math.PI / 180) * FAN_RADIUS * this.fanProgress - FAN_ITEM / 2;
+  }
+
+  /**
+   * 扇形快捷菜单（对齐安卓 `FanLauncherMenu`）：
+   * 长按导轨凸耳展开，五个常用入口从凸耳往右摊开，点空白处收起。
+   * 每一项都是绝对定位——用 Row + 负 margin 试过，20vp 宽的容器会把 88vp 的项挤没。
+   */
+  @Builder
+  fanMenu() {
+    Stack({ alignContent: Alignment.TopStart }) {
+      Column()
+        .width('100%')
+        .height('100%')
+        .backgroundColor(Theme.scrim)
+        .opacity(this.fanProgress * 0.7)
+
+      this.fanItem(0, Icons.add, '新会话', () => {
+        this.openNewSheet();
+      })
+      this.fanItem(1, Icons.list, '全部会话', () => {
+        this.nav.pushPathByName('sessions', '');
+      })
+      this.fanItem(2, Icons.grid, '模型', () => {
+        const modelParams: Record<string, string> = { 'sessionId': this.activeId };
+        this.nav.pushPathByName('models', modelParams);
+      })
+      this.fanItem(3, Icons.clock, '定时', () => {
+        const schParams: Record<string, string> = { 'sessionId': this.activeId };
+        this.nav.pushPathByName('schedules', schParams);
+      })
+      this.fanItem(4, Icons.settings, '设置', () => {
+        this.nav.pushPathByName('settings', '');
+      })
+    }
+    .width('100%')
+    .height('100%')
+    .onClick(() => {
+      this.toggleFan(false);
+    })
+  }
+
   /**
    * 导轨凸耳上的环形进度（安卓 `EdgeRailRing` 的等价物）：
    * 有待审批 / 待回答 / 排队消息时环是满的，否则是空环——一眼看出「有没有事找我」。
@@ -1902,21 +2010,34 @@ export struct ChatPage {
               this.snapDrawer(true);
             })
             .gesture(
-              PanGesture({ direction: PanDirection.Horizontal, distance: 8 })
-                .onActionUpdate((event: GestureEvent) => {
-                  this.onEdgeDrag(event.offsetX);
-                })
-                .onActionEnd(() => {
-                  this.snapDrawer(this.drawerProgress > 0.35);
-                })
-                .onActionCancel(() => {
-                  this.snapDrawer(false);
-                })
+              // 长按 → 扇形菜单；横拖 → 跟手拉抽屉。用 Exclusive 让两者互斥，
+              // 否则长按时手指轻微横移会被 PanGesture 抢走。
+              GestureGroup(GestureMode.Exclusive,
+                LongPressGesture({ repeat: false, duration: 380 })
+                  .onAction(() => {
+                    this.toggleFan(true);
+                  }),
+                PanGesture({ direction: PanDirection.Horizontal, distance: 8 })
+                  .onActionUpdate((event: GestureEvent) => {
+                    this.onEdgeDrag(event.offsetX);
+                  })
+                  .onActionEnd(() => {
+                    this.snapDrawer(this.drawerProgress > 0.35);
+                  })
+                  .onActionCancel(() => {
+                    this.snapDrawer(false);
+                  })
+              )
             )
         }
         .width(EDGE_RAIL)
         .height('100%')
         .hitTestBehavior(HitTestMode.Transparent)
+      }
+
+      // 扇形快捷菜单：长按导轨凸耳展开（安卓 FanLauncherMenu）
+      if (this.fanProgress > 0.002) {
+        this.fanMenu()
       }
 
       // 新手引导：第一次进工作台，且在欢迎页（还没有选中会话）时提示一次

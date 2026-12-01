@@ -268,6 +268,7 @@ node scripts/check-contrast.cjs                                             # 54
 | 安卓组件 | 鸿蒙落点 | 说明 |
 | --- | --- | --- |
 | `EdgeRail` / `EdgeRailRing` | `ChatPage.ets` 的 `EDGE_RAIL`(20vp) + 左边缘 3vp 细轨 | 收起时左边缘有细轨，点一下拉开，从带状区往右拖跟手展开（`PanGesture` → `onEdgeDrag`） |
+| `FanLauncherMenu` | ChatPage 的 `@Builder fanMenu()` | 长按导轨凸耳摊开五个圆钮（新会话 / 全部会话 / 模型 / 定时 / 设置），按 `FAN_ANGLES` 角度表从凸耳中心放射，半径/缩放/透明度都由 `fanProgress` 驱动 |
 | `EdgeRailPanelShape` | `WorkbenchDrawer` 的 `translate({ x: -300 + 300 * drawerProgress })` | 面板位移由进度驱动，中途松手按 35% 阈值决定吸附到开/关 |
 | `DrawerDimLayer` | `.opacity(this.drawerProgress)` 的遮罩 Column | 遮罩透明度跟着手指走，不再是「一键变黑」 |
 | `SpringMotion` | `curves.springMotion(0.42, 0.92)` | 松手后的吸附用弹簧曲线，不是线性 |
