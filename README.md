@@ -117,7 +117,7 @@ entry/src/main/ets/
 在鸿蒙这边的状态、落点与缺口，附已知宿主缺陷）**、`验证记录.md`（六轮验证的原始输出与结论，含真机与模拟器联调）、
 以及四个页面级端点手册：`api-workspace.md`、`api-files.md`、`api-git.md`、`api-connection.md`
 （每个文件记录该页真正用到的端点、入参出参、权限位与错误码，字段名与宿主源码对齐）；
-模拟器实测截图 13 张在 `docs/screenshots/`（见第 7 节末）；安卓原型的 UI 手法取证在 [`docs/android-ui-forensics.md`](docs/android-ui-forensics.md)；
+模拟器实测截图 14 张在 `docs/screenshots/`（见第 7 节末）；安卓原型的 UI 手法取证在 [`docs/android-ui-forensics.md`](docs/android-ui-forensics.md)；
 界面规范两份：`harmony-ui-conventions.md`（本仓库的落地写法与自查清单）、`harmony-design-checklist.md`
 （官方条文、数值与抓取来源，附本工程的「不符合项」清单）。
 
@@ -256,6 +256,7 @@ node scripts/check-contrast.cjs                                             # 54
 | [11-工作台-会话](docs/screenshots/11-工作台-会话.jpeg) | 会话页：消息流、工具调用卡片、用量行；底部就是对话框（模型 chip + 发送圆钮） |
 | [12-对话框里的模型选择](docs/screenshots/12-对话框里的模型选择.jpeg) | 点对话框里的模型 chip 弹出模型清单、当前模型打勾，清单上方是「推理档位」分段 |
 | [13-推理档位-已切到High](docs/screenshots/13-推理档位-已切到High.jpeg) | 点 `High` 后档位落库（`POST /session/select-model` 带 `reasoningEffort`），chip 与档位标签同步 |
+| [14-扇形快捷菜单](docs/screenshots/14-扇形快捷菜单.jpeg) | 长按导轨凸耳摊开的五个圆钮：新会话 / 全部会话 / 模型 / 定时 / 设置 |
 
 复现：`hdc -t 127.0.0.1:10005 install -r entry/build/default/outputs/default/entry-default-signed.hap`，
 首页「扫描二维码配对」→「手动粘贴配对链接」→ 贴 `dshpair://` 串 →「解析链接」→「开始配对」。
