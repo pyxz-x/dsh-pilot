@@ -40,6 +40,7 @@ import { MessageBubble } from '../components/MessageBubble';
 import { ApprovalCardView } from '../components/ApprovalCardView';
 import { QuestionCardView } from '../components/QuestionCardView';
 import { ChatComposer } from '../components/ChatComposer';
+import { SkeletonBubbles, ShimmerLine } from '../components/Skeleton';
 import { LiveStepsBar } from '../components/LiveStepsBar';
 import { WorkbenchDrawer } from '../components/WorkbenchDrawer';
 import { LastSession } from '../common/LastSession';
@@ -1585,6 +1586,12 @@ export struct ChatPage {
           })
         }
       }, (card: QuestionCard) => `${card.rpcId}:${card.resolved ? 'r' : 'p'}`)
+      if (!this.loaded && this.items.length === 0) {
+        // 历史还没回来：先铺骨架气泡，别让用户先看到「还没有消息」再变成消息
+        ListItem() {
+          SkeletonBubbles({ count: 3 })
+        }
+      }
       if (this.loaded && this.items.length === 0 && this.approvals.length === 0 && this.questions.length === 0) {
         ListItem() {
           Column() {
@@ -1632,6 +1639,9 @@ export struct ChatPage {
           this.messageList()
           if (this.running && this.liveSteps.length > 0) {
             LiveStepsBar({ steps: this.liveSteps })
+          } else if (this.running) {
+            // 模型还没吐出第一个 live-step：给一条呼吸占位，替代干等
+            ShimmerLine({ lineWidth: '42%' })
           }
           Column() {
             ChatComposer({
@@ -1707,6 +1717,7 @@ export struct ChatPage {
         nav: this.nav,
         activeSessionId: this.activeId,
         refreshTick: this.drawerTick,
+        reveal: 0.55 + 0.45 * this.drawerProgress,
         onPickSession: (sessionId: string, title: string) => {
           this.snapDrawer(false);
           this.switchToSession(sessionId, title);

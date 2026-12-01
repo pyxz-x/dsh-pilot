@@ -16,6 +16,7 @@ import { appState } from '../common/AppState';
 import { SessionRow, SessionsPage } from '../model/Session';
 import { ApiWorkspace, WorkspaceListResult, WorkspaceRow } from '../service/ApiWorkspace';
 import { HostState, HostStatus } from '../service/HostStatus';
+import { SkeletonRows } from './Skeleton';
 
 const TAG = 'WorkbenchDrawer';
 /** 抽屉整块宽度（vp）。 */
@@ -67,6 +68,11 @@ export struct WorkbenchDrawer {
   @Prop activeSessionId: string = '';
   /** 父组件 +1 时重新探测设备并重拉三个视图的数据。 */
   @Prop @Watch('onRefreshTick') refreshTick: number = 0;
+  /**
+   * 抽屉内容的显示程度 0..1（父组件用 drawerProgress 喂进来）。
+   * 跟手拖动时内容跟着淡入，而不是滑到位才突然出现——对齐安卓 `DrawerBody` 的揭示感。
+   */
+  @Prop reveal: number = 1;
 
   onPickSession: (sessionId: string, title: string) => void = (sessionId: string, title: string): void => {};
   onNewSession: () => void = (): void => {};
@@ -499,8 +505,11 @@ export struct WorkbenchDrawer {
         this.onOpenAllSessions();
       })
 
-      if (this.sessions.length === 0) {
-        this.hint(this.sessionsLoading ? '正在加载会话…' : '还没有会话，点上面「新建会话」开一个')
+      if (this.sessions.length === 0 && this.sessionsLoading) {
+        // 骨架屏：安卓版用 StatsSkeleton，这里换成会呼吸的灰条，避免一行字闪一下再变列表
+        SkeletonRows({ count: 6 })
+      } else if (this.sessions.length === 0) {
+        this.hint('还没有会话，点上面「新建会话」开一个')
       } else {
         List() {
           ForEach(this.sessions, (row: SessionRow) => {
@@ -604,8 +613,10 @@ export struct WorkbenchDrawer {
   @Builder
   workspacesView() {
     Column() {
-      if (this.workspaces.length === 0) {
-        this.hint(this.workspacesLoading ? '正在加载工作区…' : '还没有工作区')
+      if (this.workspaces.length === 0 && this.workspacesLoading) {
+        SkeletonRows({ count: 4 })
+      } else if (this.workspaces.length === 0) {
+        this.hint('还没有工作区')
       } else {
         List() {
           ForEach(this.workspaces, (row: WorkspaceRow) => {
@@ -666,8 +677,10 @@ export struct WorkbenchDrawer {
   @Builder
   archivedView() {
     Column() {
-      if (this.archived.length === 0) {
-        this.hint(this.archivedLoading ? '正在加载归档会话…' : '没有归档的会话')
+      if (this.archived.length === 0 && this.archivedLoading) {
+        SkeletonRows({ count: 4 })
+      } else if (this.archived.length === 0) {
+        this.hint('没有归档的会话')
       } else {
         List() {
           ForEach(this.archived, (row: SessionRow) => {
@@ -849,5 +862,6 @@ export struct WorkbenchDrawer {
     .height('100%')
     .backgroundColor(Theme.sidebar)
     .padding({ left: Theme.gutter, right: Theme.gutter })
+    .opacity(this.reveal)
   }
 }
