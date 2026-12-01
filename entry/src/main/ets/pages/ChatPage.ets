@@ -8,7 +8,7 @@
  *
  * 帧形状见 docs/host-api-shapes.md §4.6 / §4.8。
  */
-import { promptAction } from '@kit.ArkUI';
+import { curves, promptAction } from '@kit.ArkUI';
 import { Theme } from '../common/Theme';
 import { Icons } from '../common/Icons';
 import { appState } from '../common/AppState';
@@ -53,6 +53,10 @@ const RESYNC_PAGE: number = 100;
 const OLDER_PAGE: number = 30;
 /** 心跳/连接状态的巡检间隔。 */
 const BEAT_TICK: number = 15000;
+/** 左侧抽屉宽度（对齐安卓版的 drawerWidth）。 */
+const DRAWER_WIDTH: number = 300;
+/** 左边缘跟手展开的感应带宽度（安卓版 EdgeRail 同款做法）。 */
+const EDGE_RAIL: number = 20;
 /** 宿主指纹的轮询周期（毫秒）：appState 不是 @State，只能靠轮询发现变化。 */
 const HOST_TICK: number = 1000;
 /** 超过这么久没心跳就当掉线（心跳 15s 一拍）。 */
@@ -110,13 +114,21 @@ export struct ChatPage {
   @State models: ModelChoice[] = [];
   @State modelOpen: boolean = false;
   @State currentModel: string = '';
+  /** 当前模型的 provider/model/推理档位（安卓版把档位放在模型面板里做滑块）。 */
+  @State currentProvider: string = '';
+  @State currentModelId: string = '';
+  @State currentEffort: string = '';
+  @State currentEfforts: string[] = [];
+  @State currentEffortNames: string[] = [];
   @State lastBeatAt: number = 0;
 
   /** 宿主集合变化的广播（AppState 在配对 / 切换设备 / 解绑后 +1）：订阅它让工作台跟着刷新。 */
   @StorageLink('hostTick') @Watch('onHostTick') hostTick: number = 0;
 
-  // 左侧工作台抽屉（SideBarContainer.showSideBar）
+  // 左侧工作台抽屉：进度 0..1 由手势/动画驱动，遮罩透明度与面板位移都读它
+  // （安卓版的做法是 DrawerDimLayer 跟着手势 interpolate，而不是一次性开关）
   @State drawerOpen: boolean = false;
+  @State drawerProgress: number = 0;
   /** 抽屉自己的刷新计数：会话被新建 / 改名 / 归档后 +1，让它重新拉一次。 */
   @State drawerTick: number = 0;
   /** 当前会话：工作台在原地切换，不再压路由栈。 */
@@ -702,9 +714,45 @@ export struct ChatPage {
     api.modelCatalog(this.activeId).then((catalog: ModelCatalog) => {
       this.models = catalog.choices;
       this.currentModel = catalog.currentModelName;
+      this.currentProvider = catalog.currentProvider;
+      this.currentModelId = catalog.currentModel;
+      this.currentEffort = catalog.currentEffort;
+      this.currentEfforts = [];
+      this.currentEffortNames = [];
+      for (let i = 0; i < catalog.choices.length; i++) {
+        const c = catalog.choices[i];
+        if (c.provider === catalog.currentProvider && c.model === catalog.currentModel) {
+          this.currentEfforts = c.efforts;
+          this.currentEffortNames = c.effortNames;
+          break;
+        }
+      }
     }).catch((err: Error) => {
       toast(`拉模型列表失败：${errorText(err)}`);
     });
+  }
+
+  /** 只改推理档位（安卓版 ReasoningEffortSlider 的行为：模型不变，换 effort）。 */
+  private pickEffort(effort: string, label: string): void {
+    const api = appState.api;
+    if (api === undefined) {
+      return;
+    }
+    api.selectModel(this.activeId, this.currentProvider, this.currentModelId, effort).then(() => {
+      this.currentEffort = effort;
+      toast(`推理档位：${label}`);
+    }).catch((err: Error) => {
+      toast(`切换档位失败：${errorText(err)}`);
+    });
+  }
+
+  private effortLabel(effort: string): string {
+    for (let i = 0; i < this.currentEfforts.length; i++) {
+      if (this.currentEfforts[i] === effort) {
+        return this.currentEffortNames[i];
+      }
+    }
+    return effort;
   }
 
   private pickModel(model: ModelChoice): void {
@@ -716,6 +764,11 @@ export struct ChatPage {
       this.menuOpen = false;
       this.modelOpen = false;
       this.currentModel = model.name.length > 0 ? model.name : model.model;
+      this.currentProvider = model.provider;
+      this.currentModelId = model.model;
+      this.currentEfforts = model.efforts;
+      this.currentEffortNames = model.effortNames;
+      this.currentEffort = '';
       toast(`已切到 ${this.currentModel}`);
     }).catch((err: Error) => {
       toast(`切换模型失败：${errorText(err)}`);
@@ -766,19 +819,41 @@ export struct ChatPage {
   // ------------------------------------------------------------ 左侧会话抽屉
 
   private toggleDrawer(): void {
-    const next: boolean = !this.drawerOpen;
-    animateTo({ duration: Theme.motionBase, curve: Curve.FastOutSlowIn }, () => {
-      this.drawerOpen = next;
-    });
+    this.snapDrawer(this.drawerProgress < 0.5);
   }
 
   private closeDrawer(): void {
-    if (!this.drawerOpen) {
+    if (this.drawerProgress < 0.001) {
       return;
     }
-    animateTo({ duration: Theme.motionFast, curve: Curve.FastOutSlowIn }, () => {
-      this.drawerOpen = false;
+    this.snapDrawer(false);
+  }
+
+  /**
+   * 抽屉吸附：面板位移与遮罩都读 drawerProgress，所以一次赋值两层一起动。
+   * 曲线用弹簧（安卓版 SpringMotion），比匀速更像「手放上去被吸住」。
+   */
+  private snapDrawer(open: boolean): void {
+    this.drawerOpen = open;
+    animateTo({
+      duration: open ? Theme.motionBase : Theme.motionFast,
+      curve: curves.springMotion(0.42, 0.92)
+    }, () => {
+      this.drawerProgress = open ? 1 : 0;
     });
+  }
+
+  /** 左边缘横向拖拽：进度跟手，松手按位置与速度决定吸附方向。 */
+  private onEdgeDrag(offsetX: number): void {
+    let next: number = offsetX / DRAWER_WIDTH;
+    if (next < 0) {
+      next = 0;
+    }
+    if (next > 1) {
+      next = 1;
+    }
+    this.drawerProgress = next;
+    this.drawerOpen = next > 0.5;
   }
 
   /**
@@ -1308,6 +1383,47 @@ export struct ChatPage {
         .fontColor(Theme.textFaint)
         .width('100%')
         .padding({ left: Theme.gutter, right: Theme.gutter, bottom: Theme.gapSm })
+
+      // 推理档位：安卓版是 ReasoningEffortSlider，这里用等宽分段（更好点中）
+      if (this.currentEfforts.length > 1) {
+        Column() {
+          Row() {
+            Text('推理档位')
+              .fontSize(Theme.fontTiny)
+              .fontColor(Theme.textFaint)
+            Blank()
+            Text(this.currentEffort.length > 0 ? this.effortLabel(this.currentEffort) : '默认')
+              .fontSize(Theme.fontTiny)
+              .fontColor(Theme.textDim)
+          }
+          .width('100%')
+          .padding({ left: Theme.gutter, right: Theme.gutter, top: Theme.gap, bottom: Theme.gapSm })
+
+          Row() {
+            ForEach(this.currentEfforts, (effort: string, index: number) => {
+              Text(this.currentEffortNames.length > index ? this.currentEffortNames[index] : effort)
+                .fontSize(Theme.fontSmall)
+                .fontColor(this.currentEffort === effort ? Theme.accentText : Theme.textDim)
+                .textAlign(TextAlign.Center)
+                .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
+                .layoutWeight(1)
+                .height(Theme.controlSm)
+                .borderRadius(Theme.radiusXs)
+                .backgroundColor(this.currentEffort === effort ? Theme.accent : Theme.surfaceHi)
+                .margin({ left: index === 0 ? 0 : Theme.gapXs })
+                .stateStyles({ pressed: { .opacity(0.7) } })
+                .onClick(() => {
+                  this.pickEffort(effort, this.currentEffortNames.length > index ? this.currentEffortNames[index] : effort);
+                })
+            }, (effort: string, index: number) => `effort-${effort}-${index}`)
+          }
+          .width('100%')
+          .padding({ left: Theme.gutter, right: Theme.gutter })
+        }
+        .width('100%')
+        .padding({ top: Theme.gapSm })
+      }
       if (this.models.length === 0) {
         Text('还没有拿到模型清单，连上电脑后再试。')
           .fontSize(Theme.fontSmall)
@@ -1355,7 +1471,7 @@ export struct ChatPage {
           }, (model: ModelChoice, index: number) => `${model.provider}/${model.model}`)
         }
         .width('100%')
-        .height(360)
+        .height(260)
         .scrollBar(BarState.Off)
         .edgeEffect(EdgeEffect.Spring)
       }
@@ -1500,35 +1616,8 @@ export struct ChatPage {
   }
 
   build() {
-    SideBarContainer(SideBarContainerType.Overlay) {
-      WorkbenchDrawer({
-        nav: this.nav,
-        activeSessionId: this.activeId,
-        refreshTick: this.drawerTick,
-        onPickSession: (sessionId: string, title: string) => {
-          this.switchToSession(sessionId, title);
-        },
-        onNewSession: () => {
-          this.openNewSheet();
-        },
-        onClose: () => {
-          this.closeDrawer();
-        },
-        onOpenAllSessions: () => {
-          this.closeDrawer();
-          this.nav.pushPathByName('sessions', '');
-        },
-        onAddDevice: () => {
-          this.closeDrawer();
-          this.nav.pushPathByName('pair', '');
-        },
-        onHostChanged: () => {
-          this.drawerTick = this.drawerTick + 1;
-        }
-      })
-      .width(300)
-      .height('100%')
-
+    // 外层 Stack：内容层 → 遮罩层 → 抽屉面板 → 边缘热区，自下而上叠
+    Stack({ alignContent: Alignment.TopStart }) {
       Stack() {
       // 背景层：铺满到状态栏 / 手势条下面，内容自身保持默认安全区避让。
       Column()
@@ -1588,15 +1677,6 @@ export struct ChatPage {
         }
       })
 
-      if (this.drawerOpen) {
-        Column()
-          .width('100%')
-          .height('100%')
-          .backgroundColor(Theme.scrimStrong)
-          .onClick(() => {
-            this.closeDrawer();
-          })
-      }
     }
     .width('100%')
     .height('100%')
@@ -1610,18 +1690,92 @@ export struct ChatPage {
         this.menuOpen = false;
       }
     })
+      // 遮罩：透明度跟手（0 时整层不渲染，避免吃掉点击）
+      if (this.drawerProgress > 0.002) {
+        Column()
+          .width('100%')
+          .height('100%')
+          .backgroundColor(Theme.scrimStrong)
+          .opacity(this.drawerProgress)
+          .onClick(() => {
+            this.closeDrawer();
+          })
+      }
+
+      // 抽屉面板：位移跟手，右侧投影只在拉开时出现
+      WorkbenchDrawer({
+        nav: this.nav,
+        activeSessionId: this.activeId,
+        refreshTick: this.drawerTick,
+        onPickSession: (sessionId: string, title: string) => {
+          this.snapDrawer(false);
+          this.switchToSession(sessionId, title);
+        },
+        onNewSession: () => {
+          this.openNewSheet();
+        },
+        onClose: () => {
+          this.closeDrawer();
+        },
+        onOpenAllSessions: () => {
+          this.closeDrawer();
+          this.nav.pushPathByName('sessions', '');
+        },
+        onAddDevice: () => {
+          this.closeDrawer();
+          this.nav.pushPathByName('pair', '');
+        },
+        onHostChanged: () => {
+          this.drawerTick = this.drawerTick + 1;
+        }
+      })
+      .width(DRAWER_WIDTH)
+      .height('100%')
+      .translate({ x: -DRAWER_WIDTH + DRAWER_WIDTH * this.drawerProgress })
+      .shadow({
+        radius: 24,
+        color: '#1F000000',
+        offsetX: 2,
+        offsetY: 0
+      })
+
+      // 边缘感应带（安卓版的 EdgeRail）：收起时左边缘有一条 3vp 细轨，
+      // 点细轨或从边缘往右拖都能拉开（跟手进度见 onEdgeDrag）。
+      // 带宽 20vp：再宽会盖住对话框左侧的模型 chip（模拟器 density=4，
+      // 20vp 只占 0..80px）。x<40px 的横向滑动仍会先被系统返回手势吃掉，
+      // 所以自动化测试请从 x≈50px 起拖。
+      if (this.drawerProgress < 0.002) {
+        Stack({ alignContent: Alignment.Start }) {
+          Row()
+            .width(3)
+            .height(96)
+            .borderRadius(Theme.radiusPill)
+            .backgroundColor(Theme.divider)
+            .margin({ left: 5 })
+          Column()
+            .width(EDGE_RAIL)
+            .height('100%')
+            .onClick(() => {
+              this.snapDrawer(true);
+            })
+            .gesture(
+              PanGesture({ direction: PanDirection.Horizontal, distance: 8 })
+                .onActionUpdate((event: GestureEvent) => {
+                  this.onEdgeDrag(event.offsetX);
+                })
+                .onActionEnd(() => {
+                  this.snapDrawer(this.drawerProgress > 0.35);
+                })
+                .onActionCancel(() => {
+                  this.snapDrawer(false);
+                })
+            )
+        }
+        .width(EDGE_RAIL)
+        .height('100%')
+        .hitTestBehavior(HitTestMode.Transparent)
+      }
     }
-    .showSideBar(this.drawerOpen)
-    .sideBarPosition(SideBarPosition.Start)
-    .sideBarWidth(300)
-    .minSideBarWidth(260)
-    .maxSideBarWidth(340)
-    .autoHide(false)
-    .showControlButton(false)
-    .divider({ strokeWidth: 0.5, color: Theme.divider })
-    .onChange((value: boolean) => {
-      this.drawerOpen = value;
-    })
     .width('100%')
     .height('100%')
   }

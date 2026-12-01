@@ -117,7 +117,7 @@ entry/src/main/ets/
 在鸿蒙这边的状态、落点与缺口，附已知宿主缺陷）**、`验证记录.md`（六轮验证的原始输出与结论，含真机与模拟器联调）、
 以及四个页面级端点手册：`api-workspace.md`、`api-files.md`、`api-git.md`、`api-connection.md`
 （每个文件记录该页真正用到的端点、入参出参、权限位与错误码，字段名与宿主源码对齐）；
-模拟器实测截图 12 张在 `docs/screenshots/`（见第 7 节末）；安卓原型的 UI 手法取证在 [`docs/android-ui-forensics.md`](docs/android-ui-forensics.md)；
+模拟器实测截图 13 张在 `docs/screenshots/`（见第 7 节末）；安卓原型的 UI 手法取证在 [`docs/android-ui-forensics.md`](docs/android-ui-forensics.md)；
 界面规范两份：`harmony-ui-conventions.md`（本仓库的落地写法与自查清单）、`harmony-design-checklist.md`
 （官方条文、数值与抓取来源，附本工程的「不符合项」清单）。
 
@@ -254,10 +254,28 @@ node scripts/check-contrast.cjs                                             # 54
 | [09-工作区文件](docs/screenshots/09-工作区文件.jpeg) | 目录树与「返回上一级」 |
 | [10-设置](docs/screenshots/10-设置.jpeg) | 当前宿主 / instanceId / 平台、连接线路、外观三选一 |
 | [11-工作台-会话](docs/screenshots/11-工作台-会话.jpeg) | 会话页：消息流、工具调用卡片、用量行；底部就是对话框（模型 chip + 发送圆钮） |
-| [12-对话框里的模型选择](docs/screenshots/12-对话框里的模型选择.jpeg) | 点对话框里的模型 chip 弹出模型清单、当前模型打勾——模型选择不再有单独入口 |
+| [12-对话框里的模型选择](docs/screenshots/12-对话框里的模型选择.jpeg) | 点对话框里的模型 chip 弹出模型清单、当前模型打勾，清单上方是「推理档位」分段 |
+| [13-推理档位-已切到High](docs/screenshots/13-推理档位-已切到High.jpeg) | 点 `High` 后档位落库（`POST /session/select-model` 带 `reasoningEffort`），chip 与档位标签同步 |
 
 复现：`hdc -t 127.0.0.1:10005 install -r entry/build/default/outputs/default/entry-default-signed.hap`，
 首页「扫描二维码配对」→「手动粘贴配对链接」→ 贴 `dshpair://` 串 →「解析链接」→「开始配对」。
+
+### 照安卓版的交互手法（第三轮）
+
+安卓客户端（React Native + Hermes）里，侧栏不是一个开关，而是一组跟手组件：
+`EdgeRail` + `EdgeRailPanelShape` + `DrawerDimLayer`。本轮把这套手法搬到了会话页：
+
+| 安卓组件 | 鸿蒙落点 | 说明 |
+| --- | --- | --- |
+| `EdgeRail` / `EdgeRailRing` | `ChatPage.ets` 的 `EDGE_RAIL`(20vp) + 左边缘 3vp 细轨 | 收起时左边缘有细轨，点一下拉开，从带状区往右拖跟手展开（`PanGesture` → `onEdgeDrag`） |
+| `EdgeRailPanelShape` | `WorkbenchDrawer` 的 `translate({ x: -300 + 300 * drawerProgress })` | 面板位移由进度驱动，中途松手按 35% 阈值决定吸附到开/关 |
+| `DrawerDimLayer` | `.opacity(this.drawerProgress)` 的遮罩 Column | 遮罩透明度跟着手指走，不再是「一键变黑」 |
+| `SpringMotion` | `curves.springMotion(0.42, 0.92)` | 松手后的吸附用弹簧曲线，不是线性 |
+| `ReasoningEffortSlider` | 模型面板里的「推理档位」等宽分段 | `Off / Low / Medium / High`，点击即 `POST /session/select-model` 带 `reasoningEffort`，只对本会话生效 |
+
+**实测坑（写进代码注释了）**：模拟器 density=4，`EDGE_RAIL` 是 vp、命中区是 px，
+所以 96vp 会盖住对话框左侧的模型 chip（点 chip 变成开抽屉）——现在是 20vp；
+另外 x<40px 的横向滑动会先被系统左边缘返回手势吃掉，自动化测试从 x≈70px 起拖才稳。
 
 ## 8. 与安卓版的差异
 
