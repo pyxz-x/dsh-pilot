@@ -1,5 +1,6 @@
 import { promptAction } from '@kit.ArkUI';
 import { Theme } from '../common/Theme';
+import { Icons } from '../common/Icons';
 import { appState } from '../common/AppState';
 import { Logger } from '../common/Logger';
 import { SessionRow, SessionsPage } from '../model/Session';
@@ -556,69 +557,73 @@ export struct HomePage {
         Text('DSH 遥控')
           .fontSize(Theme.fontTitle)
           .fontColor(Theme.text)
-          .fontWeight(FontWeight.Bold)
+          .fontWeight(FontWeight.Medium)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
         if (this.hostCount > 0) {
           Row() {
-            Text('●')
-              .fontSize(8)
-              .fontColor(Theme.success)
+            Circle()
+              .width(8)
+              .height(8)
+              .fill(Theme.success)
             Text(this.hostName.length > 0 ? this.hostName : '未命名宿主')
               .fontSize(Theme.fontTiny)
               .fontColor(Theme.textDim)
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
-              .margin({ left: 4 })
+              .layoutWeight(1)
+              .margin({ left: Theme.gapXs })
             if (this.hostCount > 1) {
-              Text('▾')
-                .fontSize(Theme.fontTiny)
-                .fontColor(Theme.textFaint)
-                .margin({ left: 4 })
+              SymbolGlyph(Icons.chevronDown)
+                .fontSize(Theme.iconSizeSm)
+                .fontColor([Theme.textFaint])
+                .margin({ left: Theme.gapXs })
             }
           }
-          .constraintSize({ minHeight: Theme.touchTarget })
+          .width('100%')
           .alignItems(VerticalAlign.Center)
           .margin({ top: Theme.gapXs })
-          .onClick(() => {
-            if (this.hostCount > 1) {
-              this.hostSheetVisible = true;
-            } else {
-              this.openSettings();
-            }
-          })
-          .stateStyles({ pressed: { .opacity(0.6) } })
         }
       }
       .alignItems(HorizontalAlign.Start)
+      .justifyContent(FlexAlign.Center)
+      .constraintSize({ minHeight: Theme.touchTarget })
       .layoutWeight(1)
+      .enabled(this.hostCount > 0)
+      .onClick(() => {
+        if (this.hostCount > 1) {
+          this.hostSheetVisible = true;
+        } else {
+          this.openSettings();
+        }
+      })
+      .stateStyles({ pressed: { .opacity(0.6) } })
 
-      Text('☰')
-        .fontSize(Theme.fontLarge)
-        .fontColor(Theme.textDim)
+      SymbolGlyph(Icons.menu)
+        .fontSize(Theme.iconSize)
+        .fontColor([Theme.textDim])
         .width(Theme.touchTarget)
         .height(Theme.touchTarget)
-        .textAlign(TextAlign.Center)
         .accessibilityText('主菜单')
         .stateStyles({ pressed: { .opacity(0.6) } })
         .onClick(() => {
           this.openSheet('menu');
         })
-      Text('🔍')
-        .fontSize(Theme.fontTitle)
-        .fontColor(this.searchMode ? Theme.accent : Theme.textDim)
+      SymbolGlyph(Icons.search)
+        .fontSize(Theme.iconSize)
+        .fontColor([this.searchMode ? Theme.accent : Theme.textDim])
         .width(Theme.touchTarget)
         .height(Theme.touchTarget)
-        .textAlign(TextAlign.Center)
         .accessibilityText('搜索会话')
         .stateStyles({ pressed: { .opacity(0.6) } })
         .onClick(() => {
           this.toggleSearch();
         })
-      Text('⚙')
-        .fontSize(Theme.fontH2)
-        .fontColor(Theme.textDim)
+      SymbolGlyph(Icons.settings)
+        .fontSize(Theme.iconSize)
+        .fontColor([Theme.textDim])
         .width(Theme.touchTarget)
         .height(Theme.touchTarget)
-        .textAlign(TextAlign.Center)
         .accessibilityText('设置')
         .stateStyles({ pressed: { .opacity(0.6) } })
         .onClick(() => {
@@ -626,8 +631,9 @@ export struct HomePage {
         })
     }
     .width('100%')
+    .height(Theme.topBarHeight)
     .alignItems(VerticalAlign.Center)
-    .padding({ left: Theme.gutter, right: Theme.gutter, top: Theme.gapSm, bottom: Theme.gapSm })
+    .padding({ left: Theme.gutter, right: Theme.gutter })
   }
 
   /** 当前要渲染的行：搜索态用搜索结果，否则用会话列表。 */
@@ -692,23 +698,21 @@ export struct HomePage {
         .onClick(() => {
           this.toggleArchived();
         })
-      Text('＋')
-        .fontSize(Theme.fontH2)
-        .fontColor(Theme.accent)
+      SymbolGlyph(Icons.add)
+        .fontSize(Theme.iconSize)
+        .fontColor([Theme.accent])
         .width(Theme.touchTarget)
         .height(Theme.touchTarget)
-        .textAlign(TextAlign.Center)
         .accessibilityText('新建会话')
         .stateStyles({ pressed: { .opacity(0.6) } })
         .onClick(() => {
           this.openNewSheet();
         })
-      Text('⟳')
-        .fontSize(Theme.fontTitle)
-        .fontColor(Theme.textDim)
+      SymbolGlyph(Icons.refresh)
+        .fontSize(Theme.iconSize)
+        .fontColor([Theme.textDim])
         .width(Theme.touchTarget)
         .height(Theme.touchTarget)
-        .textAlign(TextAlign.Center)
         .accessibilityText('刷新会话列表')
         .stateStyles({ pressed: { .opacity(0.6) } })
         .onClick(() => {
@@ -742,8 +746,9 @@ export struct HomePage {
   guideView() {
     Column() {
       Column() {
-        Text('💻')
-          .fontSize(40)
+        SymbolGlyph(Icons.tools)
+          .fontSize(Theme.iconSize * 2)
+          .fontColor([Theme.textFaint])
         Text('还没有配对电脑')
           .fontSize(Theme.fontTitle)
           .fontColor(Theme.text)
@@ -783,8 +788,9 @@ export struct HomePage {
   @Builder
   emptyView() {
     Column() {
-      Text('🗂')
-        .fontSize(36)
+      SymbolGlyph(Icons.message)
+        .fontSize(Theme.iconSize * 2)
+        .fontColor([Theme.textFaint])
       Text(this.searchMode && this.query.trim().length > 0
         ? '没有匹配的会话'
         : (this.archived ? '还没有归档的会话' : '还没有会话，去电脑上开一个吧'))
@@ -900,22 +906,22 @@ export struct HomePage {
         .width('100%')
         .margin({ top: Theme.gapXs })
 
-      this.actionRow('改名', () => {
+      this.actionRow(Icons.edit, '改名', () => {
         this.renameInput = this.sheetTitle;
         this.sheetKind = 'rename';
       })
-      this.actionRow('分出分支会话', () => {
+      this.actionRow(Icons.fork, '分出分支会话', () => {
         this.doFork();
       })
-      this.actionRow(this.sheetPinned ? '取消置顶' : '置顶', () => {
+      this.actionRow(Icons.pin, this.sheetPinned ? '取消置顶' : '置顶', () => {
         this.doPin();
       })
       if (this.archived) {
-        this.actionRow('取消归档', () => {
+        this.actionRow(Icons.archive, '取消归档', () => {
           this.doUnarchive();
         })
       } else {
-        this.actionRow('归档（从列表隐藏）', () => {
+        this.actionRow(Icons.archive, '归档（从列表隐藏）', () => {
           this.doArchive();
         })
       }
@@ -934,10 +940,14 @@ export struct HomePage {
     .padding({ left: Theme.gutter, right: Theme.gutter, top: Theme.gapLg, bottom: Theme.gapLg })
   }
 
-  /** 半模态里的一行：热区 ≥ Theme.rowHeight，按下有背景反馈。 */
+  /** 半模态里的一行：热区 ≥ Theme.rowHeight，行首配语义图标，按下有背景反馈。 */
   @Builder
-  actionRow(label: string, action: () => void) {
+  actionRow(icon: Resource, label: string, action: () => void) {
     Row() {
+      SymbolGlyph(icon)
+        .fontSize(Theme.iconSizeSm)
+        .fontColor([Theme.iconDim])
+        .margin({ right: Theme.gap })
       Text(label)
         .fontSize(Theme.fontBody)
         .fontColor(Theme.text)
@@ -969,27 +979,27 @@ export struct HomePage {
         .fontColor(Theme.textFaint)
         .margin({ top: Theme.gapXs, bottom: Theme.gapSm })
       Divider().color(Theme.divider)
-      this.actionRow('工作区', () => {
+      this.actionRow(Icons.folder, '工作区', () => {
         this.closeSheet();
         this.nav.pushPathByName('workspaces', '');
       })
       Divider().color(Theme.divider)
-      this.actionRow('模型与渠道', () => {
+      this.actionRow(Icons.grid, '模型与渠道', () => {
         this.closeSheet();
         this.nav.pushPathByName('models', '');
       })
       Divider().color(Theme.divider)
-      this.actionRow('定时任务', () => {
+      this.actionRow(Icons.clock, '定时任务', () => {
         this.closeSheet();
         this.nav.pushPathByName('schedules', '');
       })
       Divider().color(Theme.divider)
-      this.actionRow('Git', () => {
+      this.actionRow(Icons.git, 'Git', () => {
         this.closeSheet();
         this.nav.pushPathByName('git', '');
       })
       Divider().color(Theme.divider)
-      this.actionRow('连接线路与设置', () => {
+      this.actionRow(Icons.settings, '连接线路与设置', () => {
         this.closeSheet();
         this.openSettings();
       })
@@ -1107,6 +1117,13 @@ export struct HomePage {
 
   build() {
     Stack() {
+      // 背景层：铺到状态栏 / 手势条下面；真正的内容保持默认安全区避让。
+      Column()
+        .width('100%')
+        .height('100%')
+        .backgroundColor(Theme.bg)
+        .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+
       Column() {
         this.topBar()
         if (this.searchMode) {

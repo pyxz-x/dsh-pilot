@@ -403,15 +403,19 @@ Image($r('app.media.ic_refresh')).width(24).height(24)
 | --- | --- | --- |
 | 硬编码 `#RRGGBB` | 27 处（8 个文件） | **0**（全部 `$r('app.color.dsh_*')`，`base`/`dark` 两套一一对应） |
 | 自绘底部弹层（`Stack` 底对齐 + `#B3000000`） | 19 处 | **0**（8 处 `bindSheet`；确认框走 `getUIContext().showAlertDialog`） |
-| `bindSheet` / `Tabs` / `expandSafeArea` | 各 0 | 8 / 7（3 组 Tabs）/ 1（文件页背景层） |
+| `bindSheet` / `Tabs` / `expandSafeArea` | 各 0 | 8 / 7（3 组 Tabs）/ 11（11 个页面各一处背景层） |
 | 过渡动画 | 0 | `animateTo` 13 处、`stateStyles` 132 处 |
-| 无障碍文案 | 0 | `accessibilityText` 80 处 |
+| 无障碍文案 | 0 | `accessibilityText` 81 处 |
 | 启动钉死深色 | 是 | 否：默认跟随系统，设置页「外观」三选一（`common/Appearance.ets`） |
-| 图标 | Unicode 字形 | **仍是 Unicode 字形**（未换成 `SymbolGlyph` / 24vp 图标资源） |
-| 标题栏 | 各页自绘，`topBarHeight` 无人用 | **仍是自绘**（`NavDestination.hideTitleBar(true)`），但 `Theme.topBarHeight` 已实际使用 |
+| 图标 | 27 个 Unicode 字形 + 12 个 `Text('●')` 状态点 | **0 个字形**：59 处 `SymbolGlyph(Icons.*)`（`common/Icons.ets` 集中命名，符号名逐个核对过 SDK 符号表 4042 项）+ 11 处 `Circle()` 状态点 |
+| 字号 | 11fp 起、另有 20 处写死数字 | 六档令牌 12 / 13 / 14 / 16 / 18 / 20，写死数字 **0** 处 |
+| 对比度 | 5 对低于 4.5:1（`text_faint` 最低 2.35） | 28 个令牌 × 54 对全部 ≥ 4.5:1，最低 4.55（`scripts/check-contrast.cjs` 可复算） |
+| 标题栏 | 各页自绘，`topBarHeight` 无人用 | **仍是自绘**（`NavDestination.hideTitleBar(true)`），但规格已统一：高 56、`gutter` 16、返回键一律 `Icons.back`、标题 `fontTitle`+Medium、右侧图标 ≤3 |
 | 设计原则引用 | 注释写成「一致/高效/清晰/安全」 | 已改为官方四条：差异性 / 一致性 / 灵活性 / 兼容性 |
 | 间距口径 | 12vp 却声称「8 的倍数」 | `Theme.gap=12` 已明确标注为「4 的倍数例外（卡片内间距）」 |
 
-剩下两条（图标系统化、标题栏归一）是有意留的：图标要逐个确认 `sys.symbol.*` 名字与配色，标题栏里要放宿主名、
-连接状态与实时状态点，系统 `.title()` 放不下。两条都写进了 README 第 7 节「还没做的」。
+标题栏归一是有意留的：栏里要放宿主名、连接状态与实时状态点，系统 `.title()` 放不下，所以改为把**规格**统一
+（见上表最后一行），写进了 README 第 7 节「还没做的」。图标那一轮已做完（第二轮），过程中确认了一件反直觉的事：
+`ellipsis`、`gear`、`pencil`、`bubble`、`sparkles`、`arrow_triangle_branch` 这些"看着该有"的符号名**并不存在**，
+必须先去 `sysResource.js` 的 `symbol:` 段核对。
 另：改这批文件时 `README.md`、`GitPage.ets` 是 CRLF，用 Python 文本模式读写会把换行归一，diff 会假性爆炸。

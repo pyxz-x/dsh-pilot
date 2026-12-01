@@ -15,6 +15,7 @@
  */
 import { promptAction } from '@kit.ArkUI';
 import { Theme } from '../common/Theme';
+import { Icons } from '../common/Icons';
 import { Logger } from '../common/Logger';
 import { apiExtras, Fmt, SubagentRow, SubagentCatalog, SubagentCapabilities } from '../service/ApiExtras';
 import { Permission, PermissionDenial } from '../service/Permission';
@@ -203,12 +204,11 @@ export struct SubagentsPage {
   @Builder
   topBar() {
     Row() {
-      Text('‹')
-        .fontSize(26)
-        .fontColor(Theme.text)
+      SymbolGlyph(Icons.back)
+        .fontSize(Theme.iconSize)
+        .fontColor([Theme.text])
         .width(Theme.touchTarget)
         .height(Theme.touchTarget)
-        .textAlign(TextAlign.Center)
         .accessibilityText('返回')
         .stateStyles({ pressed: { .opacity(0.6) } })
         .onClick(() => {
@@ -219,6 +219,8 @@ export struct SubagentsPage {
           .fontSize(Theme.fontTitle)
           .fontWeight(FontWeight.Medium)
           .fontColor(Theme.text)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
         Text(this.caps.steer ? '支持插话（steer）' : '只能排队投递（queue）')
           .fontSize(Theme.fontTiny)
           .fontColor(Theme.textFaint)
@@ -538,7 +540,13 @@ export struct SubagentsPage {
   }
 
   build() {
-    Column() {
+    Stack({ alignContent: Alignment.TopStart }) {
+      Column()
+        .width('100%')
+        .height('100%')
+        .backgroundColor(Theme.bg)
+        .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+      Column() {
       this.topBar()
       this.noticeBar()
       if (this.loading) {
@@ -562,5 +570,8 @@ export struct SubagentsPage {
         this.promptOpen = false;
       }
     })
+    }
+    .width('100%')
+    .height('100%')
   }
 }

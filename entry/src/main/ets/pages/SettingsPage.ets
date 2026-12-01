@@ -1,6 +1,7 @@
 import { promptAction } from '@kit.ArkUI';
 import { bundleManager } from '@kit.AbilityKit';
 import { Theme } from '../common/Theme';
+import { Icons } from '../common/Icons';
 import { Appearance, MODE_SYSTEM, MODE_LIGHT, MODE_DARK } from '../common/Appearance';
 import { appState } from '../common/AppState';
 import { Logger } from '../common/Logger';
@@ -328,12 +329,11 @@ export struct SettingsPage {
   @Builder
   topBar() {
     Row() {
-      Text('‹')
-        .fontSize(28)
-        .fontColor(Theme.textDim)
+      SymbolGlyph(Icons.back)
+        .fontSize(Theme.iconSize)
+        .fontColor([Theme.textDim])
         .width(Theme.touchTarget)
         .height(Theme.touchTarget)
-        .textAlign(TextAlign.Center)
         .accessibilityText('返回')
         .stateStyles({ pressed: { .opacity(0.6) } })
         .onClick(() => {
@@ -343,6 +343,8 @@ export struct SettingsPage {
         .fontSize(Theme.fontTitle)
         .fontColor(Theme.text)
         .fontWeight(FontWeight.Medium)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
         .layoutWeight(1)
         .margin({ left: Theme.gapSm })
     }
@@ -590,13 +592,24 @@ export struct SettingsPage {
         }, (id: string) => id)
       }
 
-      Button('＋ 再配一台电脑')
-        .type(ButtonType.Capsule)
-        .width('100%')
-        .height(40)
-        .backgroundColor(Theme.surfaceHi)
-        .fontColor(Theme.text)
-        .margin({ top: 12 })
+      Button() {
+        Row() {
+          SymbolGlyph(Icons.add)
+            .fontSize(Theme.iconSizeSm)
+            .fontColor([Theme.text])
+          Text('再配一台电脑')
+            .fontSize(Theme.fontBody)
+            .fontColor(Theme.text)
+            .margin({ left: Theme.gapXs })
+        }
+        .alignItems(VerticalAlign.Center)
+        .justifyContent(FlexAlign.Center)
+      }
+      .type(ButtonType.Capsule)
+      .width('100%')
+      .height(40)
+      .backgroundColor(Theme.surfaceHi)
+      .margin({ top: 12 })
         .onClick(() => {
           this.nav.pushPathByName('pair', '');
         })
@@ -624,9 +637,9 @@ export struct SettingsPage {
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
       if (this.appearance === mode) {
-        Text('✓')
-          .fontSize(Theme.fontBody)
-          .fontColor(Theme.accent)
+        SymbolGlyph(Icons.check)
+          .fontSize(Theme.iconSizeSm)
+          .fontColor([Theme.accent])
           .accessibilityText('已选中')
       }
     }
@@ -694,10 +707,11 @@ export struct SettingsPage {
   @Builder
   routeRow(route: RouteCandidate) {
     Row() {
-      Text(route.ok ? '●' : '○')
-        .fontSize(Theme.fontSmall)
-        .fontColor(route.ok ? Theme.success : Theme.textFaint)
-        .width(22)
+      Circle()
+        .width(8)
+        .height(8)
+        .fill(route.ok ? Theme.success : Theme.textFaint)
+        .margin({ right: 14 })
       Column() {
         Text(route.url)
           .fontSize(Theme.fontSmall)
@@ -794,9 +808,9 @@ export struct SettingsPage {
           .fontSize(Theme.fontBody)
           .fontColor(Theme.text)
           .layoutWeight(1)
-        Text('›')
-          .fontSize(Theme.fontBody)
-          .fontColor(Theme.textFaint)
+        SymbolGlyph(Icons.chevronRight)
+          .fontSize(Theme.iconSizeSm)
+          .fontColor([Theme.textFaint])
       }
       .width('100%')
       .constraintSize({ minHeight: Theme.rowHeight })
@@ -871,7 +885,13 @@ export struct SettingsPage {
   }
 
   build() {
-    Column() {
+    Stack({ alignContent: Alignment.TopStart }) {
+      Column()
+        .width('100%')
+        .height('100%')
+        .backgroundColor(Theme.bg)
+        .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+      Column() {
       this.topBar()
       Scroll() {
         Column() {
@@ -905,6 +925,8 @@ export struct SettingsPage {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(Theme.bg)
+    }
+    .width('100%')
+    .height('100%')
   }
 }

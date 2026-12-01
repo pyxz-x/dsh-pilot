@@ -1,6 +1,7 @@
 import { promptAction } from '@kit.ArkUI';
 import { appState } from '../common/AppState';
 import { Theme } from '../common/Theme';
+import { Icons } from '../common/Icons';
 import { Logger } from '../common/Logger';
 import {
   ApiGit, gitErrorText, emptyRepo, emptyStatus, emptyDiff, emptyCommitDetail, LOG_PAGE, MESSAGE_MAX,
@@ -691,6 +692,13 @@ export struct GitPage {
 
   build() {
     Stack({ alignContent: Alignment.TopStart }) {
+      // 背景层：铺到状态栏 / 手势条下面；真正的内容保持默认安全区避让
+      Column()
+        .width('100%')
+        .height('100%')
+        .backgroundColor(Theme.bg)
+        .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+
       Column() {
         this.TopBar()
         if (this.failure.length > 0) {
@@ -808,14 +816,13 @@ export struct GitPage {
   @Builder
   TopBar() {
     Row() {
-      Text('‹')
-        .fontSize(28)
-        .fontColor(Theme.text)
+      SymbolGlyph(Icons.back)
+        .fontSize(Theme.iconSize)
+        .fontColor([Theme.text])
         .width(Theme.touchTarget)
         .height(Theme.touchTarget)
-        .textAlign(TextAlign.Center)
         .accessibilityText('返回')
-        .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+        .stateStyles({ pressed: { .opacity(0.6) } })
         .onClick(() => {
           this.nav.pop();
         })
@@ -1223,7 +1230,7 @@ export struct GitPage {
     .width('100%')
     .padding({ left: Theme.gutter, right: Theme.gutter, top: 6, bottom: 10 })
     .backgroundColor(Theme.surface)
-    .border({ width: { top: 1 }, color: Theme.divider })
+    .border({ width: { top: 0.5 }, color: Theme.divider })
   }
 
   /* ------------------------------ 分支 ------------------------------ */
@@ -1467,14 +1474,13 @@ export struct GitPage {
         .layoutWeight(1)
         .alignItems(HorizontalAlign.Start)
 
-        Text('✕')
-          .fontSize(18)
-          .fontColor(Theme.textDim)
+        SymbolGlyph(Icons.close)
+          .fontSize(Theme.iconSize)
+          .fontColor([Theme.textDim])
           .width(Theme.touchTarget)
           .height(Theme.touchTarget)
-          .textAlign(TextAlign.Center)
           .accessibilityText('关闭差异面板')
-          .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+          .stateStyles({ pressed: { .opacity(0.6) } })
           .onClick(() => {
             animateTo({ duration: Theme.motionBase, curve: Curve.Friction }, () => {
               this.diffOpen = false;
@@ -1604,14 +1610,13 @@ export struct GitPage {
           .fontSize(Theme.fontSmall)
           .fontColor(Theme.text)
           .layoutWeight(1)
-        Text('✕')
-          .fontSize(18)
-          .fontColor(Theme.textDim)
+        SymbolGlyph(Icons.close)
+          .fontSize(Theme.iconSize)
+          .fontColor([Theme.textDim])
           .width(Theme.touchTarget)
           .height(Theme.touchTarget)
-          .textAlign(TextAlign.Center)
           .accessibilityText('关闭提交详情')
-          .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+          .stateStyles({ pressed: { .opacity(0.6) } })
           .onClick(() => {
             animateTo({ duration: Theme.motionBase, curve: Curve.Friction }, () => {
               this.showOpen = false;

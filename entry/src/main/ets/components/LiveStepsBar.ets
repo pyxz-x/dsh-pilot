@@ -6,6 +6,7 @@
  */
 import { StepInfo } from '../model/Session';
 import { Theme } from '../common/Theme';
+import { Icons } from '../common/Icons';
 
 @Component
 export struct LiveStepsBar {
@@ -66,9 +67,11 @@ export struct LiveStepsBar {
   build() {
     Column() {
       Row() {
-        Text('◇')
-          .fontSize(Theme.fontTiny)
-          .fontColor(Theme.textFaint)
+        // 步骤轨道的装饰点：形状而非「◇」字形。
+        Circle()
+          .width(8)
+          .height(8)
+          .fill(Theme.textFaint)
         Text(this.label())
           .fontSize(Theme.fontTiny)
           .fontColor(Theme.textDim)
@@ -76,9 +79,9 @@ export struct LiveStepsBar {
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .margin({ left: Theme.gapSm })
         Blank()
-        Text(this.open ? '▾' : '▸')
-          .fontSize(Theme.fontTiny)
-          .fontColor(Theme.textFaint)
+        SymbolGlyph(this.open ? Icons.chevronDown : Icons.chevronRight)
+          .fontSize(Theme.iconSizeSm)
+          .fontColor([Theme.textFaint])
       }
       .width('100%')
       .padding({ left: Theme.gap, right: Theme.gap, top: Theme.gapSm, bottom: Theme.gapSm })
@@ -94,9 +97,12 @@ export struct LiveStepsBar {
       if (this.open) {
         ForEach(this.steps, (step: StepInfo, index: number) => {
           Row() {
-            Text('●')
-              .fontSize(Theme.fontTiny)
-              .fontColor(this.stepStateColor(step))
+            // 单步状态点：颜色由 stepStateColor 给，形状自绘。
+            Circle()
+              .width(8)
+              .height(8)
+              .fill(this.stepStateColor(step))
+              .margin({ top: Theme.gapXs })
             Text(this.stepLine(step))
               .fontSize(Theme.fontTiny)
               .fontColor(Theme.textDim)

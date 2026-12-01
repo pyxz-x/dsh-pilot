@@ -114,6 +114,6 @@ export struct ChatComposer {
     .width('100%')
     .padding({ left: Theme.gutter, right: Theme.gutter, top: Theme.gapSm, bottom: Theme.gapSm })
     .backgroundColor(Theme.surface)
-    .border({ width: { top: 1 }, color: Theme.divider })
+    .border({ width: { top: 0.5 }, color: Theme.divider })
   }
 }

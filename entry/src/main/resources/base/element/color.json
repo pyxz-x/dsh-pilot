@@ -42,11 +42,11 @@
     },
     {
       "name": "dsh_text_dim",
-      "value": "#6B7480"
+      "value": "#414954"
     },
     {
       "name": "dsh_text_faint",
-      "value": "#99A2AD"
+      "value": "#5C6470"
     },
     {
       "name": "dsh_accent",
@@ -54,7 +54,7 @@
     },
     {
       "name": "dsh_accent_dim",
-      "value": "#DCE7FF"
+      "value": "#EAF1FF"
     },
     {
       "name": "dsh_accent_text",
@@ -62,15 +62,15 @@
     },
     {
       "name": "dsh_success",
-      "value": "#1FA84C"
+      "value": "#127038"
     },
     {
       "name": "dsh_success_dim",
-      "value": "#DCF3E3"
+      "value": "#EAF7EF"
     },
     {
       "name": "dsh_warn",
-      "value": "#C77700"
+      "value": "#9A5800"
     },
     {
       "name": "dsh_warn_dim",
@@ -78,11 +78,11 @@
     },
     {
       "name": "dsh_danger",
-      "value": "#E84026"
+      "value": "#C62C17"
     },
     {
       "name": "dsh_danger_dim",
-      "value": "#FBE3DF"
+      "value": "#FEF2F0"
     },
     {
       "name": "dsh_bubble_user",
@@ -110,7 +110,7 @@
     },
     {
       "name": "dsh_icon_dim",
-      "value": "#6B7480"
+      "value": "#414954"
     }
   ]
 }

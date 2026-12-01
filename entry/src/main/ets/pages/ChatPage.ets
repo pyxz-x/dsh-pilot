@@ -10,6 +10,7 @@
  */
 import { promptAction } from '@kit.ArkUI';
 import { Theme } from '../common/Theme';
+import { Icons } from '../common/Icons';
 import { appState } from '../common/AppState';
 import { Logger } from '../common/Logger';
 import {
@@ -708,12 +709,11 @@ export struct ChatPage {
   @Builder
   topBar() {
     Row() {
-      Text('←')
-        .fontSize(Theme.fontLarge)
-        .fontColor(Theme.text)
+      SymbolGlyph(Icons.back)
+        .fontSize(Theme.iconSize)
+        .fontColor([Theme.text])
         .width(Theme.touchTarget)
         .height(Theme.touchTarget)
-        .textAlign(TextAlign.Center)
         .accessibilityText('返回')
         .stateStyles({ pressed: { .opacity(0.6) } })
         .onClick(() => {
@@ -721,16 +721,17 @@ export struct ChatPage {
         })
       Column() {
         Text(this.title.length > 0 ? this.title : '会话')
-          .fontSize(Theme.fontSmall)
+          .fontSize(Theme.fontTitle)
           .fontColor(Theme.text)
           .fontWeight(FontWeight.Medium)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .width('100%')
         Row() {
-          Text('●')
-            .fontSize(Theme.fontTiny)
-            .fontColor(this.dotColor())
+          Circle()
+            .width(8)
+            .height(8)
+            .fill(this.dotColor())
           Text(this.linkLabel())
             .fontSize(Theme.fontTiny)
             .fontColor(Theme.textFaint)
@@ -747,12 +748,11 @@ export struct ChatPage {
       .layoutWeight(1)
       .padding({ left: 4, right: 4 })
 
-      Text('⋯')
-        .fontSize(Theme.fontLarge)
-        .fontColor(Theme.text)
+      SymbolGlyph(Icons.more)
+        .fontSize(Theme.iconSize)
+        .fontColor([Theme.text])
         .width(Theme.touchTarget)
         .height(Theme.touchTarget)
-        .textAlign(TextAlign.Center)
         .accessibilityText('更多操作')
         .stateStyles({ pressed: { .opacity(0.6) } })
         .onClick(() => {
@@ -767,16 +767,26 @@ export struct ChatPage {
     .alignItems(VerticalAlign.Center)
     .padding({ left: Theme.gutter, right: Theme.gutter })
     .backgroundColor(Theme.surface)
-    .border({ width: { bottom: 1 }, color: Theme.divider })
+    .border({ width: { bottom: 0.5 }, color: Theme.divider })
   }
 
   @Builder
-  menuRow(label: string, hot: boolean) {
-    Text(label)
-      .fontSize(Theme.fontSmall)
-      .fontColor(hot ? Theme.danger : Theme.text)
-      .width('100%')
-      .padding({ top: 12, bottom: 12 })
+  menuRow(icon: Resource, label: string, hot: boolean) {
+    Row() {
+      SymbolGlyph(icon)
+        .fontSize(Theme.iconSizeSm)
+        .fontColor([hot ? Theme.danger : Theme.iconDim])
+        .margin({ right: Theme.gap })
+      Text(label)
+        .fontSize(Theme.fontSmall)
+        .fontColor(hot ? Theme.danger : Theme.text)
+        .layoutWeight(1)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+    }
+    .width('100%')
+    .alignItems(VerticalAlign.Center)
+    .padding({ top: 12, bottom: 12 })
   }
 
   /** 顶栏「更多」：约 12 项操作 + 模型列表，内容多且有标题，用系统半模态承载。 */
@@ -791,7 +801,7 @@ export struct ChatPage {
           .padding({ top: Theme.gapLg, bottom: Theme.gapSm })
           .textAlign(TextAlign.Start)
       Row() {
-        this.menuRow('停止本轮', true)
+        this.menuRow(Icons.stop, '停止本轮', true)
       }
       .width('100%')
       .constraintSize({ minHeight: 48 })
@@ -801,7 +811,7 @@ export struct ChatPage {
         this.stopTurn();
       })
       Row() {
-        this.menuRow('刷新历史', false)
+        this.menuRow(Icons.refresh, '刷新历史', false)
       }
       .width('100%')
       .constraintSize({ minHeight: 48 })
@@ -811,7 +821,7 @@ export struct ChatPage {
         this.resync();
       })
       Row() {
-        this.menuRow('从本轮分出分支', false)
+        this.menuRow(Icons.fork, '从本轮分出分支', false)
       }
       .width('100%')
       .constraintSize({ minHeight: 48 })
@@ -820,7 +830,7 @@ export struct ChatPage {
         this.forkHere();
       })
       Row() {
-        this.menuRow('置顶会话', false)
+        this.menuRow(Icons.pin, '置顶会话', false)
       }
       .width('100%')
       .constraintSize({ minHeight: 48 })
@@ -829,7 +839,7 @@ export struct ChatPage {
         this.pinHere(true);
       })
       Row() {
-        this.menuRow('取消置顶', false)
+        this.menuRow(Icons.pin, '取消置顶', false)
       }
       .width('100%')
       .constraintSize({ minHeight: 48 })
@@ -838,7 +848,7 @@ export struct ChatPage {
         this.pinHere(false);
       })
       Row() {
-        this.menuRow('归档会话（从列表隐藏）', false)
+        this.menuRow(Icons.archive, '归档会话（从列表隐藏）', false)
       }
       .width('100%')
       .constraintSize({ minHeight: 48 })
@@ -850,7 +860,7 @@ export struct ChatPage {
         .color(Theme.divider)
         .margin({ top: 4, bottom: 4 })
       Row() {
-        this.menuRow('子代理（看进度 / 打断 / 补话）', false)
+        this.menuRow(Icons.person, '子代理（看进度 / 打断 / 补话）', false)
       }
       .width('100%')
       .constraintSize({ minHeight: 48 })
@@ -861,7 +871,7 @@ export struct ChatPage {
         this.nav.pushPathByName('subagents', sub);
       })
       Row() {
-        this.menuRow('这个会话的定时任务', false)
+        this.menuRow(Icons.clock, '这个会话的定时任务', false)
       }
       .width('100%')
       .constraintSize({ minHeight: 48 })
@@ -872,7 +882,7 @@ export struct ChatPage {
         this.nav.pushPathByName('schedules', sch);
       })
       Row() {
-        this.menuRow('模型与渠道', false)
+        this.menuRow(Icons.grid, '模型与渠道', false)
       }
       .width('100%')
       .constraintSize({ minHeight: 48 })
@@ -883,7 +893,7 @@ export struct ChatPage {
         this.nav.pushPathByName('models', mdl);
       })
       Row() {
-        this.menuRow('工作区文件', false)
+        this.menuRow(Icons.folder, '工作区文件', false)
       }
       .width('100%')
       .constraintSize({ minHeight: 48 })
@@ -893,7 +903,7 @@ export struct ChatPage {
         this.nav.pushPathByName('files', '');
       })
       Row() {
-        this.menuRow('Git', false)
+        this.menuRow(Icons.git, 'Git', false)
       }
       .width('100%')
       .constraintSize({ minHeight: 48 })
@@ -906,7 +916,7 @@ export struct ChatPage {
         .color(Theme.divider)
         .margin({ top: 4, bottom: 4 })
       Row() {
-        this.menuRow('关闭会话', false)
+        this.menuRow(Icons.close, '关闭会话', false)
       }
       .width('100%')
       .constraintSize({ minHeight: 48 })
@@ -1029,7 +1039,7 @@ export struct ChatPage {
               .fontColor(Theme.accent)
           }
           .width('100%')
-          .height(42)
+          .constraintSize({ minHeight: Theme.rowHeight })
           .justifyContent(FlexAlign.Center)
           .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
           .onClick(() => {
@@ -1093,23 +1103,34 @@ export struct ChatPage {
   }
 
   build() {
-    Column() {
-      this.topBar()
-      this.messageList()
-      if (this.running && this.liveSteps.length > 0) {
-        LiveStepsBar({ steps: this.liveSteps })
-      }
-      ChatComposer({
-        running: this.running,
-        queueCount: this.queueCount,
-        disabled: this.linkState === 'stale',
-        onSend: (text: string, clientMessageId: string) => {
-          this.send(text, clientMessageId);
-        },
-        onStop: () => {
-          this.stopTurn();
+    Stack() {
+      // 背景层：铺满到状态栏 / 手势条下面，内容自身保持默认安全区避让。
+      Column()
+        .width('100%')
+        .height('100%')
+        .backgroundColor(Theme.bg)
+        .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+
+      Column() {
+        this.topBar()
+        this.messageList()
+        if (this.running && this.liveSteps.length > 0) {
+          LiveStepsBar({ steps: this.liveSteps })
         }
-      })
+        ChatComposer({
+          running: this.running,
+          queueCount: this.queueCount,
+          disabled: this.linkState === 'stale',
+          onSend: (text: string, clientMessageId: string) => {
+            this.send(text, clientMessageId);
+          },
+          onStop: () => {
+            this.stopTurn();
+          }
+        })
+      }
+      .width('100%')
+      .height('100%')
     }
     .width('100%')
     .height('100%')

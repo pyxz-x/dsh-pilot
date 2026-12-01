@@ -1,5 +1,6 @@
 import { promptAction } from '@kit.ArkUI';
 import { Theme } from '../common/Theme';
+import { Icons } from '../common/Icons';
 import { apiExtras, ModelCatalog, ModelRow, ChannelRow, ProviderRow, ChannelModelRow } from '../service/ApiExtras';
 
 /** 一个 provider 下的模型分组（页面内自己聚合，服务层给的是平铺 items）。 */
@@ -328,14 +329,13 @@ export struct ModelsPage {
   @Builder
 header() {
     Row() {
-      Text('←')
-        .fontSize(22)
-        .fontColor(Theme.text)
+      SymbolGlyph(Icons.back)
+        .fontSize(Theme.iconSize)
+        .fontColor([Theme.text])
         .width(Theme.touchTarget)
         .height(Theme.touchTarget)
-        .textAlign(TextAlign.Center)
         .accessibilityText('返回')
-        .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+        .stateStyles({ pressed: { .opacity(0.6) } })
         .onClick(() => {
           this.nav.pop();
         })
@@ -485,10 +485,11 @@ modelCard(row: ModelRow) {
               .margin({ left: 6 })
           }
           if (this.isCurrent(row)) {
-            Text('✓')
-              .fontSize(Theme.fontBody)
-              .fontColor(Theme.accent)
+            SymbolGlyph(Icons.check)
+              .fontSize(Theme.iconSizeSm)
+              .fontColor([Theme.accent])
               .margin({ left: 6 })
+              .accessibilityText('当前选中')
           }
         }
         .width('100%')
@@ -1013,9 +1014,21 @@ sheetBody() {
   // ================================================================ build
 
   build() {
-    Column() {
-      this.header()
-      this.body()
+    Stack({ alignContent: Alignment.TopStart }) {
+      // 背景层：铺到状态栏 / 手势条下面；真正的内容保持默认安全区避让
+      Column()
+        .width('100%')
+        .height('100%')
+        .backgroundColor(Theme.bg)
+        .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+
+      Column() {
+        this.header()
+        this.body()
+      }
+      .width('100%')
+      .height('100%')
+      .backgroundColor(Theme.bg)
     }
     .width('100%')
     .height('100%')

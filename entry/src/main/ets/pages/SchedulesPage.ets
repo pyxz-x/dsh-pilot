@@ -13,6 +13,7 @@
  */
 import { promptAction } from '@kit.ArkUI';
 import { Theme } from '../common/Theme';
+import { Icons } from '../common/Icons';
 import { Logger } from '../common/Logger';
 import {
   apiExtras, Fmt, ScheduleEntry, ScheduleCatalog, ScheduleHistory, DeliveryRecord,
@@ -463,14 +464,13 @@ export struct SchedulesPage {
   @Builder
   topBar() {
     Row() {
-      Text('‹')
-        .fontSize(26)
-        .fontColor(Theme.text)
+      SymbolGlyph(Icons.back)
+        .fontSize(Theme.iconSize)
+        .fontColor([Theme.text])
         .width(Theme.touchTarget)
         .height(Theme.touchTarget)
-        .textAlign(TextAlign.Center)
         .accessibilityText('返回')
-        .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+        .stateStyles({ pressed: { .opacity(0.6) } })
         .onClick(() => {
           this.nav.pop();
         })
@@ -1072,9 +1072,21 @@ export struct SchedulesPage {
   }
 
   build() {
-    Column() {
-      this.topBar()
-      this.body()
+    Stack({ alignContent: Alignment.TopStart }) {
+      // 背景层：铺到状态栏 / 手势条下面；真正的内容保持默认安全区避让
+      Column()
+        .width('100%')
+        .height('100%')
+        .backgroundColor(Theme.bg)
+        .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+
+      Column() {
+        this.topBar()
+        this.body()
+      }
+      .width('100%')
+      .height('100%')
+      .backgroundColor(Theme.bg)
     }
     .width('100%')
     .height('100%')

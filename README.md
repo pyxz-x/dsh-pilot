@@ -184,51 +184,57 @@ node "D:/app/DevEco Studio/tools/hvigor/bin/hvigorw.js" \
    没被 `Index.ets` 引入的 `.ets` 不会被编译，"构建成功"并不代表文件可用。
 5. **真机手工**：扫码配对 → 首页出现会话 → 进会话看历史与流式输出 → 触发一次工具调用并点「允许一次」→
    设置里「测试连接」。本机没有鸿蒙设备（`hdc list targets` 为空），这一层未执行。
-6. **界面规范核对（用 grep，不靠肉眼）**：硬编码色与自绘底部弹层必须为 0，半模态/按压反馈/无障碍文案要有实际命中；
+6. **界面规范核对（用 grep + 脚本，不靠肉眼）**：硬编码色、自绘底部弹层、写死的字号、Unicode 图标字形必须为 0；
+   半模态/按压反馈/无障碍文案要有实际命中；`node scripts/check-contrast.cjs` 要求 28 个颜色令牌 × 54 对全部 ≥ 4.5:1。
    口径与复现命令见第 7 节。
 
 ---
 
 ## 7. 界面与鸿蒙设计规范
 
-界面按 HarmonyOS Design 重做过一轮：颜色全部走资源（跟随系统深浅色）、弹层全部交给系统半模态、
-分段控件用系统 `Tabs`。落地写法与自查清单在 [`docs/harmony-ui-conventions.md`](docs/harmony-ui-conventions.md)，
-官方条文、数值与抓取来源（含本工程「不符合项」）在
+界面按 HarmonyOS Design 重做过两轮。**第一轮**：颜色全部走资源（跟随系统深浅色）、弹层全部交给系统半模态、
+分段控件用系统 `Tabs`。**第二轮**：图标全部换成系统符号（`SymbolGlyph` + `sys.symbol.*`）、字号收成一套
+偏小的梯度、颜色对比度按 WCAG 逐对校验、每个页面的背景层统一铺满安全区。落地写法与自查清单在
+[`docs/harmony-ui-conventions.md`](docs/harmony-ui-conventions.md)，官方条文、数值与抓取来源在
 [`docs/harmony-design-checklist.md`](docs/harmony-design-checklist.md)。
 
 | 规范点 | 之前 | 现在 |
 | --- | --- | --- |
 | 颜色 | 8 个文件共 27 处硬编码 `#RRGGBB` | 全部 `$r('app.color.dsh_*')`；`resources/base` 与 `resources/dark` 两份 `color.json` 一一对应，系统切深浅色时资源框架自动替换 |
 | 深浅色 | 启动即钉死深色 | `common/Appearance.ets` 默认跟随系统，设置页「外观」可切**跟随系统 / 浅色 / 深色**，偏好存 preferences，系统栏颜色跟着主题变 |
+| 图标 | 27 个 Unicode 字形（`Text('←')`、`Text('✕')`、`Text('📁')`…）与 `Text('●')` 状态点 | 59 处 `SymbolGlyph(Icons.*)`，符号名集中在 `common/Icons.ets`，**逐个在 SDK 符号表（4042 个）里核对过**；状态点改成 `Circle()` 形状；只剩纯文本分隔符（`—`、`·`）与文案里的方向语义（`↑2 ↓1`）保留为文字 |
+| 字号 | 11fp 起、取值随意，另有 20 处写死数字 | 六档令牌 `fontTiny 12 / fontSmall 13 / fontBody 14 / fontTitle 16 / fontLarge 18 / fontH2 20`（正文 14fp，官方最小 12fp），裸数字 0 处，长文本统一 `maxLines` + 省略号 |
+| 对比度 | 次要文字与状态色部分低于 4.5:1 | 28 个令牌 × 54 对全部 ≥ 4.5:1，最低一对 4.55（`scripts/check-contrast.cjs` 可复算） |
 | 弹层 | 19 处自绘 `Stack` 底对齐 + `#B3000000` 遮罩，无进出场动画 | 8 处 `bindSheet`（系统给遮罩、转场与下滑关闭）；确认框用 `getUIContext().showAlertDialog` |
 | 分段/标签 | 自绘 `Row` + `@State` | 3 处 `Tabs` + `SubTabBarStyle`：Git（变更/分支/历史）、模型（可用模型/渠道）、定时任务（全部/本会话） |
-| 触控热区 | 图标按钮 24~30vp | 「惯例」≥40vp（`Theme.touchTarget`）；列表行 `Theme.rowHeight`(56) |
+| 安全区 | 只有文件页 `expandSafeArea` | 11 个页面统一「`Stack` + 背景层 `.expandSafeArea([SYSTEM], [TOP, BOTTOM])`」：背景铺满到状态栏/导航栏，内容保持默认避让 |
+| 触控热区 | 图标按钮 24~30vp | 「惯例」≥40vp（`Theme.touchTarget`）；列表行 `Theme.rowHeight`(56)，密集行 48 |
 | 按压与动效 | 零动效 | `stateStyles` 132 处按压/禁用反馈，`animateTo` 13 处展开收起与切页 |
-| 无障碍 | 无 | `accessibilityText` 80 处（图标按钮、进度、选中态） |
-| 字号 | 11fp 起、取值随意 | 12 / 14 / 16 / 18 / 20 / 24 梯度（12fp 是官方最小值） |
+| 无障碍 | 无 | `accessibilityText` 81 处（图标按钮、进度、选中态） |
+| 列表 | 每行用 `border` 画分隔线 | `Divider` 0.5vp + `edgeEffect(EdgeEffect.Spring)` 20 处 + `ForEach` 三参 key |
 
 统计口径可复现：
 
 ```bash
-grep -rno '#[0-9A-Fa-f]\{6\}' entry/src/main/ets --include=*.ets | wc -l    # 0：没有硬编码色
+grep -rnoE "'#[0-9A-Fa-f]{6}'" entry/src/main/ets --include=*.ets | wc -l   # 0：没有硬编码色
 grep -rn 'alignContent: Alignment.Bottom' entry/src/main/ets --include=*.ets | wc -l   # 0：没有自绘底部弹层
+grep -rnE '\.fontSize\([0-9]' entry/src/main/ets --include=*.ets | wc -l   # 0：没有写死的字号
+grep -rn 'SymbolGlyph' entry/src/main/ets --include=*.ets | wc -l           # 60（含 Icons.ets 的说明行）
 grep -rc 'bindSheet(' entry/src/main/ets --include=*.ets | awk -F: '{s+=$2} END {print s}'   # 8
 grep -rc 'stateStyles' entry/src/main/ets --include=*.ets | awk -F: '{s+=$2} END {print s}'  # 132
+grep -rc 'expandSafeArea' entry/src/main/ets/pages --include=*.ets | grep -c ':1$'           # 11：每个页面恰好一处
+node scripts/check-contrast.cjs                                             # 54 对全部 ≥ 4.5:1
 ```
 
 **还没做的（如实列）**
 
-- 图标仍是 `Text('←')` / `Text('✕')` / `Text('⋯')` 这类 Unicode 字形，没换成 `SymbolGlyph` + `sys.symbol.*`
-  或 24vp 图标资源 —— 换字体/换设备可能走形，也拿不到规范里的 24vp 绘制区。
 - 各页仍是自绘标题栏（`NavDestination.hideTitleBar(true)`），没有收敛到系统的 `.title()`：标题里要放宿主名、
-  连接状态与实时状态点，系统标题栏放不下这些。
-- 只有文件页用了 `expandSafeArea`；其余页依赖系统默认避让（不沉浸）。系统栏底色由 `EntryAbility` 统一设成
-  `Theme.bg`，视觉上仍是一体的。
-- 深浅色切换、半模态手势、键盘避让都只做了编译与静态核对，**没有真机验证**；真机清单见
-  [`docs/验证记录.md`](docs/验证记录.md) 最后一节。
-
----
-
+  连接状态点与 2~3 个动作，系统标题栏放不下这些；已按 `docs/harmony-ui-conventions.md` §13.3 统一了规格
+  （高 56、`gutter` 16、返回键一律 `Icons.back`、标题 `fontTitle` + Medium、右侧图标 ≤3）。
+- 系统符号图标、半模态手势、深浅色切换、键盘避让都只做了编译与静态核对，**没有真机验证**（`hdc list targets`
+  为空）；真机清单见 [`docs/验证记录.md`](docs/验证记录.md) 最后一节。
+- `docs/harmony-design-checklist.md` 里标「惯例」的数值（40vp 热区、正文 14fp、4.5:1 对比度）官方 Markdown
+  没有给数，本工程按惯例执行，取舍理由写在该文件里。
 ## 8. 与安卓版的差异
 
 逐项对照表在 [`docs/对齐矩阵.md`](docs/对齐矩阵.md)（按插件 README 的「功能」一节组织，每项标注状态与落点）。

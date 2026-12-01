@@ -1,4 +1,5 @@
 import { Theme } from '../common/Theme';
+import { Icons } from '../common/Icons';
 
 /**
  * 会话列表里的一张卡片。
@@ -54,9 +55,10 @@ export struct SessionTile {
       // 第一行：置顶图标 + 标题 + 运行中转圈
       Row() {
         if (this.pinned) {
-          Text('📌')
-            .fontSize(Theme.fontTiny)
-            .margin({ right: 4 })
+          SymbolGlyph(Icons.pin)
+            .fontSize(Theme.iconSizeSm)
+            .fontColor([Theme.textDim])
+            .margin({ right: Theme.gapXs })
         }
         Text(this.title.length > 0 ? this.title : '未命名会话')
           .fontSize(Theme.fontBody)
@@ -78,7 +80,7 @@ export struct SessionTile {
 
       // 第二行：最后一条消息预览
       Text(this.previewLine())
-        .fontSize(Theme.fontSmall)
+        .fontSize(Theme.fontTiny)
         .fontColor(Theme.textDim)
         .maxLines(2)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -88,22 +90,31 @@ export struct SessionTile {
 
       // 宿主最近一次回合的错误
       if (this.lastError.length > 0) {
-        Text(`⚠ ${this.lastError}`)
-          .fontSize(Theme.fontTiny)
-          .fontColor(Theme.danger)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .width('100%')
-          .margin({ top: Theme.gapXs })
+        Row() {
+          SymbolGlyph(Icons.warning)
+            .fontSize(Theme.iconSizeSm)
+            .fontColor([Theme.danger])
+          Text(this.lastError)
+            .fontSize(Theme.fontTiny)
+            .fontColor(Theme.danger)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .layoutWeight(1)
+            .margin({ left: Theme.gapXs })
+        }
+        .width('100%')
+        .alignItems(VerticalAlign.Center)
+        .margin({ top: Theme.gapXs })
       }
 
       // 底行：待处理 / 运行中 徽标 + 相对时间
       Row() {
         if (this.pendingText.length > 0) {
           Row() {
-            Text('●')
-              .fontSize(8)
-              .fontColor(Theme.danger)
+            Circle()
+              .width(8)
+              .height(8)
+              .fill(Theme.danger)
             Text('待处理')
               .fontSize(Theme.fontTiny)
               .fontColor(Theme.danger)

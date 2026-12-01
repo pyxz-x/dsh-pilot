@@ -247,3 +247,100 @@ List({ space: Theme.gapSm }) {
 - 系统色 `#007DFF`（强调）/ `#FA2A2D`（警告）/ `#FF7500`（强调橙）。
 - 有争议的「惯例值」（最小热区 40vp、正文字号、卡片圆角、对比度 4.5:1）官方 Markdown 正文没有给数，
   一律按惯例执行并在文档里标注「惯例」，不要冒充规范。
+
+## 13. 图标、字号、标题栏（第二批硬规则）
+
+### 13.1 图标一律用系统符号
+
+```ts
+import { Icons } from '../common/Icons';
+SymbolGlyph(Icons.back)
+  .fontSize(Theme.iconSize)          // 24vp；内联小图标用 Theme.iconSizeSm(20)
+  .fontColor([Theme.text])           // 注意是数组
+  .width(Theme.touchTarget)          // 可点击的一定要撑到 40vp 热区
+  .height(Theme.touchTarget)
+  .accessibilityText('返回')
+  .stateStyles({ pressed: { .opacity(0.6) } })
+```
+
+- **禁止** `Text('←')`、`Text('✕')`、`Text('☰')`、`Text('🔍')`、`Text('＋')`、`Text('⟳')`、`Text('⋯')`、
+  `Text('✓')`、`Text('▾')`、`Text('›')`、`Text('‹')`、`Text('⬆')`、`Text('⚠')`、`Text('📁')`… 这些都属于图标。
+- 名字只能取自 `common/Icons.ets`；那份表里的名字都在 SDK 符号表（`ets-loader/sysResource.js` 的
+  `symbol` 段，4042 个）里核对过。**写错名字编译能过、运行时是空白**，所以不要自己新造 `sys.symbol.*`。
+- 映射速查：返回 `Icons.back`／关闭 `Icons.close`／新增 `Icons.add`／刷新 `Icons.refresh`／
+  更多 `Icons.more`／设置 `Icons.settings`／搜索 `Icons.search`／菜单 `Icons.menu`／勾选 `Icons.check`／
+  展开 `Icons.chevronDown`／进入 `Icons.chevronRight`／上传 `Icons.upload`／发送 `Icons.send`／
+  运行 `Icons.bolt`／停止 `Icons.stop`／删除 `Icons.trash`／文件夹 `Icons.folder`／文件 `Icons.file`／
+  分叉 `Icons.fork`／子代理 `Icons.person`／定时 `Icons.clock`／置顶 `Icons.pin`／归档 `Icons.archive`／
+  警告 `Icons.warning`／权限 `Icons.lock`／只读 `Icons.eye`／编辑 `Icons.edit`／撤销 `Icons.undo`。
+- **状态点、色块、进度条这类不是图标**：用 `Circle()` / `Row()` 形状 + `backgroundColor` 画，
+  不要用 `Text('●')`、`Text('◇')`、`Text('▨')`、`Text('▍')`。
+- 纯文本分隔符（`·`、`—`、`/`）可以保留为 `Text`，但字号要用令牌。
+
+### 13.2 字号只用令牌，且不放大
+
+`Theme.fontTiny 12` / `fontSmall 13` / `fontBody 14` / `fontTitle 16` / `fontLarge 18` / `fontH2 20`。
+
+- **禁止** `.fontSize(18)`、`.fontSize(22)`、`.fontSize(28)` 这类写死的数字——一律换成最接近的令牌。
+- 这一批比全局早先的 12/14/16/18/20/24 又小了一档：列表/聊天/日志类应用信息密度高，字号大等于一屏看不完。
+- 行高：正文用 `Theme.lineHeightBody`(1.5) 乘字号；紧凑单行不要设行高。
+- 权重：一级标题 `FontWeight.Medium`，强调数字 `FontWeight.Bold`，正文默认。不要用 `FontWeight.Bolder` 叠加大字号。
+
+### 13.3 标题栏（页面自绘，但规格对齐系统）
+
+本工程 12 个页面都在 `NavDestination` 里自绘标题栏（`hideTitleBar(true)`），原因是栏里要放宿主名、
+连接状态点和 2~3 个页内动作，系统 `.title()` 放不下。自绘就要按系统规格来：
+
+- 高度恒为 `Theme.topBarHeight`(56)，左右内边距 `Theme.gutter`(16)，垂直居中。
+- 返回按钮：`Icons.back`，24vp 图标 + 40vp 热区 + `accessibilityText('返回')`；**不要再出现 `‹` / `←` 两种写法**。
+- 标题：`Theme.fontTitle`(16) + `FontWeight.Medium`，`maxLines(1)` + `textOverflow({overflow: TextOverflow.Ellipsis})`。
+- 右侧图标最多 3 个，顺序固定「搜索/刷新 → 更多操作 → 页面专属」；纯图标按钮必须有 `accessibilityText`。
+- 需要和内容区分时用 0.5vp 的 `Theme.divider` 下边线；不要用阴影。
+- 返回逻辑统一 `this.nav.pop()`（或页面原有的返回方法），不要新写。
+
+### 13.4 背景层要盖到系统栏下面
+
+页面根容器的背景层加：
+
+```ts
+.expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+```
+
+只加在**背景/滚动容器**上，标题栏和底部输入条自己留安全区内边距（`Theme.gutter` 已经够）。
+
+### 13.5 列表与行
+
+- 主列表行 `constraintSize({ minHeight: Theme.rowHeight })`(56)；密集列表（变更文件、模型行）最小 48vp。
+- `List()` 加 `.edgeEffect(EdgeEffect.Spring)`，`ForEach` 必须有第三个参数 key。
+- 相邻行之间用 `Divider().color(Theme.divider).strokeWidth(0.5).margin({left: Theme.gutter})`；不要给每行画边框。
+
+### 13.6 禁止改动的部分
+
+改图标/字号/标题栏时**不要**顺手改：业务逻辑、API 调用、`@State` 名字与语义、`bindSheet` 的结构与
+`sheetKind` 分发、权限判断、错误文案分支。这些已经在上一轮验证过，动了要重新做一遍活体联调。
+
+---
+
+## 14. 第二轮落地结果（2025-12-01，可复算）
+
+执行完 §13 之后，工程当前的状态（命令都在仓库根跑）：
+
+```bash
+grep -rnoE "'#[0-9A-Fa-f]{6}'" entry/src/main/ets --include=*.ets | wc -l         # 0
+grep -rn 'alignContent: Alignment.Bottom' entry/src/main/ets --include=*.ets | wc -l  # 0
+grep -rnE '\.fontSize\([0-9]' entry/src/main/ets --include=*.ets | wc -l          # 0
+grep -rn 'SymbolGlyph' entry/src/main/ets --include=*.ets | wc -l                  # 60
+grep -rc 'expandSafeArea' entry/src/main/ets/pages --include=*.ets | grep -c ':1$' # 11
+node scripts/check-contrast.cjs                                                    # 54 对全部 ≥ 4.5:1
+```
+
+踩过的两个坑，写在这里免得下一轮再犯：
+
+1. **`expandSafeArea` 不要加在内容根上。** 加在内容根，沉浸式布局下标题栏会钻到状态栏底下。
+   正确写法是 §13.4 的「`Stack` + 背景层」：背景层负责铺满，内容保持默认避让。
+   （判断方法：如果 `build()` 的第一个子节点是 `this.topBar()`，那它就不是背景层。）
+2. **`Circle()` 用 `.fill()`，不是 `.backgroundColor()`。** `Circle` 是形状组件，`backgroundColor` 填的是外接矩形。
+
+还有一条与 UI 无关但每次改文件都会踩的：`README.md` 与 `pages/GitPage.ets` 是 **CRLF**，
+用 Python 文本模式 `open(p).read()` 会把整个文件归一成 LF，diff 会从几十行爆成「全文件重写」。
+脚本改文件一律 `open(p, 'rb')` 读写。

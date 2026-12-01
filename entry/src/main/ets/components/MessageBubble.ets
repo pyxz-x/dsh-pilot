@@ -22,9 +22,13 @@ export struct MessageBubble {
   @Builder
   imagePlaceholder(block: Block) {
     Row() {
-      Text('▨')
-        .fontSize(Theme.fontBody)
-        .fontColor(Theme.textDim)
+      // 「▨」是色块类装饰不是图标：用形状 + backgroundColor 画，避免换字体走形。
+      Row()
+        .width(Theme.iconSizeSm)
+        .height(Theme.iconSizeSm)
+        .borderRadius(Theme.radiusXs)
+        .border({ width: 1, color: Theme.textDim })
+        .backgroundColor(Theme.surface)
       Text(MessageBubble.imageLabel(block))
         .fontSize(Theme.fontTiny)
         .fontColor(Theme.textDim)
@@ -40,9 +44,13 @@ export struct MessageBubble {
   @Builder
   attachmentPlaceholder() {
     Row() {
-      Text('▨')
-        .fontSize(Theme.fontBody)
-        .fontColor(Theme.textDim)
+      // 同上：图片占位色块，不用 Unicode 字形。
+      Row()
+        .width(Theme.iconSizeSm)
+        .height(Theme.iconSizeSm)
+        .borderRadius(Theme.radiusXs)
+        .border({ width: 1, color: Theme.textDim })
+        .backgroundColor(Theme.surface)
       Text('图片')
         .fontSize(Theme.fontTiny)
         .fontColor(Theme.textDim)
@@ -156,9 +164,12 @@ export struct MessageBubble {
             this.plainText(this.item.text)
           }
           if (this.item.streaming) {
-            Text('▍')
-              .fontSize(Theme.fontBody)
-              .fontColor(Theme.accent)
+            // 流式光标：2vp 竖条（形状），不再用「▍」字形。
+            Row()
+              .width(2)
+              .height(Theme.fontBody)
+              .backgroundColor(Theme.accent)
+              .borderRadius(1)
               .margin({ top: 2 })
           }
           this.footer()

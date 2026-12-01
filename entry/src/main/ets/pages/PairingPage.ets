@@ -1,6 +1,7 @@
 import { promptAction } from '@kit.ArkUI';
 import { deviceInfo } from '@kit.BasicServicesKit';
 import { Theme } from '../common/Theme';
+import { Icons } from '../common/Icons';
 import { appState } from '../common/AppState';
 import { Logger } from '../common/Logger';
 import { HostProfile } from '../model/Host';
@@ -161,12 +162,11 @@ export struct PairingPage {
   @Builder
   topBar() {
     Row() {
-      Text('‹')
-        .fontSize(28)
-        .fontColor(Theme.textDim)
+      SymbolGlyph(Icons.back)
+        .fontSize(Theme.iconSize)
+        .fontColor([Theme.textDim])
         .width(Theme.touchTarget)
         .height(Theme.touchTarget)
-        .textAlign(TextAlign.Center)
         .accessibilityText('返回')
         .stateStyles({ pressed: { .opacity(0.6) } })
         .onClick(() => {
@@ -176,6 +176,8 @@ export struct PairingPage {
         .fontSize(Theme.fontTitle)
         .fontColor(Theme.text)
         .fontWeight(FontWeight.Medium)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
         .layoutWeight(1)
         .margin({ left: Theme.gapSm })
     }
@@ -254,9 +256,9 @@ export struct PairingPage {
   errorCard() {
     Column() {
       Row() {
-        Text('⚠')
-          .fontSize(Theme.fontSmall)
-          .fontColor(Theme.danger)
+        SymbolGlyph(Icons.warning)
+          .fontSize(Theme.iconSizeSm)
+          .fontColor([Theme.danger])
         Text('配对失败')
           .fontSize(Theme.fontSmall)
           .fontColor(Theme.danger)
@@ -286,7 +288,13 @@ export struct PairingPage {
   }
 
   build() {
-    Column() {
+    Stack({ alignContent: Alignment.TopStart }) {
+      Column()
+        .width('100%')
+        .height('100%')
+        .backgroundColor(Theme.bg)
+        .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+      Column() {
       this.topBar()
 
       Scroll() {
@@ -430,6 +438,8 @@ export struct PairingPage {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(Theme.bg)
+    }
+    .width('100%')
+    .height('100%')
   }
 }

@@ -77,19 +77,21 @@ export class Theme {
   /** 页面左右安全边距 */
   static readonly gutter: number = 16;
 
-  // ---------------- 字号（fp，官方阶梯）----------------
-  /** 辅助信息 / 角标（下限，不再用 11） */
+  // ---------------- 字号（fp）----------------
+  // 整体比官方正文 16fp 更紧凑一档：这是个信息密度很高的列表 / 聊天 / 日志类应用，
+  // 一屏要放下的行数多，字号越大越难用。全部 ≤20fp，并保持「辅助 < 次要 < 正文 < 标题」的层级。
+  /** 辅助信息 / 角标（官方下限 12fp，不再小） */
   static readonly fontTiny: number = 12;
-  /** 次要文字、列表副标题 */
-  static readonly fontSmall: number = 14;
+  /** 次要文字、列表副标题（13fp：唯一一个非偶数档，用来和 12/14 拉开层级） */
+  static readonly fontSmall: number = 13;
   /** 正文 */
-  static readonly fontBody: number = 16;
-  /** 小标题 */
-  static readonly fontTitle: number = 18;
+  static readonly fontBody: number = 14;
+  /** 区块标题 / 小标题 */
+  static readonly fontTitle: number = 16;
   /** 页面主标题 */
-  static readonly fontLarge: number = 20;
-  /** 大标题 / 空态主文案 */
-  static readonly fontH2: number = 24;
+  static readonly fontLarge: number = 18;
+  /** 大标题 / 空态主文案 / 大数字 */
+  static readonly fontH2: number = 20;
 
   // ---------------- 触控与尺寸（vp）----------------
   /** 最小可点热区（HarmonyOS 规范：不小于 40vp） */
@@ -98,6 +100,10 @@ export class Theme {
   static readonly rowHeight: number = 56;
   /** 顶部栏高度 */
   static readonly topBarHeight: number = 56;
+  /** 图标尺寸（HarmonyOS：绘制区 22vp + 安全边，取 24vp） */
+  static readonly iconSize: number = 24;
+  /** 小图标：列表内联、角标、状态点旁的辅助图标 */
+  static readonly iconSizeSm: number = 20;
   /** 正文行高倍数 */
   static readonly lineHeightBody: number = 1.5;
 

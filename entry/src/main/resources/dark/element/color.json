@@ -46,7 +46,7 @@
     },
     {
       "name": "dsh_text_faint",
-      "value": "#6B748A"
+      "value": "#8A93A1"
     },
     {
       "name": "dsh_accent",
@@ -54,11 +54,11 @@
     },
     {
       "name": "dsh_accent_dim",
-      "value": "#2A3C6B"
+      "value": "#1B2949"
     },
     {
       "name": "dsh_accent_text",
-      "value": "#FFFFFF"
+      "value": "#0A1020"
     },
     {
       "name": "dsh_success",
@@ -78,7 +78,7 @@
     },
     {
       "name": "dsh_danger",
-      "value": "#F2555A"
+      "value": "#FF6E73"
     },
     {
       "name": "dsh_danger_dim",

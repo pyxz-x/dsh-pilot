@@ -6,6 +6,7 @@
  */
 import { Block } from '../model/Session';
 import { Theme } from '../common/Theme';
+import { Icons } from '../common/Icons';
 import { ChatReducer } from '../viewmodel/ChatReducer';
 
 @Component
@@ -88,9 +89,11 @@ export struct ToolCallCard {
   build() {
     Column() {
       Row() {
-        Text('●')
-          .fontSize(Theme.fontTiny)
-          .fontColor(this.stateColor())
+        // 状态色点：形状 + 状态色，不再用「●」字形。
+        Circle()
+          .width(8)
+          .height(8)
+          .fill(this.stateColor())
         Text(this.block.name.length > 0 ? this.block.name : '工具')
           .fontSize(Theme.fontSmall)
           .fontColor(Theme.text)
@@ -105,9 +108,9 @@ export struct ToolCallCard {
             .margin({ left: 8 })
         }
         Blank()
-        Text(this.open ? '▾' : '▸')
-          .fontSize(Theme.fontTiny)
-          .fontColor(Theme.textFaint)
+        SymbolGlyph(this.open ? Icons.chevronDown : Icons.chevronRight)
+          .fontSize(Theme.iconSizeSm)
+          .fontColor([Theme.textFaint])
       }
       .width('100%')
       .padding({ left: Theme.gap, right: Theme.gap, top: Theme.gapSm, bottom: Theme.gapSm })

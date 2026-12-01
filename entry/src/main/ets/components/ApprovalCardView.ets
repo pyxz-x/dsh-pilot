@@ -6,6 +6,7 @@
  */
 import { ApprovalCard } from '../model/Session';
 import { Theme } from '../common/Theme';
+import { Icons } from '../common/Icons';
 
 @Component
 export struct ApprovalCardView {
@@ -40,9 +41,9 @@ export struct ApprovalCardView {
   build() {
     Column() {
       Row() {
-        Text('⚠')
-          .fontSize(Theme.fontSmall)
-          .fontColor(this.card.resolved ? Theme.textFaint : Theme.warn)
+        SymbolGlyph(Icons.warning)
+          .fontSize(Theme.iconSizeSm)
+          .fontColor([this.card.resolved ? Theme.textFaint : Theme.warn])
         Text('需要审批')
           .fontSize(Theme.fontSmall)
           .fontColor(this.card.resolved ? Theme.textFaint : Theme.warn)
@@ -94,7 +95,7 @@ export struct ApprovalCardView {
             .fontSize(Theme.fontSmall)
             .fontColor(Theme.accentText)
             .backgroundColor(Theme.accent)
-            .height(34)
+            .height(Theme.touchTarget)
             .layoutWeight(1)
             .onClick(() => {
               this.onRespond('allowed-once');
@@ -103,7 +104,7 @@ export struct ApprovalCardView {
             .fontSize(Theme.fontSmall)
             .fontColor(Theme.text)
             .backgroundColor(Theme.surfaceHi)
-            .height(34)
+            .height(Theme.touchTarget)
             .layoutWeight(1)
             .margin({ left: Theme.gapSm })
             .onClick(() => {

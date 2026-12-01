@@ -1,5 +1,6 @@
 import { promptAction } from '@kit.ArkUI';
 import { Theme } from '../common/Theme';
+import { Icons } from '../common/Icons';
 import { appState } from '../common/AppState';
 import { Logger } from '../common/Logger';
 import {
@@ -930,15 +931,13 @@ export struct WorkspacesPage {
   @Builder
   topBar() {
     Row() {
-      Text('←')
-        .fontSize(22)
-        .fontColor(Theme.textDim)
+      SymbolGlyph(Icons.back)
+        .fontSize(Theme.iconSize)
+        .fontColor([Theme.textDim])
         .width(Theme.touchTarget)
         .height(Theme.touchTarget)
-        .textAlign(TextAlign.Center)
         .accessibilityText('返回')
-        .borderRadius(Theme.radiusXs)
-        .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+        .stateStyles({ pressed: { .opacity(0.6) } })
         .onClick(() => {
           this.nav.pop();
         })
@@ -946,7 +945,7 @@ export struct WorkspacesPage {
         Text('工作区')
           .fontSize(Theme.fontTitle)
           .fontColor(Theme.text)
-          .fontWeight(FontWeight.Bold)
+          .fontWeight(FontWeight.Medium)
         Text(`${this.workspaces.length} 个工作区 · ${this.sessions.length} 个会话`)
           .fontSize(Theme.fontTiny)
           .fontColor(Theme.textDim)
@@ -954,36 +953,33 @@ export struct WorkspacesPage {
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
-      .margin({ left: 4 })
+      .margin({ left: Theme.gapXs })
 
-      Text('⟳')
-        .fontSize(17)
-        .fontColor(Theme.textDim)
+      SymbolGlyph(Icons.refresh)
+        .fontSize(Theme.iconSize)
+        .fontColor([Theme.textDim])
         .width(Theme.touchTarget)
         .height(Theme.touchTarget)
-        .textAlign(TextAlign.Center)
         .accessibilityText('刷新')
-        .borderRadius(Theme.radiusXs)
-        .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+        .stateStyles({ pressed: { .opacity(0.6) } })
         .onClick(() => {
           this.load(true, true);
         })
-      Text('＋')
-        .fontSize(22)
-        .fontColor(Theme.accent)
+      SymbolGlyph(Icons.add)
+        .fontSize(Theme.iconSize)
+        .fontColor([Theme.accent])
         .width(Theme.touchTarget)
         .height(Theme.touchTarget)
-        .textAlign(TextAlign.Center)
         .accessibilityText('新建工作区')
-        .borderRadius(Theme.radiusXs)
-        .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+        .stateStyles({ pressed: { .opacity(0.6) } })
         .onClick(() => {
           this.openNew();
         })
     }
     .width('100%')
+    .height(Theme.topBarHeight)
     .alignItems(VerticalAlign.Center)
-    .padding({ left: 8, right: Theme.gutter, top: 10, bottom: 6 })
+    .padding({ left: Theme.gutter, right: Theme.gutter })
   }
 
   @Builder
@@ -1043,8 +1039,9 @@ export struct WorkspacesPage {
   @Builder
   guideView() {
     Column() {
-      Text('💻')
-        .fontSize(40)
+      SymbolGlyph(Icons.lock)
+        .fontSize(Theme.iconSize)
+        .fontColor([Theme.textDim])
       Text('还没有配对电脑')
         .fontSize(Theme.fontTitle)
         .fontColor(Theme.text)
@@ -1073,8 +1070,9 @@ export struct WorkspacesPage {
   @Builder
   emptyView() {
     Column() {
-      Text('📂')
-        .fontSize(40)
+      SymbolGlyph(Icons.folder)
+        .fontSize(Theme.iconSize)
+        .fontColor([Theme.textDim])
       Text('还没有工作区，先新建一个')
         .fontSize(Theme.fontTitle)
         .fontColor(Theme.text)
@@ -1119,9 +1117,10 @@ export struct WorkspacesPage {
                     Column() {
                       Row() {
                         if (this.pinnedCountOf(ws) > 0) {
-                          Text('📌')
-                            .fontSize(11)
-                            .margin({ right: 4 })
+                          SymbolGlyph(Icons.pin)
+                            .fontSize(Theme.iconSizeSm)
+                            .fontColor([Theme.textDim])
+                            .margin({ right: Theme.gapXs })
                         }
                         Text(this.workspaceTitle(ws))
                           .fontSize(Theme.fontBody)
@@ -1131,12 +1130,19 @@ export struct WorkspacesPage {
                           .textOverflow({ overflow: TextOverflow.Ellipsis })
                           .layoutWeight(1)
                         if (ws.gitIsRepo) {
-                          Text(ws.gitBranch.length > 0 ? `⎇ ${ws.gitBranch}`
-                            : (ws.gitDetached ? '⎇ 游离 HEAD' : '⎇ git'))
-                            .fontSize(Theme.fontTiny)
-                            .fontColor(Theme.success)
-                            .margin({ left: 6 })
-                            .maxLines(1)
+                          Row() {
+                            SymbolGlyph(Icons.fork)
+                              .fontSize(Theme.iconSizeSm)
+                              .fontColor([Theme.success])
+                            Text(ws.gitBranch.length > 0 ? ws.gitBranch
+                              : (ws.gitDetached ? '游离 HEAD' : 'git'))
+                              .fontSize(Theme.fontTiny)
+                              .fontColor(Theme.success)
+                              .margin({ left: Theme.gapXs })
+                              .maxLines(1)
+                          }
+                          .margin({ left: 6 })
+                          .alignItems(VerticalAlign.Center)
                         }
                       }
                       .width('100%')
@@ -1175,15 +1181,13 @@ export struct WorkspacesPage {
                       this.toggleExpand(ws.workspaceId);
                     })
 
-                    Text(this.isExpanded(ws.workspaceId) ? '▾' : '⋯')
-                      .fontSize(this.isExpanded(ws.workspaceId) ? 16 : 20)
-                      .fontColor(Theme.textDim)
+                    SymbolGlyph(this.isExpanded(ws.workspaceId) ? Icons.chevronDown : Icons.more)
+                      .fontSize(Theme.iconSize)
+                      .fontColor([Theme.textDim])
                       .width(Theme.touchTarget)
                       .height(Theme.touchTarget)
-                      .textAlign(TextAlign.Center)
                       .accessibilityText('工作区操作')
-                      .borderRadius(Theme.radiusXs)
-                      .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+                      .stateStyles({ pressed: { .opacity(0.6) } })
                       .onClick(() => {
                         this.wsActionId = ws.workspaceId;
                         this.openSheet('wsAction');
@@ -1210,53 +1214,72 @@ export struct WorkspacesPage {
                         .alignItems(HorizontalAlign.Start)
                         .padding({ top: 10, bottom: 2 })
                       } else {
-                        ForEach(this.sessionsOf(ws), (s: SessionBrief) => {
-                          Row() {
-                            Text(s.running ? '●' : (s.pinned ? '📌' : '💬'))
-                              .fontSize(11)
-                              .fontColor(s.running ? Theme.success : Theme.textFaint)
-                              .margin({ right: 8 })
-                            Column() {
-                              Text(this.sessionLabel(s))
-                                .fontSize(Theme.fontSmall)
-                                .fontColor(Theme.text)
-                                .maxLines(1)
-                                .textOverflow({ overflow: TextOverflow.Ellipsis })
-                                .width('100%')
-                              Text(this.sessionMeta(s, this.nowMs))
-                                .fontSize(Theme.fontTiny)
-                                .fontColor(Theme.textDim)
-                                .maxLines(1)
-                                .textOverflow({ overflow: TextOverflow.Ellipsis })
-                                .width('100%')
-                                .margin({ top: 2 })
+                        ForEach(this.sessionsOf(ws), (s: SessionBrief, index: number) => {
+                          Column() {
+                            if (index > 0) {
+                              Divider()
+                                .color(Theme.divider)
+                                .strokeWidth(0.5)
+                                .margin({ left: Theme.gutter })
                             }
-                            .alignItems(HorizontalAlign.Start)
-                            .layoutWeight(1)
-                            .borderRadius(Theme.radiusSm)
-                            .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
-                            .onClick(() => {
-                              this.openChat(s);
-                            })
-                            Text('⋯')
-                              .fontSize(18)
-                              .fontColor(Theme.textDim)
-                              .width(Theme.touchTarget)
-                              .height(Theme.touchTarget)
-                              .textAlign(TextAlign.Center)
-                              .accessibilityText('会话操作')
-                              .borderRadius(Theme.radiusXs)
+                            Row() {
+                              if (s.running) {
+                                Circle()
+                                  .width(Theme.gapSm)
+                                  .height(Theme.gapSm)
+                                  .fill(Theme.success)
+                                  .margin({ right: Theme.gapSm })
+                              } else if (s.pinned) {
+                                SymbolGlyph(Icons.pin)
+                                  .fontSize(Theme.iconSizeSm)
+                                  .fontColor([Theme.textFaint])
+                                  .margin({ right: Theme.gapSm })
+                              } else {
+                                SymbolGlyph(Icons.message)
+                                  .fontSize(Theme.iconSizeSm)
+                                  .fontColor([Theme.textFaint])
+                                  .margin({ right: Theme.gapSm })
+                              }
+                              Column() {
+                                Text(this.sessionLabel(s))
+                                  .fontSize(Theme.fontSmall)
+                                  .fontColor(Theme.text)
+                                  .maxLines(1)
+                                  .textOverflow({ overflow: TextOverflow.Ellipsis })
+                                  .width('100%')
+                                Text(this.sessionMeta(s, this.nowMs))
+                                  .fontSize(Theme.fontTiny)
+                                  .fontColor(Theme.textDim)
+                                  .maxLines(1)
+                                  .textOverflow({ overflow: TextOverflow.Ellipsis })
+                                  .width('100%')
+                                  .margin({ top: 2 })
+                              }
+                              .alignItems(HorizontalAlign.Start)
+                              .layoutWeight(1)
+                              .borderRadius(Theme.radiusSm)
                               .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
                               .onClick(() => {
-                                this.sessionActionId = s.sessionId;
-                                this.openSheet('sessionAction');
+                                this.openChat(s);
                               })
+                              SymbolGlyph(Icons.more)
+                                .fontSize(Theme.iconSize)
+                                .fontColor([Theme.textDim])
+                                .width(Theme.touchTarget)
+                                .height(Theme.touchTarget)
+                                .accessibilityText('会话操作')
+                                .stateStyles({ pressed: { .opacity(0.6) } })
+                                .onClick(() => {
+                                  this.sessionActionId = s.sessionId;
+                                  this.openSheet('sessionAction');
+                                })
+                            }
+                            .width('100%')
+                            .constraintSize({ minHeight: Theme.rowHeight })
+                            .padding({ left: Theme.gapSm, right: Theme.gapSm })
+                            .alignItems(VerticalAlign.Center)
                           }
                           .width('100%')
-                          .constraintSize({ minHeight: Theme.rowHeight })
-                          .padding({ left: Theme.gapSm, right: Theme.gapSm })
-                          .border({ width: { top: 1 }, color: Theme.divider })
-                          .alignItems(VerticalAlign.Center)
                         }, (s: SessionBrief) => `${s.sessionId}|${s.title}|${s.pinned}|${s.running}|${s.pendingInteraction}|${s.updatedAt}`)
                       }
                     }
@@ -1294,8 +1317,9 @@ export struct WorkspacesPage {
     Column() {
       if (this.archivedSessions.length === 0) {
         Column() {
-          Text('🗄')
-            .fontSize(36)
+          SymbolGlyph(Icons.archive)
+            .fontSize(Theme.iconSize)
+            .fontColor([Theme.textDim])
           Text('没有已归档的会话')
             .fontSize(Theme.fontBody)
             .fontColor(Theme.textDim)
@@ -1389,15 +1413,13 @@ export struct WorkspacesPage {
             .fontColor(Theme.text)
             .fontWeight(FontWeight.Medium)
           Blank()
-          Text('✕')
-            .fontSize(18)
-            .fontColor(Theme.textDim)
+          SymbolGlyph(Icons.close)
+            .fontSize(Theme.iconSize)
+            .fontColor([Theme.textDim])
             .width(Theme.touchTarget)
             .height(Theme.touchTarget)
-            .textAlign(TextAlign.Center)
             .accessibilityText('关闭')
-            .borderRadius(Theme.radiusXs)
-            .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+            .stateStyles({ pressed: { .opacity(0.6) } })
             .onClick(() => {
               this.closeNew();
             })
@@ -1528,8 +1550,9 @@ export struct WorkspacesPage {
               ForEach(this.dirEntries, (entry: DirEntry) => {
                 ListItem() {
                   Row() {
-                    Text('📁')
-                      .fontSize(13)
+                    SymbolGlyph(Icons.folder)
+                      .fontSize(Theme.iconSizeSm)
+                      .fontColor([Theme.textDim])
                     Text(entry.name)
                       .fontSize(Theme.fontSmall)
                       .fontColor(entry.hidden ? Theme.textFaint : Theme.text)
@@ -1775,7 +1798,7 @@ export struct WorkspacesPage {
     .constraintSize({ minHeight: Theme.rowHeight })
     .padding({ left: Theme.gapSm, right: Theme.gapSm })
     .alignItems(VerticalAlign.Center)
-    .border({ width: { top: 1 }, color: Theme.divider })
+    .border({ width: { top: 0.5 }, color: Theme.divider })
     .borderRadius(Theme.radiusXs)
     .accessibilityText(param.label)
     .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
@@ -1904,9 +1927,16 @@ export struct WorkspacesPage {
             ForEach(this.sessionsOf(this.workspaceById(this.moveSourceWsId)), (s: SessionBrief) => {
               ListItem() {
                 Row() {
-                  Text(s.running ? '●' : '💬')
-                    .fontSize(11)
-                    .fontColor(s.running ? Theme.success : Theme.textFaint)
+                  if (s.running) {
+                    Circle()
+                      .width(Theme.gapSm)
+                      .height(Theme.gapSm)
+                      .fill(Theme.success)
+                  } else {
+                    SymbolGlyph(Icons.message)
+                      .fontSize(Theme.iconSizeSm)
+                      .fontColor([Theme.textFaint])
+                  }
                   Column() {
                     Text(this.sessionLabel(s))
                       .fontSize(Theme.fontSmall)
@@ -2065,6 +2095,13 @@ export struct WorkspacesPage {
 
   build() {
     Stack() {
+      // 背景层：铺到状态栏 / 手势条下；内容列保持默认安全区避让
+      Column()
+        .width('100%')
+        .height('100%')
+        .backgroundColor(Theme.bg)
+        .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+
       Column() {
         this.topBar()
         this.statsBar()

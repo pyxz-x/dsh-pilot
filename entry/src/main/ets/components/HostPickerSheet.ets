@@ -1,4 +1,5 @@
 import { Theme } from '../common/Theme';
+import { Icons } from '../common/Icons';
 
 /**
  * 多宿主切换的底部弹层。
@@ -76,12 +77,11 @@ export struct HostPickerSheet {
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .layoutWeight(1)
-        Text('✕')
-          .fontSize(Theme.fontBody)
-          .fontColor(Theme.textDim)
+        SymbolGlyph(Icons.close)
+          .fontSize(Theme.iconSize)
+          .fontColor([Theme.textDim])
           .width(Theme.touchTarget)
           .height(Theme.touchTarget)
-          .textAlign(TextAlign.Center)
           .accessibilityText('关闭')
           .stateStyles({ pressed: { .opacity(0.6) } })
           .onClick(() => {

@@ -1,5 +1,6 @@
 import { common } from '@kit.AbilityKit';
 import { Theme } from '../common/Theme';
+import { Icons } from '../common/Icons';
 import { Logger } from '../common/Logger';
 import { Bytes } from '../protocol/Bytes';
 import { Crypto } from '../protocol/Crypto';
@@ -232,12 +233,11 @@ export struct SelfTestPage {
   @Builder
   header() {
     Row() {
-      Text('←')
-        .fontSize(Theme.fontLarge)
-        .fontColor(Theme.text)
+      SymbolGlyph(Icons.back)
+        .fontSize(Theme.iconSize)
+        .fontColor([Theme.text])
         .width(Theme.touchTarget)
         .height(Theme.touchTarget)
-        .textAlign(TextAlign.Center)
         .accessibilityText('返回')
         .stateStyles({ pressed: { .opacity(0.6) } })
         .onClick(() => {
@@ -247,6 +247,8 @@ export struct SelfTestPage {
         .fontSize(Theme.fontTitle)
         .fontWeight(FontWeight.Medium)
         .fontColor(Theme.text)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
         .layoutWeight(1)
         .margin({ left: Theme.gapSm })
       Row() {
@@ -274,10 +276,10 @@ export struct SelfTestPage {
   rowView(row: TestRow) {
     Column() {
       Row() {
-        Text(row.ok ? '✓' : '✗')
-          .fontSize(Theme.fontSmall)
-          .fontColor(this.runColor(row.ok))
-          .width(20)
+        SymbolGlyph(row.ok ? Icons.checkCircle : Icons.closeCircle)
+          .fontSize(Theme.iconSizeSm)
+          .fontColor([this.runColor(row.ok)])
+          .width(Theme.iconSizeSm)
         Text(row.name)
           .fontSize(Theme.fontSmall)
           .fontColor(Theme.text)
@@ -313,7 +315,13 @@ export struct SelfTestPage {
   }
 
   build() {
-    Column() {
+    Stack({ alignContent: Alignment.TopStart }) {
+      Column()
+        .width('100%')
+        .height('100%')
+        .backgroundColor(Theme.bg)
+        .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+      Column() {
       this.header()
       Row() {
         Text(this.summary.length > 0 ? this.summary : '正在运行…')
@@ -346,6 +354,8 @@ export struct SelfTestPage {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(Theme.bg)
+    }
+    .width('100%')
+    .height('100%')
   }
 }

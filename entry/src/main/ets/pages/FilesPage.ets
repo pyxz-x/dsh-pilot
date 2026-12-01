@@ -1,5 +1,6 @@
 import { picker } from '@kit.CoreFileKit';
 import { Theme } from '../common/Theme';
+import { Icons } from '../common/Icons';
 import { appState } from '../common/AppState';
 import { Logger } from '../common/Logger';
 import {
@@ -426,14 +427,13 @@ export struct FilesPage {
   @Builder
   headerBar() {
     Row() {
-      Text('‹')
-        .fontSize(26)
-        .fontColor(Theme.text)
+      SymbolGlyph(Icons.back)
+        .fontSize(Theme.iconSize)
+        .fontColor([Theme.text])
         .width(Theme.touchTarget)
         .height(Theme.touchTarget)
-        .textAlign(TextAlign.Center)
         .accessibilityText('返回')
-        .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+        .stateStyles({ pressed: { .opacity(0.6) } })
         .onClick(() => {
           this.nav.pop();
         })
@@ -454,36 +454,33 @@ export struct FilesPage {
       .alignItems(HorizontalAlign.Start)
       .padding({ left: Theme.gapXs, right: Theme.gapXs })
 
-      Text('＋')
-        .fontSize(22)
-        .fontColor(Theme.accent)
+      SymbolGlyph(Icons.add)
+        .fontSize(Theme.iconSize)
+        .fontColor([Theme.accent])
         .width(Theme.touchTarget)
         .height(Theme.touchTarget)
-        .textAlign(TextAlign.Center)
         .accessibilityText('新建文件')
-        .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+        .stateStyles({ pressed: { .opacity(0.6) } })
         .onClick(() => {
           this.openNew();
         })
-      Text('⬆')
-        .fontSize(18)
-        .fontColor(Theme.accent)
+      SymbolGlyph(Icons.upload)
+        .fontSize(Theme.iconSize)
+        .fontColor([Theme.accent])
         .width(Theme.touchTarget)
         .height(Theme.touchTarget)
-        .textAlign(TextAlign.Center)
         .accessibilityText('上传文件到电脑')
-        .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+        .stateStyles({ pressed: { .opacity(0.6) } })
         .onClick(() => {
           this.pickAndUpload();
         })
-      Text('⟳')
-        .fontSize(18)
-        .fontColor(Theme.textDim)
+      SymbolGlyph(Icons.refresh)
+        .fontSize(Theme.iconSize)
+        .fontColor([Theme.textDim])
         .width(Theme.touchTarget)
         .height(Theme.touchTarget)
-        .textAlign(TextAlign.Center)
         .accessibilityText('刷新目录')
-        .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+        .stateStyles({ pressed: { .opacity(0.6) } })
         .onClick(() => {
           this.refresh();
         })
@@ -567,9 +564,10 @@ export struct FilesPage {
   @Builder
   entryRow(entry: FileEntry) {
     Row() {
-      Text(entry.isDir ? '📁' : '📄')
-        .fontSize(18)
-        .width(30)
+      SymbolGlyph(entry.isDir ? Icons.folder : Icons.file)
+        .fontSize(Theme.iconSizeSm)
+        .fontColor([Theme.textDim])
+        .margin({ right: Theme.gapSm })
       Column() {
         Text(entry.name)
           .fontSize(Theme.fontBody)
@@ -585,9 +583,9 @@ export struct FilesPage {
       .layoutWeight(1)
       .alignItems(HorizontalAlign.Start)
       if (entry.isDir) {
-        Text('›')
-          .fontSize(18)
-          .fontColor(Theme.textFaint)
+        SymbolGlyph(Icons.chevronRight)
+          .fontSize(Theme.iconSizeSm)
+          .fontColor([Theme.textFaint])
       }
     }
     .width('100%')
@@ -656,9 +654,13 @@ export struct FilesPage {
         if (this.path.length > 0 && this.crumbs.length > 0) {
           ListItem() {
             Row() {
-              Text('↩ 返回上一级')
+              SymbolGlyph(Icons.undo)
+                .fontSize(Theme.iconSizeSm)
+                .fontColor([Theme.accent])
+              Text('返回上一级')
                 .fontSize(Theme.fontSmall)
                 .fontColor(Theme.accent)
+                .margin({ left: Theme.gapXs })
             }
             .width('100%')
             .constraintSize({ minHeight: Theme.rowHeight })
@@ -704,14 +706,13 @@ export struct FilesPage {
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .layoutWeight(1)
-        Text('✕')
-          .fontSize(18)
-          .fontColor(Theme.textDim)
+        SymbolGlyph(Icons.close)
+          .fontSize(Theme.iconSize)
+          .fontColor([Theme.textDim])
           .width(Theme.touchTarget)
           .height(Theme.touchTarget)
-          .textAlign(TextAlign.Center)
           .accessibilityText('关闭')
-          .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+          .stateStyles({ pressed: { .opacity(0.6) } })
           .onClick(() => {
             this.closeSheet();
           })
@@ -772,14 +773,13 @@ export struct FilesPage {
             .layoutWeight(1)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
-          Text('✕')
-            .fontSize(18)
-            .fontColor(Theme.textDim)
+          SymbolGlyph(Icons.close)
+            .fontSize(Theme.iconSize)
+            .fontColor([Theme.textDim])
             .width(Theme.touchTarget)
             .height(Theme.touchTarget)
-            .textAlign(TextAlign.Center)
             .accessibilityText('关闭查看')
-            .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+            .stateStyles({ pressed: { .opacity(0.6) } })
             .onClick(() => {
               this.closeViewer();
             })

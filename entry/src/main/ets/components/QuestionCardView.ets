@@ -7,6 +7,7 @@
  */
 import { QuestionCard, QuestionItem, QuestionOption } from '../model/Session';
 import { Theme } from '../common/Theme';
+import { Icons } from '../common/Icons';
 
 @Component
 export struct QuestionCardView {
@@ -110,6 +111,36 @@ export struct QuestionCardView {
     return this.isPicked(qIndex, optionId) ? Theme.text : Theme.textDim;
   }
 
+  /**
+   * 选项前的选择标记：多选画方框 + 勾，单选画圆点；勾选/选中用 Theme.accent。
+   * 不再用「☑/☐/◉/○」字形（换字体会走形，也给不了无障碍语义）。
+   */
+  @Builder
+  optionMarker(qIndex: number, optionId: string, multi: boolean) {
+    if (multi) {
+      Row() {
+        if (this.isPicked(qIndex, optionId)) {
+          SymbolGlyph(Icons.check)
+            .fontSize(Theme.fontTiny)
+            .fontColor([Theme.accentText])
+        }
+      }
+      .width(Theme.iconSizeSm)
+      .height(Theme.iconSizeSm)
+      .justifyContent(FlexAlign.Center)
+      .borderRadius(Theme.radiusXs)
+      .backgroundColor(this.isPicked(qIndex, optionId) ? Theme.accent : Theme.surfaceHi)
+      .border({ width: 1, color: this.isPicked(qIndex, optionId) ? Theme.accent : Theme.textFaint })
+    } else {
+      Circle()
+        .width(Theme.iconSizeSm)
+        .height(Theme.iconSizeSm)
+        .fill(this.isPicked(qIndex, optionId) ? Theme.accent : Theme.surfaceHi)
+        .stroke(this.isPicked(qIndex, optionId) ? Theme.accent : Theme.textFaint)
+        .strokeWidth(1)
+    }
+  }
+
   @Builder
   questionBlock(q: QuestionItem, qIndex: number) {
     Column() {
@@ -144,9 +175,7 @@ export struct QuestionCardView {
 
       ForEach(q.options, (opt: QuestionOption, i: number) => {
         Row() {
-          Text(q.multiSelect ? (this.isPicked(qIndex, opt.id) ? '☑' : '☐') : (this.isPicked(qIndex, opt.id) ? '◉' : '○'))
-            .fontSize(Theme.fontSmall)
-            .fontColor(this.isPicked(qIndex, opt.id) ? Theme.accent : Theme.textFaint)
+          this.optionMarker(qIndex, opt.id, q.multiSelect)
           Text(opt.label)
             .fontSize(Theme.fontSmall)
             .fontColor(this.optionTextColor(qIndex, opt.id))
@@ -182,9 +211,9 @@ export struct QuestionCardView {
   build() {
     Column() {
       Row() {
-        Text('?')
-          .fontSize(Theme.fontSmall)
-          .fontColor(this.card.resolved ? Theme.textFaint : Theme.accent)
+        SymbolGlyph(Icons.question)
+          .fontSize(Theme.iconSizeSm)
+          .fontColor([this.card.resolved ? Theme.textFaint : Theme.accent])
         Text('需要你回答')
           .fontSize(Theme.fontSmall)
           .fontColor(this.card.resolved ? Theme.textFaint : Theme.accent)
