@@ -274,6 +274,7 @@ node scripts/check-contrast.cjs                                             # 54
 | `PageSlideLayer` / `ScreenLayer` | `Index.ets` 的 `slideTransition()` | 二级页面从右侧 26% 位移滑入并淡入，返回反向滑出；用组件级 `TransitionEffect.asymmetric` 挂在 `pageMap` 的 `NavDestination` 内容上，一处生效于全部二级页 |
 | `DrawerBody`（跟手揭示） | `WorkbenchDrawer` 的 `@Prop reveal` | 抽屉内容随 `drawerProgress` 从 55% 透明度渐显到 100%：拖到一半时内容还是半透明的，滑到位才完全显形，而不是「面板就位、内容啪地出现」 |
 | `ReasoningEffortSlider` | 模型面板里的「推理档位」等宽分段 | `Off / Low / Medium / High`，点击即 `POST /session/select-model` 带 `reasoningEffort`，只对本会话生效 |
+| `SwipeHintOverlay` | `common/Onboarding.ets` + `ChatPage` 的 `@Builder swipeHint()` | 配对后的第一次进入，左边缘会贴一张「从左边缘往右滑 / 拉出会话列表、工作区与设备切换 / 知道了」的卡片，箭头 700ms 呼吸平移；点「知道了」或直接拉抽屉都算学会，落盘到 preferences（`hint_drawer`），之后不再出现 |
 | `ToastStack` | `common/ToastHub.ets` + `components/ToastStack.ets` | 页面里 `promptAction.showToast` 换成 `ToastHub.push()`，提示由根 `Stack` 最上层的 `ToastStack()` 统一画成胶囊（语义图标 + 最多叠 3 条 + 2.4s 自动消失 + 进出位移淡入淡出）；提示层 `hitTestBehavior(HitTestMode.Transparent)` 不吃点击 |
 | `StatsSkeleton` / `ShimmerText` | `components/Skeleton.ets` 的 `SkeletonRows` / `SkeletonBubbles` / `ShimmerLine` | 加载中不再是「正在加载会话…」一行字，而是会呼吸的灰条行；历史没回来时铺骨架气泡。它是 **<300ms 的过渡态**，静态截图抓不到，靠源码 grep 与冷启动 dump 证明 |
 

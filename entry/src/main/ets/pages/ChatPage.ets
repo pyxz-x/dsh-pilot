@@ -11,6 +11,7 @@
 import { curves, promptAction } from '@kit.ArkUI';
 import { Theme } from '../common/Theme';
 import { ToastHub } from '../common/ToastHub';
+import { Onboarding } from '../common/Onboarding';
 import { Icons } from '../common/Icons';
 import { appState } from '../common/AppState';
 import { Logger } from '../common/Logger';
@@ -132,6 +133,12 @@ export struct ChatPage {
   // （安卓版的做法是 DrawerDimLayer 跟着手势 interpolate，而不是一次性开关）
   @State drawerOpen: boolean = false;
   @State drawerProgress: number = 0;
+
+  // 新手引导（安卓版 SwipeHintOverlay）：第一次进工作台时告诉用户「从左边缘往右滑」。
+  // 拉开一次抽屉或点「知道了」就记进 preferences，之后不再出现。
+  @State hintVisible: boolean = false;
+  @State hintPulse: boolean = false;
+  private hintTimer: number = -1;
   /** 抽屉自己的刷新计数：会话被新建 / 改名 / 归档后 +1，让它重新拉一次。 */
   @State drawerTick: number = 0;
   /** 当前会话：工作台在原地切换，不再压路由栈。 */
@@ -184,6 +191,13 @@ export struct ChatPage {
         this.loadInitial();
       }
     }
+    // 新手引导只在工作台根页面（不带 sessionId）弹一次
+    this.hintVisible = this.sessionId.length === 0 && !Onboarding.hintSeen('drawer');
+    if (this.hintVisible) {
+      this.hintTimer = setInterval(() => {
+        this.hintPulse = !this.hintPulse;
+      }, 700);
+    }
   }
 
   aboutToDisappear(): void {
@@ -194,6 +208,10 @@ export struct ChatPage {
     if (this.hostTimer !== -1) {
       clearInterval(this.hostTimer);
       this.hostTimer = -1;
+    }
+    if (this.hintTimer !== -1) {
+      clearInterval(this.hintTimer);
+      this.hintTimer = -1;
     }
     if (this.scrollTimer !== -1) {
       clearTimeout(this.scrollTimer);
@@ -836,7 +854,25 @@ export struct ChatPage {
    * 抽屉吸附：面板位移与遮罩都读 drawerProgress，所以一次赋值两层一起动。
    * 曲线用弹簧（安卓版 SpringMotion），比匀速更像「手放上去被吸住」。
    */
+  /** 收起新手引导；mark=true 时记进 preferences，以后不再弹。 */
+  private dismissHint(mark: boolean): void {
+    if (this.hintTimer !== -1) {
+      clearInterval(this.hintTimer);
+      this.hintTimer = -1;
+    }
+    if (this.hintVisible) {
+      this.hintVisible = false;
+      if (mark) {
+        Onboarding.markHintSeen('drawer');
+      }
+    }
+  }
+
   private snapDrawer(open: boolean): void {
+    if (open && this.hintVisible) {
+      // 用户已经自己找到手势了，引导不用再看
+      this.dismissHint(true);
+    }
     this.drawerOpen = open;
     animateTo({
       duration: open ? Theme.motionBase : Theme.motionFast,
@@ -1624,6 +1660,50 @@ export struct ChatPage {
     })
   }
 
+  @Builder
+  swipeHint() {
+    // 安卓版 SwipeHintOverlay 的鸿蒙版：一张贴左边的提示卡，箭头来回呼吸
+    Stack({ alignContent: Alignment.TopStart }) {
+      Column() {
+        Row() {
+          SymbolGlyph(Icons.chevronRight)
+            .fontSize(Theme.iconSizeSm)
+            .fontColor([Theme.accent])
+            .translate({ x: this.hintPulse ? 10 : 0 })
+            .animation({ duration: 700, curve: Curve.EaseInOut })
+          Text('从左边缘往右滑')
+            .fontSize(Theme.fontSmall)
+            .fontColor(Theme.text)
+            .margin({ left: Theme.gapSm })
+        }
+        .alignItems(VerticalAlign.Center)
+
+        Text('拉出会话列表、工作区与设备切换')
+          .fontSize(Theme.fontTiny)
+          .fontColor(Theme.textDim)
+          .margin({ top: 4 })
+
+        Text('知道了')
+          .fontSize(Theme.fontSmall)
+          .fontColor(Theme.accent)
+          .constraintSize({ minHeight: Theme.touchTarget })
+          .onClick(() => {
+            this.dismissHint(true);
+          })
+      }
+      .alignItems(HorizontalAlign.Start)
+      .padding({ left: Theme.gap, right: Theme.gap, top: Theme.gapSm, bottom: Theme.gapSm })
+      .backgroundColor(Theme.surfaceHi)
+      .borderRadius(Theme.radius)
+      .shadow({ radius: 16, color: '#1F000000', offsetY: 4 })
+      .width(248)
+      .margin({ left: Theme.gutter, top: 150 })
+    }
+    .width('100%')
+    .height('100%')
+    .hitTestBehavior(HitTestMode.Transparent)
+  }
+
   build() {
     // 外层 Stack：内容层 → 遮罩层 → 抽屉面板 → 边缘热区，自下而上叠
     Stack({ alignContent: Alignment.TopStart }) {
@@ -1787,6 +1867,11 @@ export struct ChatPage {
         .width(EDGE_RAIL)
         .height('100%')
         .hitTestBehavior(HitTestMode.Transparent)
+      }
+
+      // 新手引导：第一次进工作台，且在欢迎页（还没有选中会话）时提示一次
+      if (this.hintVisible && this.hostReady) {
+        this.swipeHint()
       }
     }
     .width('100%')
