@@ -166,6 +166,20 @@ export interface ModelChoice {
   effortNames: string[];
 }
 
+/**
+ * 模型清单 + 当前选中项（`GET /session/models`）。
+ *
+ * 宿主对 `current` 的内部字段名不作保证（safeModelsValue 透传），所以客户端只做
+ * 宽松解析：provider/model 用别名兜底，解析不到就回空串，UI 退回「选择模型」。
+ */
+export interface ModelCatalog {
+  choices: ModelChoice[];
+  currentProvider: string;
+  currentModel: string;
+  currentModelName: string;
+  currentEffort: string;
+}
+
 /** 宿主状态快照。 */
 export interface StatusInfo {
   name: string;

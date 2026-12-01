@@ -9,6 +9,10 @@
       "value": "#F1F3F5"
     },
     {
+      "name": "dsh_sidebar",
+      "value": "#F9FAFB"
+    },
+    {
       "name": "dsh_surface",
       "value": "#FFFFFF"
     },
@@ -37,12 +41,16 @@
       "value": "#66000000"
     },
     {
+      "name": "dsh_scrim_strong",
+      "value": "#99000000"
+    },
+    {
       "name": "dsh_text",
-      "value": "#182431"
+      "value": "#0F1115"
     },
     {
       "name": "dsh_text_dim",
-      "value": "#414954"
+      "value": "#61666B"
     },
     {
       "name": "dsh_text_faint",

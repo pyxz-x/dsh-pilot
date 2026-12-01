@@ -16,9 +16,9 @@
 
 | 页面 | 能力 |
 | --- | --- |
-| 首页 `pages/HomePage` | 会话列表（标题、最后发言预览、相对时间、运行中/待审批徽标、置顶、错误提示）、下拉刷新、归档切换、新建会话（填绝对路径）、长按操作面板（改名 / 分叉 / 置顶 / 归档）、左上角 **☰ 左侧会话抽屉**（会话列表与新建 / 工作区与项目 / 模型与渠道 / 定时任务 / Git / 连接线路与设置） |
+| 全部会话 `pages/HomePage` | 工作台抽屉里的「全部会话」入口：会话列表（标题、最后发言预览、相对时间、运行中/待审批徽标、置顶、错误提示）、下拉刷新、归档切换、新建会话（填绝对路径）、长按操作面板（改名 / 分叉 / 置顶 / 归档）、左上角返回工作台 |
 | 配对 `pages/PairingPage` | 扫二维码（ScanKit）或粘贴 `dshpair://` 链接、多入口自动尝试（局域网直连 → 直连地址 → 中转）、配对进度日志、失败原因归类 |
-| 聊天 `pages/ChatPage` | 历史消息分页、SSE 实时流式增量、工具调用卡片、审批卡、提问卡、停止/发送（运行中自动改用 `mode=queue` 排队）、模型切换、自动滚底、断线重连与缺口重同步；左上角 **☰ 左侧会话抽屉**（切换会话、返回会话列表），右上角菜单可进 **子代理 / 该会话的定时任务 / 模型与渠道 / 工作区文件 / Git** |
+| 工作台（会话页）`pages/ChatPage` | **根页面**，形态对齐 DSH Harness：左侧抽屉顶部是设备区（设备名 / 线路与延迟 / 平台，可切换设备或添加设备），下面是 `会话 / 工作区 / 已归档` 三视图与工具入口；主区是消息流（历史分页、SSE 实时流式增量、工具调用卡片、审批卡、提问卡、自动滚底、断线重连与缺口重同步）；底部是对话框，**模型选择就在对话框里**（模型 chip → 模型清单、当前模型打勾、只对本会话生效），运行中发送自动改用 `mode=queue` 排队；右上角菜单是 子代理 / 该会话的定时任务 / 工作区文件 / Git |
 | 设置 `pages/SettingsPage` | 宿主信息与凭据有效期、**连接线路探测**（局域网 / 直连 / IPv6 / 中转逐条测速并标出当前在用的一条）、连接测试、宿主切换/解绑、**外观（跟随系统 / 浅色 / 深色）**、清除数据、关于 |
 | 工作区 `pages/WorkspacesPage` | 宿主侧工作区列表与文件树、目录下新建会话、工作区级 Git 状态入口 |
 | 文件 `pages/FilesPage` | 工作区文件浏览、读取预览（`path`/`refs` 走 `X-Dsh-Params` 信封，不进 URL） |
@@ -117,7 +117,7 @@ entry/src/main/ets/
 在鸿蒙这边的状态、落点与缺口，附已知宿主缺陷）**、`验证记录.md`（六轮验证的原始输出与结论，含真机与模拟器联调）、
 以及四个页面级端点手册：`api-workspace.md`、`api-files.md`、`api-git.md`、`api-connection.md`
 （每个文件记录该页真正用到的端点、入参出参、权限位与错误码，字段名与宿主源码对齐）；
-模拟器实测截图 9 张在 `docs/screenshots/`（见第 7 节末）；
+模拟器实测截图 12 张在 `docs/screenshots/`（见第 7 节末）；安卓原型的 UI 手法取证在 [`docs/android-ui-forensics.md`](docs/android-ui-forensics.md)；
 界面规范两份：`harmony-ui-conventions.md`（本仓库的落地写法与自查清单）、`harmony-design-checklist.md`
 （官方条文、数值与抓取来源，附本工程的「不符合项」清单）。
 
@@ -243,15 +243,18 @@ node scripts/check-contrast.cjs                                             # 54
 
 | 截图 | 看点 |
 | --- | --- |
-| [01-首页-会话列表](docs/screenshots/01-首页-会话列表.jpeg) | 顶栏（DSH Pilot + 宿主名 + 连接状态点）、`9 个会话`、归档切换、会话行（标题 / 预览 / 相对时间 / 运行中徽标） |
-| [02-首页-左侧抽屉](docs/screenshots/02-首页-左侧抽屉.jpeg) | `☰` 展开的系统 `SideBarContainer`：工具入口 + 会话列表 + `新建` |
-| [03-工作区与项目](docs/screenshots/03-工作区与项目.jpeg) | `4 个工作区 · 37 个会话`、已归档 (3) |
-| [04-模型与渠道](docs/screenshots/04-模型与渠道.jpeg) | 分组与当前模型、渠道列表 |
-| [05-定时任务](docs/screenshots/05-定时任务.jpeg) | 空态文案与主按钮 |
-| [06-Git](docs/screenshots/06-Git.jpeg) | 分支、与 `origin/main` 的同步状态、暂存统计 |
-| [07-设置](docs/screenshots/07-设置.jpeg) | 当前宿主 / instanceId / 平台、连接线路、外观三选一 |
-| [08-会话页](docs/screenshots/08-会话页.jpeg) | 消息流、工具调用卡片、`↑589 ↓459 缓存142.0k` 用量行 |
-| [09-会话页-左侧抽屉](docs/screenshots/09-会话页-左侧抽屉.jpeg) | 会话页的 `☰` 抽屉：`共 9 个会话`、`返回会话列表` |
+| [01-工作台-欢迎](docs/screenshots/01-工作台-欢迎.jpeg) | 根页面就是会话页：设备名 + 连接状态 + 「新建会话 / 选择会话」两条去路 |
+| [02-抽屉-会话](docs/screenshots/02-抽屉-会话.jpeg) | 左侧抽屉：顶部设备区（设备名 / `局域网 · 63 ms` / `win32 · …`）、`会话 / 工作区 / 已归档` 三视图、底部工具入口 |
+| [03-抽屉-工作区](docs/screenshots/03-抽屉-工作区.jpeg) | 工作区视图（工作区名 · 会话数 · 归档数） |
+| [04-抽屉-已归档](docs/screenshots/04-抽屉-已归档.jpeg) | 已归档会话视图 |
+| [05-全部会话](docs/screenshots/05-全部会话.jpeg) | 抽屉里的「全部会话」推开的老首页：`9 个会话`、归档切换、长按操作面板 |
+| [06-模型与渠道](docs/screenshots/06-模型与渠道.jpeg) | 模型目录分组、当前模型、渠道与失败原因、思考档位 |
+| [07-定时任务](docs/screenshots/07-定时任务.jpeg) | 空态文案与 `新建任务` |
+| [08-Git](docs/screenshots/08-Git.jpeg) | 分支、与 `origin/main` 的同步状态、暂存统计 |
+| [09-工作区文件](docs/screenshots/09-工作区文件.jpeg) | 目录树与「返回上一级」 |
+| [10-设置](docs/screenshots/10-设置.jpeg) | 当前宿主 / instanceId / 平台、连接线路、外观三选一 |
+| [11-工作台-会话](docs/screenshots/11-工作台-会话.jpeg) | 会话页：消息流、工具调用卡片、用量行；底部就是对话框（模型 chip + 发送圆钮） |
+| [12-对话框里的模型选择](docs/screenshots/12-对话框里的模型选择.jpeg) | 点对话框里的模型 chip 弹出模型清单、当前模型打勾——模型选择不再有单独入口 |
 
 复现：`hdc -t 127.0.0.1:10005 install -r entry/build/default/outputs/default/entry-default-signed.hap`，
 首页「扫描二维码配对」→「手动粘贴配对链接」→ 贴 `dshpair://` 串 →「解析链接」→「开始配对」。
@@ -269,6 +272,34 @@ node scripts/check-contrast.cjs                                             # 54
   「局域网直连 / 直连地址 / IPv6 / 中转 HTTP」，由 `ConnectionService` 并发探测挑最快的一条。
 - 语音、本地 TTS、拍照上传图片等依赖原生重库的功能未实现（界面里保留入口或直接省略）。
 - 动画与细节样式按鸿蒙组件重画，颜色与信息层级对齐安卓暗色主题（`common/Theme.ets`）。
+
+### 它是怎么做到「像 DSH」的（附取证）
+
+安卓包（`com.dsh.mobile` 0.5.107）是 **React Native + Hermes**，**不是** WebView 套壳；
+资源里没有任何 HTML/CSS 包，HTML 只出现 1 处且是渲染 markdown/代码块用的模板。
+它靠三件事达到「高度相似」，每一条都能在 `assets/index.android.bundle`（43,699,272 B）的原始字节里复核：
+
+1. **照搬 DSH 的语义令牌键名**：`labelPrimary` / `labelSecondary` / `labelTertiary` / `labelCaption`、
+   `bgBase` / `bgLayer1..3`、`borderL1..3`、`sidebarFill` / `sidebarBackground`、`scrim`、
+   `drawerWidth` / `drawerType` / `drawerState` / `drawerShown`、`composerCardWidth` /
+   `composerBottomInset` / `composerStatsReservedHeight` —— 正是 DSH `design-platform.css` 的
+   `--dsw-alias-*` 与组件变量（去掉 CSS 变量前缀变成 JS 对象键）。
+2. **调色板逐值移植**：`#4176e6`（DSH deepseek-500）、`#e4edfd`（deepseek-100）、`#151517` / `#232324` /
+   `#2C2C2E` / `#353638`（bluish-950/875/850/800）、`#ADB2B8` / `#CFD3D6` / `#F9FAFB`（bluish-400/300/50）
+   等，全部与 DSH 设计令牌同值；但 `bluish` 这个词 0 命中 —— 只搬色值、不搬命名。
+3. **按 DSH 的信息架构重写组件树**：60 个 `*Tsx` 组件里，侧边栏/抽屉（`HomeDrawerShell`、`DrawerBody`、
+   `DrawerDimLayer`、`DrawerWorkspaceGroup`、`EdgeRail`）、会话行（`SessionDragRow`、`AgentChatRow`、
+   `RowTransition`）、会话页（`ChatScreenBody`、`ChatMessageRegion`、`ChatInputBarInner`、`ChatStreamFooter`、
+   `ComposerPopoverHost`、`ModelPicker`）、骨架与过渡（`PageFrame`、`PageSlideLayer`、`SegmentedTabs`、
+   `ShimmerText`、`SpringMotion`）都是照 DSH 的分区职责拆的；动效用 RN Reanimated 的
+   `interpolateColor` / spring 复刻，不是 CSS 过渡。
+
+本仓库据此做了三项对齐：**抽屉会话行补 10fp 行内时间 + 12fp 副标题 + 圆角 12/行内距 8**（对齐 DSH
+`Rows.module.css`）、**主区纯白 + 侧栏 #F9FAFB/#1B1B1C**、**模型选择只在对话框里**。
+**故意没照做**的是品牌色：DSH 的 `#4176E6`（浅）/`#5686FE`（深）上白字对比度只有 4.23 / 3.37，
+达不到本仓库 `scripts/check-contrast.cjs` 的 4.5:1 门槛，改用同色系更深的 `#0A59F7` / `#5B8CFF`（4.83）。
+
+完整证据、复现命令与「还能继续对齐的 5 项」见 [`docs/android-ui-forensics.md`](docs/android-ui-forensics.md)。
 
 ---
 

@@ -17,6 +17,7 @@ import {
   ApprovalCard,
   HistoryItem,
   MessagesPage,
+  ModelCatalog,
   ModelChoice,
   Parse,
   QuestionCard,
@@ -40,6 +41,8 @@ import { ApprovalCardView } from '../components/ApprovalCardView';
 import { QuestionCardView } from '../components/QuestionCardView';
 import { ChatComposer } from '../components/ChatComposer';
 import { LiveStepsBar } from '../components/LiveStepsBar';
+import { WorkbenchDrawer } from '../components/WorkbenchDrawer';
+import { LastSession } from '../common/LastSession';
 
 const TAG = 'ChatPage';
 /** 首屏拉多少条（和安卓版对齐）。 */
@@ -50,6 +53,8 @@ const RESYNC_PAGE: number = 100;
 const OLDER_PAGE: number = 30;
 /** 心跳/连接状态的巡检间隔。 */
 const BEAT_TICK: number = 15000;
+/** 宿主指纹的轮询周期（毫秒）：appState 不是 @State，只能靠轮询发现变化。 */
+const HOST_TICK: number = 1000;
 /** 超过这么久没心跳就当掉线（心跳 15s 一拍）。 */
 const BEAT_STALE: number = 45000;
 /** 已读上报的节流间隔，别每个 chunk 都打一次。 */
@@ -103,13 +108,24 @@ export struct ChatPage {
   @State liveSteps: StepInfo[] = [];
   @State menuOpen: boolean = false;
   @State models: ModelChoice[] = [];
+  @State modelOpen: boolean = false;
+  @State currentModel: string = '';
   @State lastBeatAt: number = 0;
 
-  // 左侧会话抽屉（SideBarContainer.showSideBar）
+  /** 宿主集合变化的广播（AppState 在配对 / 切换设备 / 解绑后 +1）：订阅它让工作台跟着刷新。 */
+  @StorageLink('hostTick') @Watch('onHostTick') hostTick: number = 0;
+
+  // 左侧工作台抽屉（SideBarContainer.showSideBar）
   @State drawerOpen: boolean = false;
-  @State drawerRows: SessionRow[] = [];
-  private drawerLoading: boolean = false;
-  private drawerLoaded: boolean = false;
+  /** 抽屉自己的刷新计数：会话被新建 / 改名 / 归档后 +1，让它重新拉一次。 */
+  @State drawerTick: number = 0;
+  /** 当前会话：工作台在原地切换，不再压路由栈。 */
+  @State activeId: string = '';
+  @State activeTitle: string = '';
+  // 新建会话（半模态）
+  @State newOpen: boolean = false;
+  @State newCwd: string = '';
+  @State creating: boolean = false;
 
   // ---- 非渲染态
   private handle: StreamHandle | undefined = undefined;
@@ -119,6 +135,11 @@ export struct ChatPage {
   private beatTimer: number = -1;
   private readAt: number = 0;
   private resyncing: boolean = false;
+  /** 上一次算出的宿主指纹（''=没有配对任何电脑）；@State 让欢迎页跟着重算。 */
+  @State hostSig: string = '';
+  /** 是否已经配对过：welcomeView 的按钮分支必须挂在 @State 上才会跟着换（appState 不是状态）。 */
+  @State hostReady: boolean = false;
+  private hostTimer: number = -1;
 
   // ------------------------------------------------------------ 生命周期
 
@@ -126,13 +147,38 @@ export struct ChatPage {
     this.beatTimer = setInterval(() => {
       this.checkBeat();
     }, BEAT_TICK);
-    this.loadInitial();
+    // 宿主的增删改都写在 appState 里（普通对象，改了不会重绘）：
+    // 轮询指纹，配对成功回到工作台时立刻变成设备名与新建 / 选择按钮。
+    this.hostSig = this.hostSignature();
+    this.hostReady = appState.hasHost();
+    this.hostTimer = setInterval(() => {
+      this.watchHost();
+    }, HOST_TICK);
+    // 带 sessionId 进来（从「全部会话」里点开的）就用它；
+    // 工作台根页面不带参数，那就恢复上次那条，没有就停在欢迎页。
+    if (this.sessionId.length > 0) {
+      this.activeId = this.sessionId;
+      this.activeTitle = this.title;
+      LastSession.set(this.activeId);
+      this.loadInitial();
+    } else {
+      const last: string = LastSession.get();
+      if (last.length > 0) {
+        this.activeId = last;
+        this.refreshActiveTitle();
+        this.loadInitial();
+      }
+    }
   }
 
   aboutToDisappear(): void {
     if (this.beatTimer !== -1) {
       clearInterval(this.beatTimer);
       this.beatTimer = -1;
+    }
+    if (this.hostTimer !== -1) {
+      clearInterval(this.hostTimer);
+      this.hostTimer = -1;
     }
     if (this.scrollTimer !== -1) {
       clearTimeout(this.scrollTimer);
@@ -164,7 +210,7 @@ export struct ChatPage {
       return undefined;
     }
     try {
-      const page: MessagesPage = await api.messages(this.sessionId, limit, beforeSeq, 0);
+      const page: MessagesPage = await api.messages(this.activeId, limit, beforeSeq, 0);
       return page;
     } catch (err) {
       Logger.warn(`${TAG} 拉历史失败: ${errorText(err)}`);
@@ -252,7 +298,7 @@ export struct ChatPage {
       return;
     }
     this.readAt = now;
-    api.markRead(this.sessionId, this.lastSeq).catch((err: Error) => {
+    api.markRead(this.activeId, this.lastSeq).catch((err: Error) => {
       Logger.warn(`${TAG} 标记已读失败: ${err.message}`);
     });
   }
@@ -282,7 +328,7 @@ export struct ChatPage {
       }
     };
     try {
-      this.handle = api.raw.openSessionStream(this.sessionId, this.lastSeq, handlers);
+      this.handle = api.raw.openSessionStream(this.activeId, this.lastSeq, handlers);
     } catch (err) {
       Logger.error(`${TAG} 开流失败: ${errorText(err)}`);
       toast(`开流失败：${errorText(err)}`);
@@ -578,7 +624,7 @@ export struct ChatPage {
     this.items = ChatReducer.appendUserDraft(this.items, text, clientMessageId);
     this.running = true;
     this.scrollToBottom();
-    api.sendText(this.sessionId, text, clientMessageId, queued ? 'queue' : '').catch((err: Error) => {
+    api.sendText(this.activeId, text, clientMessageId, queued ? 'queue' : '').catch((err: Error) => {
       this.items = ChatReducer.markFailed(this.items, clientMessageId);
       this.running = false;
       toast(`发送失败：${errorText(err)}`);
@@ -590,7 +636,7 @@ export struct ChatPage {
     if (api === undefined) {
       return;
     }
-    api.stop(this.sessionId).then(() => {
+    api.stop(this.activeId).then(() => {
       this.running = false;
     }).catch((err: Error) => {
       toast(`停止失败：${errorText(err)}`);
@@ -606,13 +652,13 @@ export struct ChatPage {
       return;
     }
     this.menuOpen = false;
-    api.fork(this.sessionId, this.lastSeq).then((newId: string) => {
+    api.fork(this.activeId, this.lastSeq).then((newId: string) => {
       if (newId.length === 0) {
         toast('宿主没有返回新会话');
         return;
       }
       toast('已分出分支会话');
-      const params: ChatForkParams = { sessionId: newId, title: `${this.title} · 分支` };
+      const params: ChatForkParams = { sessionId: newId, title: `${this.activeTitle} · 分支` };
       this.nav.pushPathByName('chat', params);
     }).catch((err: Error) => {
       toast(`分支失败：${errorText(err)}`);
@@ -625,7 +671,7 @@ export struct ChatPage {
       return;
     }
     this.menuOpen = false;
-    api.pinSession(this.sessionId, pinned).then(() => {
+    api.pinSession(this.activeId, pinned).then(() => {
       toast(pinned ? '已置顶' : '已取消置顶');
     }).catch((err: Error) => {
       toast(`置顶失败：${errorText(err)}`);
@@ -638,7 +684,7 @@ export struct ChatPage {
       return;
     }
     this.menuOpen = false;
-    api.archiveSession(this.sessionId, true).then(() => {
+    api.archiveSession(this.activeId, true).then(() => {
       toast('已归档');
       this.nav.pop();
     }).catch((err: Error) => {
@@ -653,8 +699,9 @@ export struct ChatPage {
     if (api === undefined) {
       return;
     }
-    api.models(this.sessionId).then((list: ModelChoice[]) => {
-      this.models = list;
+    api.modelCatalog(this.activeId).then((catalog: ModelCatalog) => {
+      this.models = catalog.choices;
+      this.currentModel = catalog.currentModelName;
     }).catch((err: Error) => {
       toast(`拉模型列表失败：${errorText(err)}`);
     });
@@ -665,9 +712,11 @@ export struct ChatPage {
     if (api === undefined) {
       return;
     }
-    api.selectModel(this.sessionId, model.provider, model.model, '').then(() => {
+    api.selectModel(this.activeId, model.provider, model.model, '').then(() => {
       this.menuOpen = false;
-      toast(`已切到 ${model.name.length > 0 ? model.name : model.model}`);
+      this.modelOpen = false;
+      this.currentModel = model.name.length > 0 ? model.name : model.model;
+      toast(`已切到 ${this.currentModel}`);
     }).catch((err: Error) => {
       toast(`切换模型失败：${errorText(err)}`);
     });
@@ -721,9 +770,6 @@ export struct ChatPage {
     animateTo({ duration: Theme.motionBase, curve: Curve.FastOutSlowIn }, () => {
       this.drawerOpen = next;
     });
-    if (next && !this.drawerLoaded) {
-      this.loadDrawerRows();
-    }
   }
 
   private closeDrawer(): void {
@@ -735,159 +781,291 @@ export struct ChatPage {
     });
   }
 
-  /** 抽屉第一次展开时才拉会话列表：进来只发一条请求。 */
-  private async loadDrawerRows(): Promise<void> {
+  /**
+   * 冷启动恢复上次会话时只有 id、没有标题：
+   * 去会话列表里把标题找回来（归档里的也找一遍），找不到就继续显示「会话」。
+   */
+  private refreshActiveTitle(): void {
     const api = appState.api;
-    if (api === undefined || this.drawerLoading) {
+    if (api === undefined) {
       return;
     }
-    this.drawerLoading = true;
-    try {
-      const page: SessionsPage = await api.sessions(false, 0, 30);
-      this.drawerRows = page.items.filter((row: SessionRow): boolean => row.parentSessionId.length === 0);
-      this.drawerLoaded = true;
-    } catch (err) {
-      Logger.warn(TAG, `抽屉里的会话列表拉取失败：${errorText(err)}`);
-    } finally {
-      this.drawerLoading = false;
+    api.sessions(false, 0, 50).then((page: SessionsPage) => {
+      this.applyTitleFrom(page);
+      if (this.activeTitle.length === 0) {
+        api.sessions(true, 0, 50).then((archived: SessionsPage) => {
+          this.applyTitleFrom(archived);
+        }).catch(() => {
+          // 归档列表拉不到就算了
+        });
+      }
+    }).catch(() => {
+      // 拉不到就保持「会话」
+    });
+  }
+
+  private applyTitleFrom(page: SessionsPage): void {
+    for (let i = 0; i < page.items.length; i++) {
+      const row: SessionRow = page.items[i];
+      if (row.sessionId === this.activeId && row.title.length > 0) {
+        this.activeTitle = row.title;
+        return;
+      }
     }
   }
 
-  /** 换成另一个会话：整页替换，避免返回时还要一层层退。 */
-  private openSession(row: SessionRow): void {
+  /** 切到某个会话：原地换数据，不压路由栈。 */
+  private switchToSession(sessionId: string, title: string): void {
+    if (sessionId.length === 0) {
+      return;
+    }
+    if (this.handle !== undefined) {
+      this.handle.close();
+      this.handle = undefined;
+    }
+    this.activeId = sessionId;
+    this.activeTitle = title;
+    this.items = [];
+    this.approvals = [];
+    this.questions = [];
+    this.liveSteps = [];
+    this.hasMore = false;
+    this.loadingMore = false;
+    this.loaded = false;
+    this.lastSeq = 0;
+    this.queueCount = 0;
+    this.running = false;
+    LastSession.set(sessionId);
+    this.models = [];
+    this.currentModel = '';
+    this.loadModels();
     this.closeDrawer();
-    if (row.sessionId === this.sessionId) {
+    this.loadInitial();
+  }
+
+  private openNewSheet(): void {
+    this.newCwd = '';
+    this.newOpen = true;
+  }
+
+  /** 新建会话：给一个电脑上的绝对路径，交给宿主开一条。 */
+  private async createSession(): Promise<void> {
+    if (this.creating) {
       return;
     }
-    this.nav.replacePathByName('chat', { sessionId: row.sessionId, title: row.title });
+    const cwd: string = this.newCwd.trim();
+    if (cwd.length === 0) {
+      toast('请填写电脑上的绝对路径，例如 G:\\repo');
+      return;
+    }
+    const api = appState.api;
+    if (api === undefined) {
+      toast('当前没有可用的宿主，请先配对');
+      return;
+    }
+    this.creating = true;
+    try {
+      const newId: string = await api.newSession(cwd);
+      if (newId.length === 0) {
+        toast('宿主没有返回会话 id');
+        return;
+      }
+      this.newOpen = false;
+      this.drawerTick = this.drawerTick + 1;
+      toast('会话已创建');
+      this.switchToSession(newId, '');
+    } catch (err) {
+      toast(`创建失败：${errorText(err)}`);
+    } finally {
+      this.creating = false;
+    }
   }
 
-  @Builder
-  drawerSessionRow(row: SessionRow) {
-    Column() {
-      Row() {
-        if (row.running) {
-          Circle()
-            .width(8)
-            .height(8)
-            .fill(Theme.accent)
-            .margin({ right: 6 })
-        }
-        Text(row.title.length > 0 ? row.title : '未命名会话')
-          .fontSize(Theme.fontBody)
-          .fontColor(row.sessionId === this.sessionId ? Theme.accent : Theme.text)
-          .fontWeight(row.sessionId === this.sessionId ? FontWeight.Medium : FontWeight.Normal)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .layoutWeight(1)
-      }
-      .width('100%')
+  /** 宿主列表变了（配对 / 切换设备 / 解绑）：抽屉重拉数据，顶栏标题也跟着重算。 */
+  private onHostTick(): void {
+    this.hostSig = this.hostSignature();
+    this.hostReady = appState.hasHost();
+    this.drawerTick = this.drawerTick + 1;
+    if (this.activeId.length > 0) {
+      this.refreshActiveTitle();
+    }
+  }
 
-      if (row.previewText.length > 0) {
-        Text(row.previewText)
-          .fontSize(Theme.fontTiny)
-          .fontColor(Theme.textFaint)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .width('100%')
-          .margin({ top: 2 })
+  /** 宿主集合的指纹：配对 / 切换 / 解绑都会让它变；没有配对时是空串。 */
+  private hostSignature(): string {
+    const host = appState.activeHost();
+    if (host === undefined) {
+      return '';
+    }
+    return `${appState.hosts.length}|${host.instanceId}|${host.name}`;
+  }
+
+  /** 每 HOST_TICK 比一次指纹，变了就把 @State 推一下，触发重绘。 */
+  private watchHost(): void {
+    const sig: string = this.hostSignature();
+    if (sig !== this.hostSig) {
+      this.hostSig = sig;
+      this.hostReady = appState.hasHost();
+      this.drawerTick = this.drawerTick + 1;
+      if (this.activeId.length > 0) {
+        this.refreshActiveTitle();
       }
     }
-    .width('100%')
-    .constraintSize({ minHeight: Theme.rowHeight })
-    .justifyContent(FlexAlign.Center)
-    .alignItems(HorizontalAlign.Start)
-    .stateStyles({ pressed: { .opacity(0.6) } })
-    .onClick(() => {
-      this.openSession(row);
-    })
   }
 
+  /** 顶栏与欢迎页上的设备名。 */
+  private hostLabel(): string {
+    // 先读一下指纹：hostSig 是 @State，宿主变化时这个 @Builder 会跟着重算
+    if (this.hostSig.length === 0) {
+      return '还没有连接电脑';
+    }
+    const host = appState.activeHost();
+    if (host === undefined) {
+      return '还没有连接电脑';
+    }
+    return `${host.name} · ${this.linkLabel()}`;
+  }
+
+  /** 没选会话时的欢迎页：设备状态 + 两条去路。 */
   @Builder
-  drawerPane() {
+  welcomeView() {
     Column() {
-      Row() {
-        Text('会话')
-          .fontSize(Theme.fontTitle)
-          .fontColor(Theme.text)
-          .fontWeight(FontWeight.Medium)
-          .layoutWeight(1)
-        SymbolGlyph(Icons.close)
-          .fontSize(Theme.iconSizeSm)
-          .fontColor([Theme.textDim])
-          .width(Theme.touchTarget)
-          .height(Theme.touchTarget)
-          .accessibilityText('收起会话列表')
-          .stateStyles({ pressed: { .opacity(0.6) } })
+      SymbolGlyph(Icons.message)
+        .fontSize(56)
+        .fontColor([Theme.accentDim])
+      Text('DSH Pilot')
+        .fontSize(Theme.fontH2)
+        .fontColor(Theme.text)
+        .fontWeight(FontWeight.Medium)
+        .margin({ top: Theme.gapLg })
+      Text(this.hostLabel())
+        .fontSize(Theme.fontSmall)
+        .fontColor(Theme.textDim)
+        .margin({ top: Theme.gapSm })
+      Text('左边 ☰ 里是所有会话、工作区和已归档；挑一条接着聊，或者在这里直接开一条新的。')
+        .fontSize(Theme.fontSmall)
+        .fontColor(Theme.textFaint)
+        .textAlign(TextAlign.Center)
+        .maxLines(3)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .margin({ top: Theme.gap })
+        .padding({ left: Theme.gutter, right: Theme.gutter })
+
+      if (this.hostReady) {
+        Button('新建会话')
+          .type(ButtonType.Capsule)
+          .width(220)
+          .height(44)
+          .fontSize(Theme.fontBody)
+          .fontColor(Theme.accentText)
+          .backgroundColor(Theme.accent)
+          .stateStyles({ pressed: { .opacity(0.7) } })
+          .margin({ top: Theme.gapLg })
           .onClick(() => {
-            this.closeDrawer();
+            this.openNewSheet();
+          })
+        Button('选择会话')
+          .type(ButtonType.Capsule)
+          .width(220)
+          .height(44)
+          .fontSize(Theme.fontBody)
+          .fontColor(Theme.text)
+          .backgroundColor(Theme.surfaceHi)
+          .stateStyles({ pressed: { .opacity(0.7) } })
+          .margin({ top: Theme.gap })
+          .onClick(() => {
+            this.toggleDrawer();
+          })
+      } else {
+        Button('扫描二维码配对')
+          .type(ButtonType.Capsule)
+          .width(220)
+          .height(44)
+          .fontSize(Theme.fontBody)
+          .fontColor(Theme.accentText)
+          .backgroundColor(Theme.accent)
+          .stateStyles({ pressed: { .opacity(0.7) } })
+          .margin({ top: Theme.gapLg })
+          .onClick(() => {
+            this.nav.pushPathByName('pair', '');
           })
       }
-      .width('100%')
-      .height(Theme.topBarHeight)
-      .alignItems(VerticalAlign.Center)
-
-      Text(this.drawerRows.length > 0 ? `共 ${this.drawerRows.length} 个会话` : '正在加载会话…')
-        .fontSize(Theme.fontTiny)
-        .fontColor(Theme.textFaint)
-        .width('100%')
-        .padding({ bottom: Theme.gapSm })
-
-      Divider().color(Theme.divider).strokeWidth(0.5)
-
-      List() {
-        ForEach(this.drawerRows, (row: SessionRow) => {
-          ListItem() {
-            this.drawerSessionRow(row)
-          }
-        }, (row: SessionRow) => row.sessionId)
-      }
-      .layoutWeight(1)
-      .width('100%')
-      .edgeEffect(EdgeEffect.Spring)
-      .scrollBar(BarState.Off)
-
-      Divider().color(Theme.divider).strokeWidth(0.5)
-
-      Row() {
-        SymbolGlyph(Icons.back)
-          .fontSize(Theme.iconSize)
-          .fontColor([Theme.textDim])
-          .width(Theme.touchTarget)
-          .height(Theme.touchTarget)
-        Text('返回会话列表')
-          .fontSize(Theme.fontBody)
-          .fontColor(Theme.text)
-          .layoutWeight(1)
-      }
-      .width('100%')
-      .height(Theme.rowHeight)
-      .alignItems(VerticalAlign.Center)
-      .stateStyles({ pressed: { .opacity(0.6) } })
-      .onClick(() => {
-        this.closeDrawer();
-        this.nav.pop();
-      })
     }
     .width('100%')
     .height('100%')
-    .padding({ left: Theme.gutter, right: Theme.gutter, top: Theme.gapSm })
-    .backgroundColor(Theme.surface)
+    .justifyContent(FlexAlign.Center)
+    .alignItems(HorizontalAlign.Center)
+  }
+
+  /** 新建会话的半模态：一个路径输入框。 */
+  @Builder
+  newSheet() {
+    Column() {
+      Text('新建会话')
+        .fontSize(Theme.fontTitle)
+        .fontColor(Theme.text)
+        .fontWeight(FontWeight.Medium)
+        .width('100%')
+      Text('填一个电脑上的绝对路径，宿主会在那里开一条新会话。')
+        .fontSize(Theme.fontSmall)
+        .fontColor(Theme.textDim)
+        .width('100%')
+        .margin({ top: Theme.gapSm })
+      TextInput({ text: this.newCwd, placeholder: 'G:\\repo' })
+        .height(Theme.rowHeight)
+        .fontSize(Theme.fontBody)
+        .backgroundColor(Theme.surfaceAlt)
+        .borderRadius(Theme.radiusSm)
+        .margin({ top: Theme.gap })
+        .onChange((value: string) => {
+          this.newCwd = value;
+        })
+      Row() {
+        Button('取消')
+          .type(ButtonType.Capsule)
+          .layoutWeight(1)
+          .height(42)
+          .fontSize(Theme.fontBody)
+          .fontColor(Theme.text)
+          .backgroundColor(Theme.surfaceHi)
+          .onClick(() => {
+            this.newOpen = false;
+          })
+        Button(this.creating ? '创建中…' : '创建')
+          .type(ButtonType.Capsule)
+          .layoutWeight(1)
+          .height(42)
+          .fontSize(Theme.fontBody)
+          .fontColor(Theme.accentText)
+          .backgroundColor(Theme.accent)
+          .margin({ left: Theme.gap })
+          .enabled(!this.creating)
+          .onClick(() => {
+            this.createSession();
+          })
+      }
+      .width('100%')
+      .margin({ top: Theme.gapLg })
+    }
+    .width('100%')
+    .padding(Theme.gutter)
   }
 
   @Builder
   topBar() {
     Row() {
-      SymbolGlyph(Icons.back)
-        .fontSize(Theme.iconSize)
-        .fontColor([Theme.text])
-        .width(Theme.touchTarget)
-        .height(Theme.touchTarget)
-        .accessibilityText('返回')
-        .stateStyles({ pressed: { .opacity(0.6) } })
-        .onClick(() => {
-          this.nav.pop();
-        })
+      if (this.nav.size() > 1) {
+        SymbolGlyph(Icons.back)
+          .fontSize(Theme.iconSize)
+          .fontColor([Theme.text])
+          .width(Theme.touchTarget)
+          .height(Theme.touchTarget)
+          .accessibilityText('返回')
+          .stateStyles({ pressed: { .opacity(0.6) } })
+          .onClick(() => {
+            this.nav.pop();
+          })
+      }
       SymbolGlyph(Icons.menu)
         .fontSize(Theme.iconSize)
         .fontColor([this.drawerOpen ? Theme.accent : Theme.text])
@@ -899,7 +1077,7 @@ export struct ChatPage {
           this.toggleDrawer();
         })
       Column() {
-        Text(this.title.length > 0 ? this.title : '会话')
+        Text(this.activeTitle.length > 0 ? this.activeTitle : (this.activeId.length > 0 ? '会话' : 'DSH Pilot'))
           .fontSize(Theme.fontTitle)
           .fontColor(Theme.text)
           .fontWeight(FontWeight.Medium)
@@ -927,19 +1105,21 @@ export struct ChatPage {
       .layoutWeight(1)
       .padding({ left: 4, right: 4 })
 
-      SymbolGlyph(Icons.more)
-        .fontSize(Theme.iconSize)
-        .fontColor([Theme.text])
-        .width(Theme.touchTarget)
-        .height(Theme.touchTarget)
-        .accessibilityText('更多操作')
-        .stateStyles({ pressed: { .opacity(0.6) } })
-        .onClick(() => {
-          this.menuOpen = !this.menuOpen;
-          if (this.menuOpen) {
-            this.loadModels();
-          }
-        })
+      if (this.activeId.length > 0) {
+        SymbolGlyph(Icons.more)
+          .fontSize(Theme.iconSize)
+          .fontColor([Theme.text])
+          .width(Theme.touchTarget)
+          .height(Theme.touchTarget)
+          .accessibilityText('更多操作')
+          .stateStyles({ pressed: { .opacity(0.6) } })
+          .onClick(() => {
+            this.menuOpen = !this.menuOpen;
+            if (this.menuOpen) {
+              this.loadModels();
+            }
+          })
+      }
     }
     .width('100%')
     .height(Theme.topBarHeight)
@@ -1046,7 +1226,7 @@ export struct ChatPage {
       .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
       .onClick(() => {
         this.menuOpen = false;
-        const sub: Record<string, string> = { 'sessionId': this.sessionId };
+        const sub: Record<string, string> = { 'sessionId': this.activeId };
         this.nav.pushPathByName('subagents', sub);
       })
       Row() {
@@ -1057,19 +1237,8 @@ export struct ChatPage {
       .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
       .onClick(() => {
         this.menuOpen = false;
-        const sch: Record<string, string> = { 'sessionId': this.sessionId };
+        const sch: Record<string, string> = { 'sessionId': this.activeId };
         this.nav.pushPathByName('schedules', sch);
-      })
-      Row() {
-        this.menuRow(Icons.grid, '模型与渠道', false)
-      }
-      .width('100%')
-      .constraintSize({ minHeight: 48 })
-      .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
-      .onClick(() => {
-        this.menuOpen = false;
-        const mdl: Record<string, string> = { 'sessionId': this.sessionId };
-        this.nav.pushPathByName('models', mdl);
       })
       Row() {
         this.menuRow(Icons.folder, '工作区文件', false)
@@ -1104,39 +1273,6 @@ export struct ChatPage {
         this.menuOpen = false;
         this.nav.pop();
       })
-      if (this.models.length > 0) {
-        Divider()
-          .color(Theme.divider)
-          .margin({ top: 4, bottom: 4 })
-        Text('切换模型')
-          .fontSize(Theme.fontTiny)
-          .fontColor(Theme.textFaint)
-          .width('100%')
-          .padding({ top: Theme.gapXs, bottom: Theme.gapXs })
-        ForEach(this.models, (model: ModelChoice, index: number) => {
-          Row() {
-            Column() {
-              Text(model.name.length > 0 ? model.name : model.model)
-                .fontSize(Theme.fontSmall)
-                .fontColor(Theme.text)
-                .width('100%')
-              Text(`${model.provider}/${model.model}`)
-                .fontSize(Theme.fontTiny)
-                .fontColor(Theme.textFaint)
-                .width('100%')
-            }
-            .alignItems(HorizontalAlign.Start)
-            .layoutWeight(1)
-          }
-          .width('100%')
-          .constraintSize({ minHeight: 48 })
-          .padding({ top: Theme.gapSm, bottom: Theme.gapSm })
-          .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
-          .onClick(() => {
-            this.pickModel(model);
-          })
-        }, (model: ModelChoice, index: number) => `${model.provider}/${model.model}`)
-      }
       }
       .width('100%')
       .padding({ left: Theme.gutter, right: Theme.gutter, bottom: Theme.gapLg })
@@ -1144,6 +1280,88 @@ export struct ChatPage {
     .width('100%')
     .scrollBar(BarState.Off)
     .edgeEffect(EdgeEffect.Spring)
+  }
+
+  /** 当前模型判定：chip 与清单都按显示名比较。 */
+  private isCurrentModel(model: ModelChoice): boolean {
+    const label = model.name.length > 0 ? model.name : model.model;
+    return this.currentModel.length > 0 && label === this.currentModel;
+  }
+
+  /**
+   * 模型选择面板：从对话框的模型 chip 打开。
+   *
+   * 会话语义上只影响本会话（POST /session/select-model 带 sessionId）；
+   * 渠道与密钥仍在左侧抽屉的「模型与渠道」里配置。
+   */
+  @Builder
+  modelSheet() {
+    Column() {
+      Text('选择模型')
+        .fontSize(Theme.fontTitle)
+        .fontColor(Theme.text)
+        .fontWeight(FontWeight.Medium)
+        .width('100%')
+        .padding({ left: Theme.gutter, right: Theme.gutter, top: Theme.gapLg, bottom: Theme.gapSm })
+      Text('只对本会话生效；渠道与密钥在左侧抽屉的「模型与渠道」里配置。')
+        .fontSize(Theme.fontTiny)
+        .fontColor(Theme.textFaint)
+        .width('100%')
+        .padding({ left: Theme.gutter, right: Theme.gutter, bottom: Theme.gapSm })
+      if (this.models.length === 0) {
+        Text('还没有拿到模型清单，连上电脑后再试。')
+          .fontSize(Theme.fontSmall)
+          .fontColor(Theme.textDim)
+          .width('100%')
+          .padding({ left: Theme.gutter, right: Theme.gutter, top: Theme.gap, bottom: Theme.gapLg })
+      } else {
+        List() {
+          ForEach(this.models, (model: ModelChoice, index: number) => {
+            ListItem() {
+              Row() {
+                Column() {
+                  Text(model.name.length > 0 ? model.name : model.model)
+                    .fontSize(Theme.fontBody)
+                    .fontColor(Theme.text)
+                    .maxLines(1)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis })
+                    .width('100%')
+                  Text(`${model.provider}/${model.model}`)
+                    .fontSize(Theme.fontTiny)
+                    .fontColor(Theme.textFaint)
+                    .maxLines(1)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis })
+                    .width('100%')
+                    .margin({ top: 2 })
+                }
+                .alignItems(HorizontalAlign.Start)
+                .layoutWeight(1)
+
+                if (this.isCurrentModel(model)) {
+                  SymbolGlyph(Icons.check)
+                    .fontSize(Theme.iconSizeSm)
+                    .fontColor([Theme.accent])
+                    .accessibilityText('当前模型')
+                }
+              }
+              .width('100%')
+              .constraintSize({ minHeight: Theme.rowHeight })
+              .padding({ left: Theme.gutter, right: Theme.gutter })
+              .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+              .onClick(() => {
+                this.pickModel(model);
+              })
+            }
+          }, (model: ModelChoice, index: number) => `${model.provider}/${model.model}`)
+        }
+        .width('100%')
+        .height(360)
+        .scrollBar(BarState.Off)
+        .edgeEffect(EdgeEffect.Spring)
+      }
+    }
+    .width('100%')
+    .padding({ bottom: Theme.gapLg })
   }
 
   @Builder
@@ -1283,42 +1501,98 @@ export struct ChatPage {
 
   build() {
     SideBarContainer(SideBarContainerType.Overlay) {
-      this.drawerPane()
+      WorkbenchDrawer({
+        nav: this.nav,
+        activeSessionId: this.activeId,
+        refreshTick: this.drawerTick,
+        onPickSession: (sessionId: string, title: string) => {
+          this.switchToSession(sessionId, title);
+        },
+        onNewSession: () => {
+          this.openNewSheet();
+        },
+        onClose: () => {
+          this.closeDrawer();
+        },
+        onOpenAllSessions: () => {
+          this.closeDrawer();
+          this.nav.pushPathByName('sessions', '');
+        },
+        onAddDevice: () => {
+          this.closeDrawer();
+          this.nav.pushPathByName('pair', '');
+        },
+        onHostChanged: () => {
+          this.drawerTick = this.drawerTick + 1;
+        }
+      })
+      .width(300)
+      .height('100%')
 
       Stack() {
       // 背景层：铺满到状态栏 / 手势条下面，内容自身保持默认安全区避让。
       Column()
         .width('100%')
         .height('100%')
-        .backgroundColor(Theme.bg)
+        .backgroundColor(Theme.surface)
         .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
 
       Column() {
         this.topBar()
-        this.messageList()
-        if (this.running && this.liveSteps.length > 0) {
-          LiveStepsBar({ steps: this.liveSteps })
-        }
-        ChatComposer({
-          running: this.running,
-          queueCount: this.queueCount,
-          disabled: this.linkState === 'stale',
-          onSend: (text: string, clientMessageId: string) => {
-            this.send(text, clientMessageId);
-          },
-          onStop: () => {
-            this.stopTurn();
+        if (this.activeId.length > 0) {
+          this.messageList()
+          if (this.running && this.liveSteps.length > 0) {
+            LiveStepsBar({ steps: this.liveSteps })
           }
-        })
+          Column() {
+            ChatComposer({
+              running: this.running,
+              queueCount: this.queueCount,
+              disabled: this.linkState === 'stale',
+              modelLabel: this.currentModel,
+              onSend: (text: string, clientMessageId: string) => {
+                this.send(text, clientMessageId);
+              },
+              onStop: () => {
+                this.stopTurn();
+              },
+              onPickModel: () => {
+                this.loadModels();
+                this.modelOpen = true;
+              }
+            })
+          }
+          .width('100%')
+          .bindSheet($$this.modelOpen, this.modelSheet(), {
+            height: SheetSize.MEDIUM,
+            dragBar: true,
+            showClose: false,
+            backgroundColor: Theme.surface,
+            onDisappear: () => {
+              this.modelOpen = false;
+            }
+          })
+        } else {
+          this.welcomeView()
+        }
       }
       .width('100%')
       .height('100%')
+      .bindSheet($$this.newOpen, this.newSheet(), {
+        height: SheetSize.FIT_CONTENT,
+        dragBar: true,
+        showClose: false,
+        backgroundColor: Theme.surface,
+        onDisappear: () => {
+          this.newOpen = false;
+        }
+      })
 
       if (this.drawerOpen) {
         Column()
           .width('100%')
           .height('100%')
-          .backgroundColor(Theme.scrim)
+          .backgroundColor(Theme.scrimStrong)
           .onClick(() => {
             this.closeDrawer();
           })
@@ -1339,9 +1613,9 @@ export struct ChatPage {
     }
     .showSideBar(this.drawerOpen)
     .sideBarPosition(SideBarPosition.Start)
-    .sideBarWidth(280)
-    .minSideBarWidth(240)
-    .maxSideBarWidth(320)
+    .sideBarWidth(300)
+    .minSideBarWidth(260)
+    .maxSideBarWidth(340)
     .autoHide(false)
     .showControlButton(false)
     .divider({ strokeWidth: 0.5, color: Theme.divider })

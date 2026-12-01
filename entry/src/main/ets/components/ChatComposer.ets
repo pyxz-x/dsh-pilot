@@ -1,10 +1,20 @@
 /**
- * 底部输入区：多行文本 + 发送/停止按钮 + 排队提示。
+ * 底部对话框（composer）：仿 DSH Harness 的 ui-conversation/skeleton/InputBar。
+ *
+ * 对齐点（数值取自 DSH 的 InputBar.module.css）：
+ *  - 外层只有左右留白，卡片自己圆角 28（--dsw-radius-panel）；
+ *  - 卡片里上边是输入区（min-height 36、内距 4/8/0/14，字号 14/行高 24），
+ *    下边是工具行（内距 2/8/6、左右分布、间隔 12）；
+ *  - 工具行左侧是模型选择 chip（DSH 的 .select：高 28、圆角 8、13/20 medium、
+ *    右侧 12px 折角），右侧是发送圆钮（DSH 的 .primary：34 圆、蓝底、白箭头、
+ *    禁用时 0.4 不透明度）。
+ * 模型选择就在对话框里完成（用户要求：会话页与 DSH 一致，模型不再单独占一处）。
  *
  * ArkUI 没有「高度自适应且限行」的现成控件，所以用 TextArea + constraintSize 的
  * maxHeight 做视觉上限（约 6 行），超过就内部滚动。
  */
 import { Theme } from '../common/Theme';
+import { Icons } from '../common/Icons';
 
 @Component
 export struct ChatComposer {
@@ -14,11 +24,16 @@ export struct ChatComposer {
   @Prop queueCount: number = 0;
   /** 没配对/流断开时禁用输入。 */
   @Prop disabled: boolean = false;
+  /** 当前会话选中的模型名；空串时 chip 显示「选择模型」。 */
+  @Prop modelLabel: string = '';
   /** 发送：文本与客户端消息 id 一起交给页面（页面负责乐观插入与失败标记）。 */
   onSend: (text: string, clientMessageId: string) => void = () => {
   };
   /** 停止本轮。 */
   onStop: () => void = () => {
+  };
+  /** 请求打开模型选择面板（页面负责拉清单并弹半模态）。 */
+  onPickModel: () => void = () => {
   };
 
   @State text: string = '';
@@ -43,6 +58,75 @@ export struct ChatComposer {
     this.onSend(body, id);
   }
 
+  /** 工具行左侧的模型 chip：对应 DSH 的 `.select`。 */
+  @Builder
+  modelChip() {
+    Row() {
+      SymbolGlyph(Icons.grid)
+        .fontSize(Theme.fontSmall)
+        .fontColor([Theme.textFaint])
+      Text(this.modelLabel.length > 0 ? this.modelLabel : '选择模型')
+        .fontSize(Theme.fontSmall)
+        .fontColor(Theme.textDim)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .margin({ left: Theme.gapXs, right: Theme.gapXs })
+      SymbolGlyph(Icons.chevronDown)
+        .fontSize(Theme.fontTiny)
+        .fontColor([Theme.textFaint])
+    }
+    .constraintSize({ maxWidth: 200 })
+    .height(Theme.controlSm)
+    .padding({ left: Theme.gapSm, right: Theme.gapSm })
+    .borderRadius(Theme.radiusXs)
+    .enabled(!this.disabled)
+    .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+    .onClick(() => {
+      this.onPickModel();
+    })
+  }
+
+  /** 运行中且输入框有字时的「排队」chip。 */
+  @Builder
+  queueChip() {
+    Text('排队')
+      .fontSize(Theme.fontSmall)
+      .fontColor(Theme.textDim)
+      .height(Theme.controlSm)
+      .padding({ left: Theme.gap, right: Theme.gap })
+      .borderRadius(Theme.radiusXs)
+      .backgroundColor(Theme.surfaceHi)
+      .enabled(this.canSend())
+      .stateStyles({ pressed: { .opacity(0.6) } })
+      .onClick(() => {
+        this.submit();
+      })
+  }
+
+  /** 右侧圆钮：对应 DSH 的 `.primary`（34 圆）。 */
+  @Builder
+  primaryButton() {
+    Stack() {
+      SymbolGlyph(this.running ? Icons.stop : Icons.send)
+        .fontSize(Theme.iconSizeSm)
+        .fontColor([this.running ? Theme.text : Theme.accentText])
+    }
+    .width(Theme.controlLg)
+    .height(Theme.controlLg)
+    .borderRadius(Theme.radiusPill)
+    .backgroundColor(this.running ? Theme.danger : (this.canSend() ? Theme.accent : Theme.surfaceHi))
+    .enabled(this.running || this.canSend())
+    .accessibilityText(this.running ? '停止本轮' : '发送')
+    .stateStyles({ pressed: { .opacity(0.6) } })
+    .onClick(() => {
+      if (this.running) {
+        this.onStop();
+      } else {
+        this.submit();
+      }
+    })
+  }
+
   build() {
     Column() {
       if (this.queueCount > 0) {
@@ -53,67 +137,47 @@ export struct ChatComposer {
           .padding({ left: Theme.gapXs, bottom: Theme.gapXs })
       }
 
-      Row() {
+      // 卡片：DSH 的 .card（radius-panel + 上内距 8）
+      Column() {
         TextArea({ placeholder: this.disabled ? '未连接宿主机' : '发消息…', text: this.text })
           .fontSize(Theme.fontBody)
           .fontColor(Theme.text)
           .placeholderColor(Theme.textFaint)
-          .backgroundColor(Theme.surfaceAlt)
-          .borderRadius(Theme.radiusSm)
-          .padding({ left: Theme.gap, right: Theme.gap, top: Theme.gapSm, bottom: Theme.gapSm })
-          .constraintSize({ minHeight: Theme.touchTarget, maxHeight: 132 })
-          .layoutWeight(1)
+          .backgroundColor(Color.Transparent)
+          .borderRadius(0)
+          .padding({ left: 14, right: Theme.gapSm, top: Theme.gapXs })
+          .constraintSize({ minHeight: 36, maxHeight: 132 })
+          .width('100%')
           .enabled(!this.disabled)
           .onChange((value: string) => {
             this.text = value;
           })
 
-        if (this.running) {
-          // 跑的时候两件事都要能做：停止本轮，或者把这句话排进队列（宿主在下个步骤之后插入）。
-          Button('排队')
-            .fontSize(Theme.fontSmall)
-            .fontColor(Theme.accentText)
-            .backgroundColor(this.canSend() ? Theme.accent : Theme.surfaceHi)
-            .height(Theme.touchTarget)
-            .width(64)
-            .enabled(this.canSend())
-            .stateStyles({ pressed: { .opacity(0.6) } })
-            .margin({ left: Theme.gapSm })
-            .onClick(() => {
-              this.submit();
-            })
-          Button('停止')
-            .fontSize(Theme.fontSmall)
-            .fontColor(Theme.text)
-            .backgroundColor(Theme.danger)
-            .height(Theme.touchTarget)
-            .width(56)
-            .stateStyles({ pressed: { .opacity(0.6) } })
-            .margin({ left: Theme.gapSm })
-            .onClick(() => {
-              this.onStop();
-            })
-        } else {
-          Button('发送')
-            .fontSize(Theme.fontSmall)
-            .fontColor(Theme.accentText)
-            .backgroundColor(this.canSend() ? Theme.accent : Theme.surfaceHi)
-            .height(Theme.touchTarget)
-            .width(64)
-            .enabled(this.canSend())
-            .stateStyles({ pressed: { .opacity(0.6) } })
-            .margin({ left: Theme.gapSm })
-            .onClick(() => {
-              this.submit();
-            })
+        // 工具行：DSH 的 .row（左右分布、内距 2/8/6）
+        Row() {
+          this.modelChip()
+
+          Row() {
+            if (this.running && this.canSend()) {
+              this.queueChip()
+            }
+            this.primaryButton()
+          }
+          .alignItems(VerticalAlign.Center)
         }
+        .width('100%')
+        .justifyContent(FlexAlign.SpaceBetween)
+        .alignItems(VerticalAlign.Center)
+        .padding({ left: Theme.gapSm, right: Theme.gapSm, top: 2, bottom: 6 })
       }
       .width('100%')
-      .alignItems(VerticalAlign.Bottom)
+      .padding({ top: Theme.gapSm })
+      .borderRadius(Theme.radiusPanel)
+      .backgroundColor(Theme.surface)
+      .border({ width: 0.5, color: Theme.stroke })
+      .shadow({ radius: 8, color: Theme.divider, offsetX: 0, offsetY: 2 })
     }
     .width('100%')
-    .padding({ left: Theme.gutter, right: Theme.gutter, top: Theme.gapSm, bottom: Theme.gapSm })
-    .backgroundColor(Theme.surface)
-    .border({ width: { top: 0.5 }, color: Theme.divider })
+    .padding({ left: Theme.gutter, right: Theme.gutter, bottom: 4 })
   }
 }

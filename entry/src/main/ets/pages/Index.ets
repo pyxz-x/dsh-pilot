@@ -22,8 +22,11 @@ const TAG = 'Index';
  * 应用唯一入口：一个 Navigation 容器 + 全局路由表。
  *
  * 页面自己画标题栏（各页顶部栏），所以这里统一 hideTitleBar；
- * 路由名：home(根) / chat / pair / settings / selftest / workspaces / git / files / models。
- * 传参：chat 传 { sessionId, title }，models 传 { sessionId }，其余传空串。
+ * 根页面是**工作台**（ChatPage 不带 sessionId：左边抽屉里放会话/工作区/设备，
+ * 中间是聊天区），其余路由：sessions(全部会话) / chat / pair / settings /
+ * selftest / workspaces / git / files / models / schedules / subagents。
+ * 传参：chat 传 { sessionId, title }，models/schedules/subagents 传 { sessionId }，
+ * 其余传空串。
  */
 @Entry
 @Component
@@ -66,6 +69,8 @@ struct Index {
           sessionId: this.paramStr(param, 'sessionId'),
           title: this.paramStr(param, 'title')
         })
+      } else if (name === 'sessions') {
+        HomePage({ nav: this.stack })
       } else if (name === 'pair') {
         PairingPage({ nav: this.stack })
       } else if (name === 'settings') {
@@ -111,7 +116,8 @@ struct Index {
   build() {
     Navigation(this.stack) {
       if (this.ready) {
-        HomePage({ nav: this.stack })
+        // 根页面就是工作台：左边抽屉（会话 / 工作区 / 设备），中间聊天。
+        ChatPage({ nav: this.stack, sessionId: '', title: '' })
       } else {
         this.booting()
       }

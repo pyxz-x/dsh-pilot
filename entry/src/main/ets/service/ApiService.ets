@@ -1,7 +1,7 @@
 import { DshClient, RpcError } from './DshClient';
 import {
   Parse, SessionRow, SessionDetail, SessionsPage, MessagesPage, HistoryItem,
-  ApprovalCard, QuestionCard, ModelChoice, StatusInfo
+  ApprovalCard, QuestionCard, ModelChoice, ModelCatalog, StatusInfo
 } from '../model/Session';
 import { Logger } from '../common/Logger';
 
@@ -269,6 +269,17 @@ export class ApiService {
   // ------------------------------------------------------------ 模型
 
   async models(sessionId: string): Promise<ModelChoice[]> {
+    const catalog: ModelCatalog = await this.modelCatalog(sessionId);
+    return catalog.choices;
+  }
+
+  /**
+   * 模型清单 + 当前选中项。
+   *
+   * `/session/models` 的 `current` 字段内部名宿主不保证（safeModelsValue 透传），
+   * 所以 provider/model 逐个用别名兜底；拿不到就让 chip 退回「选择模型」。
+   */
+  async modelCatalog(sessionId: string): Promise<ModelCatalog> {
     const query = sessionId.length > 0 ? `?sessionId=${encodeURIComponent(sessionId)}` : '';
     const body = await this.client.get(P + '/session/models', query);
     const out: ModelChoice[] = [];
@@ -300,7 +311,23 @@ export class ApiService {
         Logger.debug(TAG, `provider ${provider} 没有名字`);
       }
     }
-    return out;
+    const cur = Parse.obj(body['current']);
+    const curProvider = Parse.str(cur['provider']) || Parse.str(cur['vendor']);
+    const curModel = Parse.str(cur['model']) || Parse.str(cur['id']);
+    let curName = '';
+    for (let n = 0; n < out.length; n++) {
+      if (out[n].provider === curProvider && out[n].model === curModel) {
+        curName = out[n].name;
+        break;
+      }
+    }
+    return {
+      choices: out,
+      currentProvider: curProvider,
+      currentModel: curModel,
+      currentModelName: curModel.length > 0 ? curName : '',
+      currentEffort: Parse.str(cur['reasoningEffort']) || Parse.str(cur['effort'])
+    };
   }
 
   async selectModel(sessionId: string, provider: string, model: string,

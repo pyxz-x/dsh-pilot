@@ -512,6 +512,17 @@ export struct HomePage {
   @Builder
   topBar() {
     Row() {
+      // 现在首页是「全部会话」页（工作台是根页面），所以左上角有返回。
+      SymbolGlyph(Icons.back)
+        .fontSize(Theme.iconSize)
+        .fontColor([Theme.text])
+        .width(Theme.touchTarget)
+        .height(Theme.touchTarget)
+        .accessibilityText('返回')
+        .stateStyles({ pressed: { .opacity(0.6) } })
+        .onClick(() => {
+          this.nav.pop();
+        })
       Column() {
         Text('DSH Pilot')
           .fontSize(Theme.fontTitle)
@@ -1181,7 +1192,7 @@ export struct HomePage {
         Column()
           .width('100%')
           .height('100%')
-          .backgroundColor(Theme.scrim)
+          .backgroundColor(Theme.scrimStrong)
           .onClick(() => {
             this.closeDrawer();
           })

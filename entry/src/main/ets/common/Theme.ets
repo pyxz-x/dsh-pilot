@@ -17,6 +17,8 @@ export class Theme {
   // ---------------- 颜色 ----------------
   // 背景层次
   static readonly bg: Resource = $r('app.color.dsh_bg');
+  /** 侧栏 / 抽屉底色（DSH：浅 #F9FAFB，深 #1B1B1C） */
+  static readonly sidebar: Resource = $r('app.color.dsh_sidebar');
   static readonly surface: Resource = $r('app.color.dsh_surface');
   static readonly surfaceAlt: Resource = $r('app.color.dsh_surface_alt');
   static readonly surfaceHi: Resource = $r('app.color.dsh_surface_hi');
@@ -27,6 +29,8 @@ export class Theme {
   static readonly stroke: Resource = $r('app.color.dsh_stroke');
   /** 半模态之外的遮罩（尽量用 bindSheet，它自带遮罩）。 */
   static readonly scrim: Resource = $r('app.color.dsh_scrim');
+  /** 抽屉遮罩：比普通遮罩更实，避免底层文字透过抽屉边缘看起来像「字压字」 */
+  static readonly scrimStrong: Resource = $r('app.color.dsh_scrim_strong');
 
   // 文字
   static readonly text: Resource = $r('app.color.dsh_text');
@@ -68,6 +72,12 @@ export class Theme {
   static readonly radiusLg: number = 24;
   /** 胶囊：主按钮、搜索框、标签 */
   static readonly radiusPill: number = 999;
+  /** 卡片/面板圆角：DSH 的 --dsw-radius-panel 是 28。 */
+  static readonly radiusPanel: number = 28;
+  /** 小控件高度：DSH 的 chip / 圆钮都是 28。 */
+  static readonly controlSm: number = 28;
+  /** 主按钮（发送圆钮）直径：DSH 的 .primary 是 34。 */
+  static readonly controlLg: number = 34;
 
   // ---------------- 间距（vp，8 的倍数）----------------
   static readonly gapXs: number = 4;
@@ -78,20 +88,22 @@ export class Theme {
   static readonly gutter: number = 16;
 
   // ---------------- 字号（fp）----------------
-  // 整体比官方正文 16fp 更紧凑一档：这是个信息密度很高的列表 / 聊天 / 日志类应用，
-  // 一屏要放下的行数多，字号越大越难用。全部 ≤20fp，并保持「辅助 < 次要 < 正文 < 标题」的层级。
-  /** 辅助信息 / 角标（官方下限 12fp，不再小） */
-  static readonly fontTiny: number = 12;
+  // 对齐 DSH Harness 前端的实测层级（侧栏基底 14px）：行标题 14 / 副标题 12 / 时间 10。
+  // 这是个信息密度很高的列表 / 聊天 / 日志类应用，一屏要放下的行数多，字号越大越难用。
+  /** 时间戳 / 极小的角标（对齐 DSH 的 10px 时间档） */
+  static readonly fontMicro: number = 10;
+  /** 辅助信息 / 角标 */
+  static readonly fontTiny: number = 11;
   /** 次要文字、列表副标题（13fp：唯一一个非偶数档，用来和 12/14 拉开层级） */
-  static readonly fontSmall: number = 13;
+  static readonly fontSmall: number = 12;
   /** 正文 */
   static readonly fontBody: number = 14;
   /** 区块标题 / 小标题 */
-  static readonly fontTitle: number = 16;
+  static readonly fontTitle: number = 15;
   /** 页面主标题 */
-  static readonly fontLarge: number = 18;
+  static readonly fontLarge: number = 17;
   /** 大标题 / 空态主文案 / 大数字 */
-  static readonly fontH2: number = 20;
+  static readonly fontH2: number = 19;
 
   // ---------------- 触控与尺寸（vp）----------------
   /** 最小可点热区（HarmonyOS 规范：不小于 40vp） */

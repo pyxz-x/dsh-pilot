@@ -77,6 +77,7 @@ export class AppState {
     this.activeInstanceId = host.instanceId;
     await HostStore.setActive(host.instanceId);
     this.bindActive();
+    bumpHostTick();
   }
 
   /** 切换当前宿主。 */
@@ -84,6 +85,7 @@ export class AppState {
     this.activeInstanceId = instanceId;
     await HostStore.setActive(instanceId);
     this.bindActive();
+    bumpHostTick();
   }
 
   /** 解绑一台宿主（会清掉它的密钥与凭据）。 */
@@ -94,6 +96,7 @@ export class AppState {
       await HostStore.setActive(this.activeInstanceId);
     }
     this.bindActive();
+    bumpHostTick();
   }
 
   /** 记住校时结果（避免每次请求都重校）。 */
@@ -107,3 +110,13 @@ export class AppState {
 
 /** 单例：页面直接 import { appState } */
 export const appState: AppState = new AppState();
+
+/**
+ * 宿主集合变化的广播计数。AppStorage 是全局的，页面用 `@StorageLink('hostTick')` 订阅它，
+ * 这样配对 / 切换设备 / 解绑之后，已经挂在导航栏里的页面（根工作台 ChatPage）也会重新渲染。
+ * appState 本身是普通对象、不是 @State，光改它不会触发任何刷新。
+ */
+function bumpHostTick(): void {
+  const tick: number = AppStorage.get<number>('hostTick') ?? 0;
+  AppStorage.setOrCreate<number>('hostTick', tick + 1);
+}

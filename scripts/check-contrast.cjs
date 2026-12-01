@@ -32,7 +32,7 @@ const ratio = (a, b) => {
 // 会落在正文位置的前景色
 const FG = ['dsh_text', 'dsh_text_dim', 'dsh_text_faint', 'dsh_accent', 'dsh_success', 'dsh_warn', 'dsh_danger', 'dsh_icon', 'dsh_icon_dim'];
 // 会当背景的表面色
-const BG = ['dsh_bg', 'dsh_surface', 'dsh_surface_alt', 'dsh_surface_hi', 'dsh_surface_sunken'];
+const BG = ['dsh_bg', 'dsh_sidebar', 'dsh_surface', 'dsh_surface_alt', 'dsh_surface_hi', 'dsh_surface_sunken'];
 // 成对使用的（前景 / 背景）
 const PAIRS = [
   ['dsh_accent_text', 'dsh_accent'],
