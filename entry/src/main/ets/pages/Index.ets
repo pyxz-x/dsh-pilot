@@ -15,6 +15,7 @@ import { FilesPage } from './FilesPage';
 import { ModelsPage } from './ModelsPage';
 import { SchedulesPage } from './SchedulesPage';
 import { SubagentsPage } from './SubagentsPage';
+import { ToastStack } from '../components/ToastStack';
 
 const TAG = 'Index';
 
@@ -137,18 +138,26 @@ struct Index {
   }
 
   build() {
-    Navigation(this.stack) {
-      if (this.ready) {
-        // 根页面就是工作台：左边抽屉（会话 / 工作区 / 设备），中间聊天。
-        ChatPage({ nav: this.stack, sessionId: '', title: '' })
-      } else {
-        this.booting()
+    Stack({ alignContent: Alignment.Top }) {
+      Navigation(this.stack) {
+        if (this.ready) {
+          // 根页面就是工作台：左边抽屉（会话 / 工作区 / 设备），中间聊天。
+          ChatPage({ nav: this.stack, sessionId: '', title: '' })
+        } else {
+          this.booting()
+        }
       }
+      .mode(NavigationMode.Stack)
+      .hideTitleBar(true)
+      .navDestination(this.pageMap)
+      .backgroundColor(Theme.bg)
+      .width('100%')
+      .height('100%')
+
+      // 全局提示栈：任何页面 ToastHub.push() 的条目都落在这一层，
+      // 只画在最上面、不参与点击（提示不挡操作）。
+      ToastStack()
     }
-    .mode(NavigationMode.Stack)
-    .hideTitleBar(true)
-    .navDestination(this.pageMap)
-    .backgroundColor(Theme.bg)
     .width('100%')
     .height('100%')
   }

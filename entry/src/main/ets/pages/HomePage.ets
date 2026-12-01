@@ -1,5 +1,6 @@
 import { promptAction } from '@kit.ArkUI';
 import { Theme } from '../common/Theme';
+import { ToastHub } from '../common/ToastHub';
 import { Icons } from '../common/Icons';
 import { appState } from '../common/AppState';
 import { Logger } from '../common/Logger';
@@ -30,7 +31,7 @@ const POLL_INTERVAL: number = 1500;
 const MIN_REFRESH_GAP: number = 12000;
 
 function toast(message: string): void {
-  promptAction.showToast({ message: message, duration: 2500 });
+  ToastHub.push(message);
 }
 
 function errorText(err: Object): string {

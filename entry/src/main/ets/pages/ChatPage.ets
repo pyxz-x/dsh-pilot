@@ -10,6 +10,7 @@
  */
 import { curves, promptAction } from '@kit.ArkUI';
 import { Theme } from '../common/Theme';
+import { ToastHub } from '../common/ToastHub';
 import { Icons } from '../common/Icons';
 import { appState } from '../common/AppState';
 import { Logger } from '../common/Logger';
@@ -66,7 +67,8 @@ const BEAT_STALE: number = 45000;
 const READ_GAP: number = 5000;
 
 function toast(message: string): void {
-  promptAction.showToast({ message: message, duration: 2500 });
+  // 走全局提示栈（对齐安卓版 ToastStack）：同一时刻可叠几条、样式与界面统一。
+  ToastHub.push(message);
 }
 
 function errorText(err: Object): string {
