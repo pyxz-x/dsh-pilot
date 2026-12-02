@@ -105,6 +105,23 @@ interface QuestionPayload {
  *
  * 所有路径都以 /api/mobile/v1 起算，签名用的 path 与这里一致（中转前缀会被宿主剥掉）。
  */
+/** 一步的过程详情（`GET /session/step`）。
+ *
+ * 消息清单里每步只有摘要：工具的参数/输出、思考的全文都不上手机线路（宿主 wire-cut.js 主动砍掉，
+ * 理由见插件注释「App 的对话页不看过程」）。用户点开某一步时，由这条路由把**那一步**的正文
+ * 单独取回来——这也是安卓版的做法，所以这里的参数是可选的按需请求，不做预取。
+ */
+export interface StepDetail {
+  kind: string;            // tool | think
+  name: string;
+  state: string;           // running | ok | error | stopped
+  argsRaw: string;         // 工具参数原文（JSON 字符串）
+  output: string;          // 工具结果正文
+  text: string;            // 思考全文（kind=think 时用这个）
+  diffs: string;           // 文件改动，已渲染成文本
+  truncated: boolean;      // 正文被宿主截到上限
+}
+
 export class ApiService {
   private client: DshClient;
 
@@ -206,6 +223,62 @@ export class ApiService {
       oldestSeq: Parse.num(body['oldestSeq']),
       resyncRequired: Parse.bool(body['resyncRequired'])
     };
+  }
+
+  /**
+   * 一步的过程详情：工具的参数/输出/diff，或思考全文。
+   *
+   * `seq` 是调用那条事件的位置、`resultSeq` 是结果那条；两者宿主都有才答得出来，所以清单里的
+   * 位置要原样带过来。还在跑的步骤宿主有直播副本，只带 callId 也能取。
+   */
+  async step(sessionId: string, kind: string, callId: string, seq: number, resultSeq: number, index: number): Promise<StepDetail> {
+    let query = `?sessionId=${encodeURIComponent(sessionId)}&kind=${encodeURIComponent(kind)}`;
+    if (callId.length > 0) {
+      query += `&callId=${encodeURIComponent(callId)}`;
+    }
+    if (seq > 0) {
+      query += `&seq=${seq}`;
+    }
+    if (resultSeq > 0) {
+      query += `&resultSeq=${resultSeq}`;
+    }
+    if (index >= 0) {
+      query += `&index=${index}`;
+    }
+    const body = await this.client.get(P + '/session/step', query);
+    const o = Parse.obj(body['step']);
+    return {
+      kind: Parse.str(o['kind']),
+      name: Parse.str(o['name']),
+      state: Parse.str(o['state']),
+      argsRaw: Parse.str(o['argsRaw']),
+      output: Parse.str(o['output']),
+      text: Parse.str(o['text']),
+      diffs: ApiService.diffText(Parse.arr(o['diffs'])),
+      truncated: Parse.bool(o['truncated'])
+    };
+  }
+
+  /** `meta.diffs` 是 `{path, oldText, newText}`：拍平成一段人能读的文本，别把 JSON 摊给用户。 */
+  private static diffText(raw: Object[]): string {
+    const parts: string[] = [];
+    for (let i = 0; i < raw.length; i++) {
+      const d = Parse.obj(raw[i]);
+      const path = Parse.str(d['path']);
+      if (path.length === 0) {
+        continue;
+      }
+      parts.push(`--- ${path}`);
+      const oldText = Parse.str(d['oldText']);
+      if (oldText.length > 0) {
+        parts.push(`- ${oldText}`);
+      }
+      const newText = Parse.str(d['newText']);
+      if (newText.length > 0) {
+        parts.push(`+ ${newText}`);
+      }
+    }
+    return parts.join('\n');
   }
 
   // ------------------------------------------------------------ 发送与轮次

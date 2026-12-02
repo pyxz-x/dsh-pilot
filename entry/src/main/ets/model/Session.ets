@@ -37,6 +37,7 @@ export interface StepInfo {
   kind: string;            // think | tool
   index: number;
   seq: number;
+  resultSeq: number;       // 结果事件的位置（只有工具步有）：/session/step 回落历史要用
   summary: string;
   callId: string;
   name: string;
@@ -294,6 +295,7 @@ export class Parse {
       kind: Parse.str(o['kind']),
       index: Parse.num(o['index']),
       seq: Parse.num(o['seq']),
+      resultSeq: Parse.num(o['resultSeq']),
       summary: Parse.str(o['summary']),
       callId: Parse.str(o['callId']),
       name: Parse.str(o['name']),

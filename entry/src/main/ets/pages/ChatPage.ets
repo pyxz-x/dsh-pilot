@@ -38,6 +38,7 @@ import {
 import { ChatReducer } from '../viewmodel/ChatReducer';
 import { RpcError, StreamHandle, StreamHandlers } from '../service/DshClient';
 import { Permission, PermissionDenial } from '../service/Permission';
+import { StepDetail } from '../service/ApiService';
 import { MessageBubble } from '../components/MessageBubble';
 import { ApprovalCardView } from '../components/ApprovalCardView';
 import { QuestionCardView } from '../components/QuestionCardView';
@@ -145,6 +146,18 @@ export struct ChatPage {
   @State currentEfforts: string[] = [];
   @State currentEffortNames: string[] = [];
   @State lastBeatAt: number = 0;
+
+  // 一步的过程详情（参数 / 输出 / 思考全文）。手机线路上这些正文被宿主的 wire-cut 砍掉了，
+  // 安卓版也是「点开某一步才打 /session/step」；所以这里是按需取，不在消息里预取。
+  @State stepOpen: boolean = false;
+  @State stepLoading: boolean = false;
+  @State stepError: string = '';
+  @State stepTitle: string = '';
+  @State stepState: string = '';
+  @State stepArgs: string = '';
+  @State stepOutput: string = '';
+  @State stepDiff: string = '';
+  @State stepTruncated: boolean = false;
 
   /** 宿主集合变化的广播（AppState 在配对 / 切换设备 / 解绑后 +1）：订阅它让工作台跟着刷新。 */
   @StorageLink('hostTick') @Watch('onHostTick') hostTick: number = 0;
@@ -1464,6 +1477,184 @@ export struct ChatPage {
    * 会话语义上只影响本会话（POST /session/select-model 带 sessionId）；
    * 渠道与密钥仍在左侧抽屉的「模型与渠道」里配置。
    */
+  /** 在已加载的消息与直播步骤里按 callId 找回这一步的位置（seq / resultSeq 只有清单里带）。 */
+  private findToolStep(callId: string): StepInfo | undefined {
+    for (let i = 0; i < this.items.length; i++) {
+      const steps: StepInfo[] = this.items[i].steps;
+      for (let j = 0; j < steps.length; j++) {
+        if (steps[j].callId.length > 0 && steps[j].callId === callId) {
+          return steps[j];
+        }
+      }
+    }
+    for (let k = 0; k < this.liveSteps.length; k++) {
+      if (this.liveSteps[k].callId === callId) {
+        return this.liveSteps[k];
+      }
+    }
+    return undefined;
+  }
+
+  /** 点开一个工具块：先摊开骨架，再去电脑取那一步的参数与输出。 */
+  private openToolStep(callId: string): void {
+    const step: StepInfo | undefined = this.findToolStep(callId);
+    const name: string = step !== undefined && step.name.length > 0 ? step.name : '工具';
+    this.loadStep('tool', callId, step !== undefined ? step.seq : 0,
+      step !== undefined ? step.resultSeq : 0, -1, name);
+  }
+
+  /** 点开轨迹条里的某一步：思考取全文，工具取参数与输出。 */
+  private openStepRow(step: StepInfo): void {
+    const isThink: boolean = step.kind === 'think';
+    const name: string = step.name.length > 0 ? step.name : (isThink ? '思考' : '步骤');
+    this.loadStep(isThink ? 'think' : 'tool', step.callId, step.seq, step.resultSeq, step.index, name);
+  }
+
+  /** 取一步的详情。取不到不是致命错误：如实把宿主的话摆在半模态里，用户可以再点一次。 */
+  private async loadStep(kind: string, callId: string, seq: number, resultSeq: number, index: number, label: string): Promise<void> {
+    this.stepTitle = label;
+    this.stepState = '';
+    this.stepArgs = '';
+    this.stepOutput = '';
+    this.stepDiff = '';
+    this.stepError = '';
+    this.stepTruncated = false;
+    this.stepOpen = true;
+    this.stepLoading = true;
+    const api = appState.api;
+    if (api === undefined) {
+      this.stepLoading = false;
+      this.stepError = '还没有连上电脑';
+      return;
+    }
+    try {
+      const detail: StepDetail = await api.step(this.activeId, kind, callId, seq, resultSeq, index);
+      this.stepState = detail.state;
+      this.stepArgs = detail.argsRaw;
+      this.stepOutput = detail.kind === 'think' ? detail.text : detail.output;
+      this.stepDiff = detail.diffs;
+      this.stepTruncated = detail.truncated;
+      if (detail.name.length > 0) {
+        this.stepTitle = detail.name;
+      }
+    } catch (err) {
+      this.stepError = errorText(err);
+    } finally {
+      this.stepLoading = false;
+    }
+  }
+
+  private stepStateLabel(): string {
+    if (this.stepState === 'running') {
+      return '运行中';
+    }
+    if (this.stepState === 'error') {
+      return '失败';
+    }
+    if (this.stepState === 'stopped') {
+      return '已停止';
+    }
+    return this.stepState.length > 0 ? '完成' : '';
+  }
+
+  @Builder
+  stepBlock(label: string, body: string) {
+    Column() {
+      Text(label)
+        .fontSize(Theme.fontTiny)
+        .fontColor(Theme.labelTertiary)
+        .margin({ bottom: Theme.gapXs })
+      Text(body)
+        .fontSize(Theme.fontSmall)
+        .fontColor(Theme.labelPrimary)
+        .fontFamily('monospace')
+        .width('100%')
+        .textAlign(TextAlign.Start)
+        .copyOption(CopyOptions.LocalDevice)
+        .padding(Theme.gapSm)
+        .backgroundColor(Theme.markdownCodeBlock)
+        .borderRadius(Theme.radiusMd)
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+    .margin({ bottom: Theme.gap })
+  }
+
+  /** 一步的明细：参数 / 输出 / 改动，正文都可能很长，所以整块可滚。 */
+  @Builder
+  stepSheet() {
+    Column() {
+      Row() {
+        Text(this.stepTitle.length > 0 ? this.stepTitle : '这一步')
+          .fontSize(Theme.fontTitle)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(Theme.labelPrimary)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .layoutWeight(1)
+        if (this.stepStateLabel().length > 0) {
+          Text(this.stepStateLabel())
+            .fontSize(Theme.fontTiny)
+            .fontColor(Theme.labelTertiary)
+            .margin({ left: Theme.gapSm })
+        }
+      }
+      .width('100%')
+      .padding({ left: Theme.gutter, right: Theme.gutter, top: Theme.gapLg, bottom: Theme.gap })
+
+      if (this.stepLoading) {
+        Column() {
+          ShimmerLine({ lineWidth: '70%' })
+          ShimmerLine({ lineWidth: '52%' })
+        }
+        .width('100%')
+        .padding({ left: Theme.gutter, right: Theme.gutter })
+      } else if (this.stepError.length > 0) {
+        Text(this.stepError)
+          .fontSize(Theme.fontSmall)
+          .fontColor(Theme.stateErrorPrimary)
+          .width('100%')
+          .padding({ left: Theme.gutter, right: Theme.gutter, bottom: Theme.gutter })
+      } else {
+        Scroll() {
+          Column() {
+            if (this.stepArgs.length > 0) {
+              this.stepBlock('参数', this.stepArgs)
+            }
+            if (this.stepOutput.length > 0) {
+              this.stepBlock('输出', this.stepOutput)
+            }
+            if (this.stepDiff.length > 0) {
+              this.stepBlock('改动', this.stepDiff)
+            }
+            if (this.stepTruncated) {
+              Text('正文太长，电脑只回了前一段')
+                .fontSize(Theme.fontTiny)
+                .fontColor(Theme.labelTertiary)
+                .width('100%')
+                .margin({ bottom: Theme.gap })
+            }
+            if (this.stepArgs.length === 0 && this.stepOutput.length === 0 && this.stepDiff.length === 0) {
+              Text('这一步没有留在电脑上的正文')
+                .fontSize(Theme.fontSmall)
+                .fontColor(Theme.labelTertiary)
+                .width('100%')
+            }
+          }
+          .width('100%')
+          .alignItems(HorizontalAlign.Start)
+          .padding({ left: Theme.gutter, right: Theme.gutter, bottom: Theme.gutter })
+        }
+        .width('100%')
+        .scrollBar(BarState.Auto)
+        .constraintSize({ maxHeight: '60%' })
+        .align(Alignment.TopStart)
+      }
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+  }
+
   @Builder
   modelSheet() {
     Column() {
@@ -1620,7 +1811,12 @@ export struct ChatPage {
   @Builder
   messageRow(item: HistoryItem) {
     if (item.kind === ITEM_MESSAGE) {
-      MessageBubble({ item: item })
+      MessageBubble({
+        item: item,
+        onOpenStep: (callId: string) => {
+          this.openToolStep(callId);
+        }
+      })
     } else if (item.kind === ITEM_COMPACTION) {
       this.noticeLine(item.summary.length > 0 ? `上下文已压缩 · ${item.summary}` : '上下文已压缩，更早的细节被收起', Theme.labelTertiary)
     } else if (item.kind === ITEM_COMMAND) {
@@ -1903,13 +2099,27 @@ export struct ChatPage {
         .height('100%')
         .backgroundColor(Theme.bgLayer1)
         .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+        .bindSheet($$this.stepOpen, this.stepSheet(), {
+          height: SheetSize.MEDIUM,
+          dragBar: true,
+          showClose: false,
+          backgroundColor: Theme.bgLayer1,
+          onDisappear: () => {
+            this.stepOpen = false;
+          }
+        })
 
       Column() {
         this.topBar()
         if (this.activeId.length > 0) {
           this.messageList()
           if (this.running && this.liveSteps.length > 0) {
-            LiveStepsBar({ steps: this.liveSteps })
+            LiveStepsBar({
+              steps: this.liveSteps,
+              onOpenStep: (step: StepInfo) => {
+                this.openStepRow(step);
+              }
+            })
           } else if (this.running) {
             // 模型还没吐出第一个 live-step：给一条呼吸占位，替代干等
             ShimmerLine({ lineWidth: '42%' })

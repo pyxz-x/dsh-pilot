@@ -17,6 +17,8 @@ import { LiveStepsBar } from './LiveStepsBar';
 @Component
 export struct MessageBubble {
   @Prop item: HistoryItem = ChatReducer.emptyItem();
+  /** 点开一个工具块：页面按 callId 去电脑取那一步的参数与输出。 */
+  onOpenStep: (callId: string) => void = () => {};
 
   /** 图片占位框：不加载真实数据，只告诉用户「这里有张图」。 */
   @Builder
@@ -160,7 +162,7 @@ export struct MessageBubble {
                   .width('100%')
                   .margin({ top: index === 0 ? 0 : Theme.gapLg })
               } else if (block.type === 'tool-call') {
-                ToolCallCard({ block: block })
+                ToolCallCard({ block: block, onOpen: this.onOpenStep })
               } else if (block.type === 'image') {
                 this.imagePlaceholder(block)
               }

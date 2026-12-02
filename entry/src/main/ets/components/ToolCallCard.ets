@@ -1,8 +1,9 @@
 /**
- * 一个工具调用块：折叠态显示「名字 + 状态色点 + 一行摘要」，点开看参数与输出。
+ * 一个工具调用块：折叠态显示「名字 + 状态色点 + 一行摘要」，点一下看参数与输出。
  *
- * 手机线路上工具参数/结果正文被裁掉了（wire-cut.js），所以 argsRaw / output 经常是空串，
- * 这时候只画骨架，别画空框。
+ * 参数与结果正文**不在手机线路上**：宿主 wire-cut.js 为了省流量主动砍掉了（插件的说法是
+ * 「App 的对话页不看过程」），所以这里的 argsRaw / output 经常是空串。要看得点开时去
+ * `GET /session/step` 单独取——安卓版也是这么做的，取的动作在 ChatPage 里。
  */
 import { Block } from '../model/Session';
 import { Theme } from '../common/Theme';
@@ -12,8 +13,8 @@ import { ChatReducer } from '../viewmodel/ChatReducer';
 @Component
 export struct ToolCallCard {
   @Prop block: Block = ChatReducer.emptyBlock();
-
-  @State open: boolean = false;
+  /** 点开这一步：把 callId 交给页面，由它按需去电脑取参数与输出。 */
+  onOpen: (callId: string) => void = () => {};
 
   /** 状态 → 颜色：running 琥珀、ok 绿、error 红、stopped 灰。 */
   private stateColor(): ResourceColor {
@@ -45,7 +46,7 @@ export struct ToolCallCard {
     return '';
   }
 
-  /** 折叠态的一行摘要：优先参数首行，其次输出首行。 */
+  /** 折叠态的一行摘要：优先参数首行，其次输出首行（线路没砍走时才有）。 */
   private summary(): string {
     const args = this.block.argsRaw;
     if (args.length > 0) {
@@ -74,18 +75,6 @@ export struct ToolCallCard {
     return text.length > max ? `${text.substring(0, max)}…` : text;
   }
 
-  /** 输出只给人看前若干行，别把一份长结果铺满屏。 */
-  private static head(text: string, maxLines: number): string {
-    if (text.length === 0) {
-      return '';
-    }
-    const lines = text.split('\n');
-    if (lines.length <= maxLines) {
-      return text;
-    }
-    return `${lines.slice(0, maxLines).join('\n')}\n…`;
-  }
-
   build() {
     Column() {
       Row() {
@@ -108,7 +97,7 @@ export struct ToolCallCard {
             .margin({ left: 8 })
         }
         Blank()
-        SymbolGlyph(this.open ? Icons.chevronDown : Icons.chevronRight)
+        SymbolGlyph(Icons.chevronRight)
           .fontSize(Theme.iconSizeSm)
           .fontColor([Theme.labelTertiary])
       }
@@ -116,14 +105,12 @@ export struct ToolCallCard {
       .padding({ left: Theme.gap, right: Theme.gap, top: Theme.gapSm, bottom: Theme.gapSm })
       .constraintSize({ minHeight: Theme.touchTarget })
       .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
-      .accessibilityText(this.open ? '收起工具详情' : '展开工具详情')
+      .accessibilityText('查看这一步的参数与输出')
       .onClick(() => {
-        animateTo({ duration: Theme.motionBase, curve: Curve.Friction }, () => {
-          this.open = !this.open;
-        });
+        this.onOpen(this.block.callId);
       })
 
-      if (this.summary().length > 0 && !this.open) {
+      if (this.summary().length > 0) {
         Text(this.summary())
           .fontSize(Theme.fontTiny)
           .fontColor(Theme.labelSecondary)
@@ -131,44 +118,6 @@ export struct ToolCallCard {
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .width('100%')
           .padding({ left: 22, right: 10, bottom: 8 })
-      }
-
-      if (this.open) {
-        if (this.block.argsRaw.length > 0) {
-          Text(ToolCallCard.head(this.block.argsRaw, 12))
-            .fontSize(Theme.fontTiny)
-            .fontColor(Theme.labelPrimary)
-            .fontFamily('monospace')
-            .width('100%')
-            .maxLines(12)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-            .padding(8)
-            .backgroundColor(Theme.markdownCodeBlock)
-            .borderRadius(Theme.radiusMd)
-            .margin({ left: 10, right: 10, bottom: 6 })
-            .textAlign(TextAlign.Start)
-        }
-        if (this.block.output.length > 0) {
-          Text(ToolCallCard.head(this.block.output, 20))
-            .fontSize(Theme.fontTiny)
-            .fontColor(Theme.labelPrimary)
-            .fontFamily('monospace')
-            .width('100%')
-            .maxLines(20)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-            .padding(8)
-            .backgroundColor(Theme.markdownCodeBlock)
-            .borderRadius(Theme.radiusMd)
-            .margin({ left: 10, right: 10, bottom: 8 })
-            .textAlign(TextAlign.Start)
-        }
-        if (this.block.argsRaw.length === 0 && this.block.output.length === 0) {
-          Text('参数与输出不上手机线路')
-            .fontSize(Theme.fontTiny)
-            .fontColor(Theme.labelTertiary)
-            .width('100%')
-            .padding({ left: 22, right: 10, bottom: 8 })
-        }
       }
     }
     .width('100%')

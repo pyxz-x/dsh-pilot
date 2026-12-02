@@ -18,7 +18,7 @@
 | --- | --- |
 | 全部会话 `pages/HomePage` | 工作台抽屉里的「全部会话」入口：会话列表（标题、最后发言预览、相对时间、运行中/待审批徽标、置顶、错误提示）、下拉刷新、归档切换、新建会话（填绝对路径）、长按操作面板（改名 / 分叉 / 置顶 / 归档）、左上角返回工作台 |
 | 配对 `pages/PairingPage` | 扫二维码（ScanKit）或粘贴 `dshpair://` 链接、多入口自动尝试（局域网直连 → 直连地址 → 中转）、配对进度日志、失败原因归类 |
-| 工作台（会话页）`pages/ChatPage` | **根页面**，形态对齐 DSH Harness：左侧抽屉顶部是设备区（设备名 / 线路与延迟 / 平台，可切换设备或添加设备），下面是 `会话 / 工作区 / 已归档` 三视图与工具入口；主区是消息流（历史分页、SSE 实时流式增量、工具调用卡片、审批卡、提问卡、自动滚底、断线重连与缺口重同步）；底部是对话框，**模型选择就在对话框里**（模型 chip → 模型清单、当前模型打勾、只对本会话生效），运行中发送自动改用 `mode=queue` 排队；右上角菜单是 子代理 / 该会话的定时任务 / 工作区文件 / Git |
+| 工作台（会话页）`pages/ChatPage` | **根页面**，形态对齐 DSH Harness：左侧抽屉顶部是设备区（设备名 / 线路与延迟 / 平台，可切换设备或添加设备），下面是 `会话 / 工作区 / 已归档` 三视图与工具入口；主区是消息流（历史分页、SSE 实时流式增量、工具调用卡片、审批卡、提问卡、自动滚底、断线重连与缺口重同步）；底部是对话框，**模型选择就在对话框里**（模型 chip → 模型清单、当前模型打勾、只对本会话生效），运行中发送自动改用 `mode=queue` 排队；**点开工具卡或轨迹条里的某一步会按需拉 `/session/step` 取回参数 / 输出 / diff**（宿主的 wire-cut 不把过程正文发到手机线路上，安卓版同样按需取）；右上角菜单是 子代理 / 该会话的定时任务 / 工作区文件 / Git |
 | 设置 `pages/SettingsPage` | 宿主信息与凭据有效期、**连接线路探测**（局域网 / 直连 / IPv6 / 中转逐条测速并标出当前在用的一条）、连接测试、宿主切换/解绑、**外观（跟随系统 / 浅色 / 深色）**、清除数据、关于 |
 | 工作区 `pages/WorkspacesPage` | 宿主侧工作区列表与文件树、目录下新建会话、工作区级 Git 状态入口 |
 | 文件 `pages/FilesPage` | 工作区文件浏览、读取预览（`path`/`refs` 走 `X-Dsh-Params` 信封，不进 URL） |
@@ -117,7 +117,7 @@ entry/src/main/ets/
 在鸿蒙这边的状态、落点与缺口，附已知宿主缺陷）**、`验证记录.md`（六轮验证的原始输出与结论，含真机与模拟器联调）、
 以及四个页面级端点手册：`api-workspace.md`、`api-files.md`、`api-git.md`、`api-connection.md`
 （每个文件记录该页真正用到的端点、入参出参、权限位与错误码，字段名与宿主源码对齐）；
-模拟器实测截图 14 张在 `docs/screenshots/`（见第 7 节末）；安卓原型的 UI 手法取证在 [`docs/android-ui-forensics.md`](docs/android-ui-forensics.md)；
+模拟器实测截图 15 张在 `docs/screenshots/`（见第 7 节末）；安卓原型的 UI 手法取证在 [`docs/android-ui-forensics.md`](docs/android-ui-forensics.md)；
 界面规范两份：`harmony-ui-conventions.md`（本仓库的落地写法与自查清单）、`harmony-design-checklist.md`
 （官方条文、数值与抓取来源，附本工程的「不符合项」清单）。
 
@@ -262,6 +262,7 @@ grep -rc 'app\.color\.dsw_' entry/src/main/ets/common/Theme.ets --include=*.ets 
 | [12-对话框里的模型选择](docs/screenshots/12-对话框里的模型选择.jpeg) | 点对话框里的模型 chip 弹出模型清单、当前模型打勾，清单上方是「推理档位」分段 |
 | [13-推理档位-已切到High](docs/screenshots/13-推理档位-已切到High.jpeg) | 点 `High` 后档位落库（`POST /session/select-model` 带 `reasoningEffort`），chip 与档位标签同步 |
 | [14-扇形快捷菜单](docs/screenshots/14-扇形快捷菜单.jpeg) | 长按导轨凸耳摊开的五个圆钮：新会话 / 全部会话 / 模型 / 定时 / 设置 |
+| [15-步骤详情-参数与输出](docs/screenshots/15-步骤详情-参数与输出.jpeg) | 点开一张工具卡后按需取回的正文：参数与输出（宿主的 wire-cut 不上线路，点开才打 `/session/step`） |
 
 复现：`hdc -t 127.0.0.1:10005 install -r entry/build/default/outputs/default/entry-default-signed.hap`，
 首页「扫描二维码配对」→「手动粘贴配对链接」→ 贴 `dshpair://` 串 →「解析链接」→「开始配对」。

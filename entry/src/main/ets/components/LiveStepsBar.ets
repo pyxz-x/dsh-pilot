@@ -11,6 +11,8 @@ import { Icons } from '../common/Icons';
 @Component
 export struct LiveStepsBar {
   @Prop steps: StepInfo[] = [];
+  /** 点开某一步看明细（工具的参数与输出、思考的全文）：正文按需去电脑取，不在清单里。 */
+  onOpenStep: (step: StepInfo) => void = () => {};
 
   @State open: boolean = false;
 
@@ -114,6 +116,11 @@ export struct LiveStepsBar {
           .width('100%')
           .alignItems(VerticalAlign.Top)
           .padding({ left: 20, right: 10, top: 3, bottom: 3 })
+          .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
+          .accessibilityText('查看这一步的明细')
+          .onClick(() => {
+            this.onOpenStep(step);
+          })
         }, (step: StepInfo, index: number) => `${index}_${step.kind}_${step.callId}_${step.name}_${step.state}_${step.summary.length}`)
       }
     }

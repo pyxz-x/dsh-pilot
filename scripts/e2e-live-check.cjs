@@ -124,6 +124,35 @@ async function main() {
     if (msgs.body && Array.isArray(msgs.body.items)) ok(`GET /session/messages → 200，${msgs.body.items.length} 条，lastSeq=${msgs.body.lastSeq}`)
     else bad('GET /session/messages 未通过：' + JSON.stringify(msgs).slice(0, 200))
 
+    // 清单（turnProcess.steps）只带摘要与位置，工具参数/输出被宿主的 wire-cut 砍掉了；
+    // 安卓版和本 App 都是「点开某一步才打 /session/step」，这里照样验一次按需取正文。
+    const wide = await call('GET', `/api/mobile/v1/session/messages?sessionId=${encodeURIComponent(sessionId)}&limit=40`)
+    let toolStep = null
+    for (const it of (wide.body && wide.body.items) || []) {
+      for (const s of (it.turnProcess && it.turnProcess.steps) || []) {
+        if (s.kind === 'tool' && s.callId) { toolStep = s; break }
+      }
+      if (!toolStep) {
+        for (const blk of it.blocks || []) {
+          if (blk.type === 'tool-call' && blk.callId) { toolStep = blk; break }
+        }
+      }
+      if (toolStep) break
+    }
+    if (toolStep) {
+      const q = `?sessionId=${encodeURIComponent(sessionId)}&kind=tool&callId=${encodeURIComponent(toolStep.callId)}` +
+        `${toolStep.seq ? '&seq=' + toolStep.seq : ''}${toolStep.resultSeq ? '&resultSeq=' + toolStep.resultSeq : ''}`
+      const detail = await call('GET', `/api/mobile/v1/session/step${q}`)
+      const step = detail.body && detail.body.step
+      if (step && (step.argsRaw || step.output)) {
+        ok(`GET /session/step → 200，${step.name || toolStep.name} 参数 ${String(step.argsRaw || '').length} 字符、输出 ${String(step.output || '').length} 字符（按需取正文这条通了）`)
+      } else {
+        bad('GET /session/step 拿到空正文：' + JSON.stringify(detail).slice(0, 240))
+      }
+    } else {
+      ok('GET /session/step → 跳过（最近 40 条消息里没有工具步）')
+    }
+
     const models = await call('GET', `/api/mobile/v1/session/models?sessionId=${encodeURIComponent(sessionId)}`)
     if (models.body && models.body.ok === true) ok(`GET /session/models → 200，当前=${models.body.current && models.body.current.model}，分组=${(models.body.groups || []).length}`)
     else bad('GET /session/models 未通过：' + JSON.stringify(models).slice(0, 200))
