@@ -13,7 +13,7 @@
  * ArkUI 没有「高度自适应且限行」的现成控件，所以用 TextArea + constraintSize 的
  * maxHeight 做视觉上限（约 6 行），超过就内部滚动。
  */
-import { Theme } from '../common/Theme';
+import { Specific, Theme } from '../common/Theme';
 import { Icons } from '../common/Icons';
 
 @Component
@@ -137,8 +137,8 @@ export struct ChatComposer {
           .padding({ left: Theme.gapXs, bottom: Theme.gapXs })
       }
 
-      // 卡片：DSH 的 .card（radius-panel + 上内距 8）
-      Column() {
+      // 卡片：DSH 的 .card（radius-panel + 上内距 8 + gap 12 + elevation-soft）
+      Column({ space: Theme.gap }) {
         TextArea({ placeholder: this.disabled ? '未连接宿主机' : '发消息…', text: this.text })
           .fontSize(Theme.fontBody)
           .fontColor(Theme.labelPrimary)
@@ -153,7 +153,7 @@ export struct ChatComposer {
             this.text = value;
           })
 
-        // 工具行：DSH 的 .row（左右分布、内距 2/8/6）
+        // 工具行：DSH 的 .accessory（左右分布、内距 10/12/0）
         Row() {
           this.modelChip()
 
@@ -168,16 +168,16 @@ export struct ChatComposer {
         .width('100%')
         .justifyContent(FlexAlign.SpaceBetween)
         .alignItems(VerticalAlign.Center)
-        .padding({ left: Theme.gapSm, right: Theme.gapSm, top: 2, bottom: 6 })
+        .padding({ left: Theme.gap, right: Theme.gap, top: 10, bottom: 0 })
       }
       .width('100%')
       .padding({ top: Theme.gapSm })
       .borderRadius(Theme.radiusPanel)
-      .backgroundColor(Theme.bgLayer1)
-      .border({ width: 0.5, color: Theme.borderL4 })
-      .shadow({ radius: 8, color: Theme.borderL2, offsetX: 0, offsetY: 2 })
+      .backgroundColor(Specific.inputMajor)
+      .border({ width: 0.5, color: Theme.borderL2 })
+      .shadow({ radius: 16, color: '#08000000', offsetX: 0, offsetY: 4 })
     }
     .width('100%')
-    .padding({ left: Theme.gutter, right: Theme.gutter, bottom: 4 })
+    .padding({ left: Theme.gapSm, right: Theme.gapSm, bottom: 4 })
   }
 }

@@ -605,10 +605,9 @@ export struct WorkbenchDrawer {
   @Builder
   sessionsView() {
     Column() {
-      this.actionRow(Icons.add, '新建会话', () => {
+      this.groupHeadActions('会话', Icons.add, '新建会话', () => {
         this.onNewSession();
-      })
-      this.actionRow(Icons.list, '全部会话（重命名 / 分叉 / 归档）', () => {
+      }, Icons.list, '全部会话（重命名 / 分叉 / 归档）', () => {
         this.onOpenAllSessions();
       })
 
@@ -707,9 +706,10 @@ export struct WorkbenchDrawer {
     .constraintSize({ minHeight: Theme.rowHeight })
     .justifyContent(FlexAlign.Center)
     .alignItems(HorizontalAlign.Start)
-    .padding({ left: Theme.gap, right: Theme.gapSm })
+    .padding({ left: 9, right: 8 })
     .borderRadius(Theme.radiusMd)
-    .stateStyles({ pressed: { .opacity(0.6) } })
+    .backgroundColor(row.sessionId === this.activeSessionId ? Theme.interactiveBgHover : Color.Transparent)
+    .stateStyles({ pressed: { .backgroundColor(Theme.interactiveBgHover) } })
     .onClick(() => {
       this.onPickSession(row.sessionId, row.title);
     })
@@ -720,6 +720,7 @@ export struct WorkbenchDrawer {
   @Builder
   workspacesView() {
     Column() {
+      this.groupHead('工作区')
       if (this.workspaces.length === 0 && this.workspacesLoading) {
         SkeletonRows({ count: 4 })
       } else if (this.workspaces.length === 0) {
@@ -773,7 +774,9 @@ export struct WorkbenchDrawer {
     .constraintSize({ minHeight: Theme.rowHeight })
     .justifyContent(FlexAlign.Center)
     .alignItems(HorizontalAlign.Start)
-    .stateStyles({ pressed: { .opacity(0.6) } })
+    .padding({ left: 9, right: 8 })
+    .borderRadius(Theme.radiusMd)
+    .stateStyles({ pressed: { .backgroundColor(Theme.interactiveBgHover) } })
     .onClick(() => {
       this.nav.pushPathByName('workspaces', '');
     })
@@ -784,6 +787,7 @@ export struct WorkbenchDrawer {
   @Builder
   archivedView() {
     Column() {
+      this.groupHead('已归档')
       if (this.archived.length === 0 && this.archivedLoading) {
         SkeletonRows({ count: 4 })
       } else if (this.archived.length === 0) {
@@ -842,9 +846,10 @@ export struct WorkbenchDrawer {
     .constraintSize({ minHeight: Theme.rowHeight })
     .justifyContent(FlexAlign.Center)
     .alignItems(HorizontalAlign.Start)
-    .padding({ left: Theme.gap, right: Theme.gapSm })
+    .padding({ left: 9, right: 8 })
     .borderRadius(Theme.radiusMd)
-    .stateStyles({ pressed: { .opacity(0.6) } })
+    .backgroundColor(row.sessionId === this.activeSessionId ? Theme.interactiveBgHover : Color.Transparent)
+    .stateStyles({ pressed: { .backgroundColor(Theme.interactiveBgHover) } })
     .onClick(() => {
       this.onPickSession(row.sessionId, row.title);
     })
@@ -852,25 +857,81 @@ export struct WorkbenchDrawer {
 
   // ---------------- 通用行 ----------------
 
+  /** 侧栏动作行：照 DSH 的 .sessionRow / .projectRow（14 号字、深色文字、6px 图标间距、按下用 interactive-bg-hover）。 */
   @Builder
   actionRow(icon: Resource, label: string, action: () => void) {
     Row() {
       SymbolGlyph(icon)
         .fontSize(Theme.iconSizeSm)
-        .fontColor([Theme.brandPrimary])
+        .fontColor([Theme.menuIcon])
+        .margin({ right: 6 })
       Text(label)
-        .fontSize(Theme.fontSmall)
-        .fontColor(Theme.brandPrimary)
+        .fontSize(Theme.fontBody)
+        .fontColor(Theme.labelPrimary)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .layoutWeight(1)
-        .margin({ left: Theme.gapXs })
     }
     .width('100%')
-    .constraintSize({ minHeight: Theme.touchTarget })
+    .constraintSize({ minHeight: 44 })
     .alignItems(VerticalAlign.Center)
-    .stateStyles({ pressed: { .opacity(0.6) } })
+    .padding({ left: 9, right: 8 })
+    .borderRadius(Theme.radiusMd)
+    .stateStyles({ pressed: { .backgroundColor(Theme.interactiveBgHover) } })
     .onClick(action)
+  }
+
+  /** 分组标题行：DSH 侧栏的分区头是 12/500 三级色，右侧挂图标按钮，行高 28。 */
+  @Builder
+  groupHead(label: string) {
+    Row() {
+      Text(label)
+        .fontSize(Theme.fontSmall)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(Theme.labelTertiary)
+        .layoutWeight(1)
+    }
+    .width('100%')
+    .height(28)
+    .padding({ left: 9, right: 8 })
+    .alignItems(VerticalAlign.Center)
+  }
+
+  /** 带图标按钮的分组头：会话区用它放「全部会话」「新建会话」。 */
+  @Builder
+  groupHeadActions(label: string, primaryIcon: Resource, primaryHint: string, onPrimary: () => void,
+                   secondaryIcon: Resource, secondaryHint: string, onSecondary: () => void) {
+    Row() {
+      Text(label)
+        .fontSize(Theme.fontSmall)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(Theme.labelTertiary)
+        .layoutWeight(1)
+      SymbolGlyph(secondaryIcon)
+        .fontSize(Theme.iconSizeSm)
+        .fontColor([Theme.labelSecondary])
+        .width(28)
+        .height(28)
+        .accessibilityText(secondaryHint)
+        .stateStyles({ pressed: { .opacity(0.6) } })
+        .onClick(() => {
+          onSecondary();
+        })
+      SymbolGlyph(primaryIcon)
+        .fontSize(Theme.iconSizeSm)
+        .fontColor([Theme.labelSecondary])
+        .width(28)
+        .height(28)
+        .accessibilityText(primaryHint)
+        .stateStyles({ pressed: { .opacity(0.6) } })
+        .onClick(() => {
+          onPrimary();
+        })
+    }
+    .width('100%')
+    .height(28)
+    .padding({ left: 9, right: 8 })
+    .alignItems(VerticalAlign.Center)
   }
 
   @Builder

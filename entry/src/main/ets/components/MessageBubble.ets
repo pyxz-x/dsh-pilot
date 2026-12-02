@@ -112,9 +112,14 @@ export struct MessageBubble {
     return '图片';
   }
 
-  /** user 消息左对齐时的最大宽度比例；气泡不许顶满整行。 */
+  /** 用户气泡的最大宽度比例（对齐 DSH .userStack 的 min(内容宽 × 0.702, 82%)）。 */
   private static bubbleWidth(): string {
     return '82%';
+  }
+
+  /** 助手正文占满内容列（DSH 的 AssistantMarkdown .root 是整幅流式正文，没有气泡）。 */
+  private static assistantWidth(): string {
+    return '100%';
   }
 
   build() {
@@ -125,7 +130,7 @@ export struct MessageBubble {
             Text(this.item.text)
               .fontSize(Theme.fontBody)
               .fontColor(Theme.labelPrimary)
-              .lineHeight(Theme.fontBody * Theme.lineHeightBody)
+              .lineHeight(22)
               .width('100%')
           }
           if (this.item.images.length > 0) {
@@ -139,9 +144,9 @@ export struct MessageBubble {
           }
         }
         .alignItems(HorizontalAlign.Start)
-        .padding({ left: 12, right: 12, top: 10, bottom: 10 })
+        .padding({ left: 16, right: 16, top: 10, bottom: 10 })
         .backgroundColor(Specific.bubble)
-        .borderRadius(Theme.radiusLg)
+        .borderRadius(Theme.radiusXl)
         .constraintSize({ maxWidth: MessageBubble.bubbleWidth() })
       } else {
         Column() {
@@ -151,9 +156,9 @@ export struct MessageBubble {
                 Text(block.text)
                   .fontSize(Theme.fontBody)
                   .fontColor(Theme.labelPrimary)
-                  .lineHeight(Theme.fontBody * Theme.lineHeightBody)
+                  .lineHeight(24)
                   .width('100%')
-                  .margin({ top: index === 0 ? 0 : 6 })
+                  .margin({ top: index === 0 ? 0 : Theme.gapLg })
               } else if (block.type === 'tool-call') {
                 ToolCallCard({ block: block })
               } else if (block.type === 'image') {
@@ -175,10 +180,7 @@ export struct MessageBubble {
           this.footer()
         }
         .alignItems(HorizontalAlign.Start)
-        .padding({ left: 12, right: 12, top: 10, bottom: 10 })
-        .backgroundColor(Theme.bgLayer1)
-        .borderRadius(Theme.radiusLg)
-        .constraintSize({ maxWidth: MessageBubble.bubbleWidth() })
+        .constraintSize({ maxWidth: MessageBubble.assistantWidth() })
       }
 
       if (this.item.steps.length > 0) {
@@ -187,6 +189,6 @@ export struct MessageBubble {
     }
     .width('100%')
     .alignItems(this.item.role === 'user' ? HorizontalAlign.End : HorizontalAlign.Start)
-    .padding({ left: Theme.gutter, right: Theme.gutter, top: 4, bottom: 4 })
+    .padding({ left: 24, right: 24, top: 4, bottom: 8 })
   }
 }

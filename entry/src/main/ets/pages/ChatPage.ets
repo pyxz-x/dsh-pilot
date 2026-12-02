@@ -70,6 +70,14 @@ const RAIL_CENTER: number = 15;
 const FAN_RADIUS: number = 108;
 /** 扇形每一项的占位宽度（圆形钮 44 + 左右各 22 的点击留白）。 */
 const FAN_ITEM: number = 88;
+// 会话头几何照 DSH ConversationRoot：76 = 10 上内距 + 30 标题行 + 10 页签间距 + 25 视图行
+const HEADER_H: number = 76;
+const HEADER_PAD_TOP: number = 10;
+const TITLE_ROW_H: number = 30;
+const TABS_GAP_TOP: number = 10;
+const VIEW_TAB_H: number = 25;
+// DSH 只有「对话」是一个频道；统计、轨迹那些在电脑上是面板，不塞进手机页签
+const VIEWS: string[] = ['对话'];
 /** 扇形菜单各项的角度（度，从 +x 轴量起）：-62° ~ +62° 摊在右侧。 */
 const FAN_ANGLES: number[] = [-62, -31, 0, 31, 62];
 /** 宿主指纹的轮询周期（毫秒）：appState 不是 @State，只能靠轮询发现变化。 */
@@ -150,6 +158,7 @@ export struct ChatPage {
   // 拉开一次抽屉或点「知道了」就记进 preferences，之后不再出现。
   /** 扇形快捷菜单是否展开（安卓 FanLauncherMenu）。 */
   @State fanOpen: boolean = false;
+  @State viewIndex: number = 0;
   /** 0..1 展开进度：位移、缩放、透明度都读它。 */
   @State fanProgress: number = 0;
   @State hintVisible: boolean = false;
@@ -828,6 +837,14 @@ export struct ChatPage {
     }, 40);
   }
 
+  /** 面包屑：DSH 标题行左边是「工作区 / 会话」，没有工作区时只显示会话名。 */
+  private crumbLabel(): string {
+    if (this.activeTitle.length > 0) {
+      return this.activeTitle;
+    }
+    return this.activeId.length > 0 ? '会话' : 'DSH Pilot';
+  }
+
   private dotColor(): ResourceColor {
     if (this.linkState === 'live') {
       return Theme.stateSuccessPrimary;
@@ -1183,80 +1200,103 @@ export struct ChatPage {
 
   @Builder
   topBar() {
-    Row() {
-      if (this.nav.size() > 1) {
-        SymbolGlyph(Icons.back)
-          .fontSize(Theme.iconSize)
-          .fontColor([Theme.labelPrimary])
-          .width(Theme.touchTarget)
-          .height(Theme.touchTarget)
-          .accessibilityText('返回')
+    Column() {
+      // 标题行（30 高）：☰ ＋ 面包屑 ＋ 链路状态点 ＋ ⋯，对应 DSH 的 .titleRow
+      Row() {
+        SymbolGlyph(Icons.menu)
+          .fontSize(Theme.iconSizeSm)
+          .fontColor([this.drawerOpen ? Theme.brandPrimary : Theme.labelSecondary])
+          .width(28)
+          .height(28)
+          .accessibilityText(this.drawerOpen ? '收起会话列表' : '打开会话列表')
           .stateStyles({ pressed: { .opacity(0.6) } })
           .onClick(() => {
-            this.nav.pop();
+            this.toggleDrawer();
           })
-      }
-      SymbolGlyph(Icons.menu)
-        .fontSize(Theme.iconSize)
-        .fontColor([this.drawerOpen ? Theme.brandPrimary : Theme.labelPrimary])
-        .width(Theme.touchTarget)
-        .height(Theme.touchTarget)
-        .accessibilityText(this.drawerOpen ? '收起会话列表' : '打开会话列表')
-        .stateStyles({ pressed: { .opacity(0.6) } })
-        .onClick(() => {
-          this.toggleDrawer();
-        })
-      Column() {
-        Text(this.activeTitle.length > 0 ? this.activeTitle : (this.activeId.length > 0 ? '会话' : 'DSH Pilot'))
-          .fontSize(Theme.fontTitle)
-          .fontColor(Theme.labelPrimary)
-          .fontWeight(FontWeight.Medium)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .width('100%')
-        Row() {
-          Circle()
-            .width(8)
-            .height(8)
-            .fill(this.dotColor())
-          Text(this.linkLabel())
-            .fontSize(Theme.fontTiny)
-            .fontColor(Theme.labelTertiary)
-            .margin({ left: 4 })
-          if (this.running) {
-            Text('· 运行中')
-              .fontSize(Theme.fontTiny)
-              .fontColor(Theme.brandPrimary)
+          .margin({ right: 8 })
+        // 面包屑：超长时右侧渐隐，和 DSH 的 titleCluster + mask 一致
+        Stack({ alignContent: Alignment.End }) {
+          Text(this.crumbLabel())
+            .fontSize(Theme.fontBody)
+            .lineHeight(20)
+            .fontColor(Theme.labelPrimary)
+            .fontWeight(FontWeight.Medium)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .width('100%')
+          if (this.activeId.length > 0) {
+            Circle()
+              .width(6)
+              .height(6)
+              .fill(this.dotColor())
+              .margin({ right: 2 })
           }
         }
-        .margin({ top: 2 })
+        .layoutWeight(1)
+        .height(TITLE_ROW_H)
+        .margin({ right: 8 })
+        if (this.running) {
+          Text('运行中')
+            .fontSize(Theme.fontTiny)
+            .fontColor(Theme.brandPrimary)
+            .margin({ right: 8 })
+        }
+        if (this.activeId.length > 0) {
+          SymbolGlyph(Icons.more)
+            .fontSize(Theme.iconSizeSm)
+            .fontColor([Theme.labelSecondary])
+            .width(28)
+            .height(28)
+            .accessibilityText('更多操作')
+            .stateStyles({ pressed: { .opacity(0.6) } })
+            .onClick(() => {
+              this.menuOpen = !this.menuOpen;
+              if (this.menuOpen) {
+                this.loadModels();
+              }
+            })
+        }
       }
-      .alignItems(HorizontalAlign.Start)
-      .layoutWeight(1)
-      .padding({ left: 4, right: 4 })
+      .width('100%')
+      .height(TITLE_ROW_H)
+      .alignItems(VerticalAlign.Center)
 
+      // 视图页签（25 高）：13/16/500，选中态主色 + 2vp 下划线，对应 DSH 的 .tabs / .viewTabs
       if (this.activeId.length > 0) {
-        SymbolGlyph(Icons.more)
-          .fontSize(Theme.iconSize)
-          .fontColor([Theme.labelPrimary])
-          .width(Theme.touchTarget)
-          .height(Theme.touchTarget)
-          .accessibilityText('更多操作')
-          .stateStyles({ pressed: { .opacity(0.6) } })
-          .onClick(() => {
-            this.menuOpen = !this.menuOpen;
-            if (this.menuOpen) {
-              this.loadModels();
-            }
-          })
+        Row({ space: 32 }) {
+          ForEach(VIEWS, (label: string) => {
+            // 页签本体就是文字 + 2vp 下划线：宽度跟着文字走，别让 Row 把 Column 拉满
+            Text(label)
+              .fontSize(Theme.fontSmall)
+              .lineHeight(16)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(VIEWS[this.viewIndex] === label ? Theme.labelPrimary : Theme.labelTertiary)
+              .padding({ left: 10, right: 10, top: 10, bottom: 7 })
+              .border({
+                width: { bottom: 2 },
+                color: VIEWS[this.viewIndex] === label ? Theme.brandPrimary : Color.Transparent
+              })
+              .accessibilityText(label)
+              .stateStyles({ pressed: { .opacity(0.6) } })
+              .onClick(() => {
+                this.viewIndex = VIEWS.indexOf(label);
+              })
+          }, (label: string) => label)
+        }
+        .width('100%')
+        .height(VIEW_TAB_H)
+        .padding({ left: 8 })
+        .alignItems(VerticalAlign.Top)
+        .margin({ top: TABS_GAP_TOP })
       }
     }
     .width('100%')
-    .height(Theme.topBarHeight)
-    .alignItems(VerticalAlign.Center)
-    .padding({ left: Theme.gutter, right: Theme.gutter })
+    // 没有会话时不显示视图页签，高度按 DSH 的无页签变体收掉（10 + 30 + 10）
+    .height(this.activeId.length > 0 ? HEADER_H : 50)
+    .alignItems(HorizontalAlign.Start)
+    .padding({ left: 20, right: 16, top: HEADER_PAD_TOP })
     .backgroundColor(Theme.bgLayer1)
-    .border({ width: { bottom: 0.5 }, color: Theme.borderL2 })
+    .border({ width: { bottom: 0.5 }, color: Theme.borderL3 })
   }
 
   @Builder
@@ -1665,7 +1705,7 @@ export struct ChatPage {
     }
     .width('100%')
     .layoutWeight(1)
-    .padding({ top: 6, bottom: 6 })
+    .padding({ top: 16, bottom: 4, left: Theme.gap, right: Theme.gap })
     .scrollBar(BarState.Off)
     .edgeEffect(EdgeEffect.Spring)
     .onScrollIndex((start: number, end: number) => {

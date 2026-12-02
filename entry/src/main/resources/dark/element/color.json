@@ -6,19 +6,19 @@
     },
     {
       "name": "dsw_alias_bg_base",
-      "value": "#000000"
+      "value": "#151517"
     },
     {
       "name": "dsw_alias_bg_layer_1",
-      "value": "#101216"
+      "value": "#232324"
     },
     {
       "name": "dsw_alias_bg_layer_2",
-      "value": "#181B21"
+      "value": "#2C2C2E"
     },
     {
       "name": "dsw_alias_bg_layer_3",
-      "value": "#222633"
+      "value": "#353638"
     },
     {
       "name": "dsw_alias_bg_mask_1",
@@ -46,7 +46,7 @@
     },
     {
       "name": "dsw_alias_label_tertiary",
-      "value": "#8F98A5"
+      "value": "#ADB2B8"
     },
     {
       "name": "dsw_alias_label_on_color",
@@ -54,7 +54,7 @@
     },
     {
       "name": "dsw_alias_brand_primary",
-      "value": "#6694FF"
+      "value": "#7FA6FF"
     },
     {
       "name": "dsw_alias_state_business_tertiary",
@@ -78,7 +78,7 @@
     },
     {
       "name": "dsw_alias_state_error_primary",
-      "value": "#FF6E73"
+      "value": "#FF8085"
     },
     {
       "name": "dsw_alias_state_error_tertiary",
@@ -102,6 +102,18 @@
     },
     {
       "name": "dsw_specific_bubble",
+      "value": "#2C2C2E"
+    },
+    {
+      "name": "dsw_alias_border_l3",
+      "value": "#2E3138"
+    },
+    {
+      "name": "dsw_alias_interactive_bg_hover",
+      "value": "#26272A"
+    },
+    {
+      "name": "dsw_specific_input_major",
       "value": "#2C2C2E"
     }
   ]

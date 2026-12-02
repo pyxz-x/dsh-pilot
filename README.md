@@ -291,6 +291,23 @@ grep -rc 'app\.color\.dsw_' entry/src/main/ets/common/Theme.ets --include=*.ets 
 所以 96vp 会盖住对话框左侧的模型 chip（点 chip 变成开抽屉）——现在是 20vp；
 另外 x<40px 的横向滑动会先被系统左边缘返回手势吃掉，自动化测试从 x≈70px 起拖才稳。
 
+### 按 DSH 源码数值对齐（第五轮）
+
+没有截图可比的时候，数值就是唯一标准。本轮直接解包 `app.asar` 读 DSH 前端的
+`ConversationRoot / ChatView / InputBar / Rows / SidebarRoot` 五个 `*.module.css`，把尺度抄过来：
+
+| 环节 | DSH 数值 | 本仓库 |
+| --- | --- | --- |
+| 会话头 | `min-height:76px`、`padding:10px 28px 0 20px`、底部 0.5px `border-l3` | `HEADER_H=76`，标题行 30 + 页签 25 + 间距 10 |
+| 视图页签 | 13/16/500、选中态主色 + 2px 下划线、`gap:32px` | 页签 `Text` 自带 2vp 下划线，「对话」单页签 |
+| 主区底色 | `bg-base` 浅 `#FFFFFF` / 深 `#151517` | `dsw_alias_bg_base` 同值 |
+| 消息留白 | 上下 16、左右 `side-clearance + 16`（窄屏 24） | 列表 16/12 + 消息组件 24 |
+| 输入卡 | `gap:12px`、`radius 28`、`input-major` 底、`elevation-soft` | 外层左右 8、卡片 `space:12`、新令牌 `Specific.inputMajor` |
+| 侧栏行 | `padding-inline-start:9px`、`radius 12`、hover/选中 `interactive-bg-hover` | 行 `left:9/right:8`，选中态加底色 |
+| 助手消息 | `AssistantMarkdown` 无气泡底，只有 14/24 正文 | 助手气泡整块删除 |
+
+细节与像素级证据见 `docs/验证记录.md` §11.14。
+
 ### 令牌键名照搬 DSH（第四轮）
 
 安卓客户端之所以"看着像 DSH"，取证发现最直接的一条是**它连键名都照搬**（bundle 里能直接搜到

@@ -44,6 +44,12 @@ export class Theme {
   static readonly borderL2: Resource = $r('app.color.dsw_alias_border_l2');
   /** 卡片描边（DSH border-l4 = rgba(0,0,0,.16)）。 */
   static readonly borderL4: Resource = $r('app.color.dsw_alias_border_l4');
+  /** 会话头 / 面板分隔线（DSH border-l3 = rgba(0,0,0,.12) / 深色 rgba(255,255,255,.16)）。 */
+  static readonly borderL3: Resource = $r('app.color.dsw_alias_border_l3');
+
+  // ================= 颜色：--dsw-alias-interactive-bg-* =================
+  /** 行 hover / 按下底色（DSH interactive-bg-hover：浅 rgba(38,49,72,.06) / 深 rgba(255,255,255,.08)）。 */
+  static readonly interactiveBgHover: Resource = $r('app.color.dsw_alias_interactive_bg_hover');
 
   // ================= 颜色：--dsw-alias-label-* =================
   /** 主文字（DSH bluish-1000 #0F1115 / bluish-50）。 */
@@ -157,4 +163,6 @@ export class Specific {
   static readonly sidebarFill: Resource = $r('app.color.dsw_specific_sidebar_fill');
   /** --dsw-specific-bubble：用户气泡底（浅 deepseek-50 #EDF3FE / 深 bluish-850 #2C2C2E）。 */
   static readonly bubble: Resource = $r('app.color.dsw_specific_bubble');
+  /** --dsw-specific-input-major：输入卡底色（浅 #FFFFFF / 深 bluish-850 #2C2C2E）。 */
+  static readonly inputMajor: Resource = $r('app.color.dsw_specific_input_major');
 }

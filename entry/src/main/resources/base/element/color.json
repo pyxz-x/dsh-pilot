@@ -6,7 +6,7 @@
     },
     {
       "name": "dsw_alias_bg_base",
-      "value": "#F1F3F5"
+      "value": "#FFFFFF"
     },
     {
       "name": "dsw_alias_bg_layer_1",
@@ -18,7 +18,7 @@
     },
     {
       "name": "dsw_alias_bg_layer_3",
-      "value": "#EBEEF3"
+      "value": "#F1F3F5"
     },
     {
       "name": "dsw_alias_bg_mask_1",
@@ -103,6 +103,18 @@
     {
       "name": "dsw_specific_bubble",
       "value": "#EDF3FE"
+    },
+    {
+      "name": "dsw_alias_border_l3",
+      "value": "#E0E3E9"
+    },
+    {
+      "name": "dsw_alias_interactive_bg_hover",
+      "value": "#F0F2F5"
+    },
+    {
+      "name": "dsw_specific_input_major",
+      "value": "#FFFFFF"
     }
   ]
 }
