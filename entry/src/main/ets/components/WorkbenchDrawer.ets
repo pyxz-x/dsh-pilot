@@ -912,9 +912,14 @@ export struct WorkbenchDrawer {
         }
         .width('100%')
         .alignItems(HorizontalAlign.Start)
+        // 内容比视口矮时也要从顶部往下排（Scroll 默认会把子内容竖向居中，设备少的时候
+        // 第一台电脑会掉到屏幕中间去）；minHeight 撑满视口只是为了让 justifyContent 生效
+        .justifyContent(FlexAlign.Start)
+        .constraintSize({ minHeight: '100%' })
       }
       .width('100%')
       .layoutWeight(1)
+      .align(Alignment.TopStart)
       .scrollBar(BarState.Off)
       .edgeEffect(EdgeEffect.Spring)
 
