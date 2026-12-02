@@ -26,7 +26,7 @@
 | 定时任务 `pages/SchedulesPage` | 七种触发方式（`at` 绝对时刻 / `after` 相对延时 / `every` 固定间隔 / `daily` / `weekly` / `cron` / `rrule`）、启停、改期（CAS 带 `expectedUpdatedAt`）、立即执行、删除、运行历史（最近 50 次） |
 | 子代理 `pages/SubagentsPage` | 子代理树（名字、状态、进度）、`steer` 补话（宿主不支持时自动降级为 `queue`）、打断；父会话由路由参数传入 |
 | 搜索 `pages/SearchPage` | 抽屉头部的放大镜：按关键词搜会话正文（宿主 `/session/search`），结果按会话去重并带命中片段；这台电脑没开正文检索时如实说明原因 |
-| 统计 `pages/StatsPage` | `GET /stats/overview` 六档范围（今天 / 昨天 / 3 天 / 7 天 / 30 天 / 全部）：会话数 / 计费 token / 轮数 / 步数 / 缓存命中率 / 活跃时长、8 周热力、7 天柱、模型用量 top5、最近会话 |
+| 统计 `pages/StatsPage` | `GET /stats/overview` 为底，范围条八个胶囊：今天 / 昨天 / 3 天 / 7 天 / 10 天 / 30 天 / 全部 / **选日期**（系统日历选一天）。前六档直接吃宿主；后两档宿主没有，客户端拿 `ranges['all'].days` 按天累加，只算 token 与轮数并注明口径。内容：会话数 / 计费 token / 轮数 / 步数 / 缓存命中率 / 活跃时长、8 周热力、7 天柱、模型用量 top5、最近会话 |
 | 自检 `pages/SelfTestPage` | 用宿主同款测试向量逐字节校验 HKDF/GCM/HMAC/base64url/二维码解析，**不连电脑**也能证明加密层正确 |
 
 
@@ -263,7 +263,7 @@ grep -rc 'app\.color\.dsw_' entry/src/main/ets/common/Theme.ets --include=*.ets 
 | [12-推理档位-已切到High](docs/screenshots/12-推理档位-已切到High.jpeg) | 点 `High` 后档位落库（`POST /session/select-model` 带 `reasoningEffort`），chip 与档位标签同步 |
 | [13-扇形快捷菜单](docs/screenshots/13-扇形快捷菜单.jpeg) | 长按左边缘摊开的四个圆钮：新会话 / 模型 / 定时 / 设置 |
 | [14-步骤详情-参数与输出](docs/screenshots/14-步骤详情-参数与输出.jpeg) | 点开一张工具卡后按需取回的正文：参数与输出（宿主的 wire-cut 不上线路，点开才打 `/session/step`） |
-| [15-统计](docs/screenshots/15-统计.jpeg) | `GET /stats/overview` 的六档范围：KPI 六格、8 周热力、7 天柱、模型用量、最近会话 |
+| [15-统计](docs/screenshots/15-统计.jpeg) | 范围条八个胶囊（含 10 天与选日期）：KPI 六格、8 周热力、7 天柱、模型用量、最近会话 |
 | [16-输入器更多](docs/screenshots/16-输入器更多.jpeg) | 对话框左侧「＋」展开的六项：图片 / 文件 / 引用文件 / 命令 / 计划模式 / 权限模式（对齐安卓的输入器） |
 | [17-目录选择器](docs/screenshots/17-目录选择器.jpeg) | 新建会话时挑工作目录：盘符与子目录都从宿主 `/directory/*` 来，不用手打绝对路径 |
 

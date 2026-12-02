@@ -1,5 +1,5 @@
 /**
- * 统计页：六档范围（今天 / 昨天 / 3 天 / 7 天 / 30 天 / 全部）看 token 用量。
+ * 统计页：范围条（今天 / 昨天 / 3 天 / 7 天 / 10 天 / 30 天 / 全部 / 选日期）看 token 用量。
  *
  * 信息层级照安卓版统计页：
  *   KPI（会话数 / 计费 token / 轮数 / 步数 / 缓存命中率 / 活跃时长）→
@@ -20,9 +20,17 @@ import {
 
 const TAG = 'StatsPage';
 
-/** 范围词表：顺序与宿主 ranges 的键一一对应。 */
+/** 宿主真正认的六档（顺序与 ranges 的键一一对应）。 */
 const RANGE_KEYS: string[] = ['today', 'yesterday', '3d', '7d', '30d', 'all'];
 const RANGE_LABELS: string[] = ['今天', '昨天', '3 天', '7 天', '30 天', '全部'];
+
+/**
+ * 范围条的八个格子。10 天与「选日期」宿主不支持（它只认上面六档），
+ * 所以这两档由客户端拿 ranges['all'].days（按天明细）自己累加，
+ * 只能算 token 与轮数，会话数 / 步数 / 时长没有按天数据。
+ */
+const CHIP_KEYS: string[] = ['today', 'yesterday', '3d', '7d', '10d', '30d', 'all', 'date'];
+const CHIP_LABELS: string[] = ['今天', '昨天', '3 天', '7 天', '10 天', '30 天', '全部', '选日期'];
 
 /** 热力图：8 列（周）× 7 行（周一在上），颜色分 5 档。 */
 const HEAT_WEEKS: number = 8;
@@ -103,7 +111,10 @@ export struct StatsPage {
   @State refreshing: boolean = false;
   @State error: string = '';
   @State hasData: boolean = false;
-  @State rangeIndex: number = 0;
+  /** 当前范围条的键（见 CHIP_KEYS），不是宿主档位。 */
+  @State activeKey: string = 'today';
+  /** 「选日期」选中的那一天（YYYY-MM-DD）；空串表示还没选。 */
+  @State customDay: string = '';
 
   /** 六档全量缓存（不是 @State：渲染只依赖 current，缓存改完手动同步 current）。 */
   private cache: StatsOverview | undefined = undefined;
@@ -143,11 +154,11 @@ export struct StatsPage {
     if (!this.hasData) {
       this.loading = true;
     }
-    const range = RANGE_KEYS[this.rangeIndex];
+    const range = this.hostKeyOf(this.activeKey);
     try {
       const result = await api.overview(range, fresh);
       this.cache = result;
-      this.applyRange(range, result);
+      this.refreshView();
     } catch (err) {
       this.error = statsErrorText(err as Object);
       Logger.warn(TAG, '拉取统计失败：' + this.error);
@@ -158,57 +169,137 @@ export struct StatsPage {
     }
   }
 
-  /** 切档：优先吃缓存；缓存里没这一档才补一次请求。 */
-  private switchRange(index: number): void {
-    if (index === this.rangeIndex) {
+  /** 客户端档位 → 宿主档位：10 天与选日期都借用 all 明细。 */
+  private hostKeyOf(key: string): string {
+    if (key === '10d' || key === 'date') {
+      return 'all';
+    }
+    return key;
+  }
+
+  /** 点范围条上的某一格。 */
+  private switchChip(key: string): void {
+    if (key === 'date') {
+      this.openDatePicker();
       return;
     }
-    this.rangeIndex = index;
+    if (key === this.activeKey) {
+      return;
+    }
+    this.activeKey = key;
     this.error = '';
-    const cached = this.cache;
-    if (cached === undefined) {
+    if (this.cache === undefined) {
       this.load(false);
       return;
     }
-    const key = RANGE_KEYS[index];
-    const hit: StatsSummary | undefined = cached.ranges[key];
-    if (hit !== undefined) {
-      this.setCurrent(hit);
-      return;
-    }
-    this.fillRange(key);
+    this.refreshView();
   }
 
-  /** 补齐缺失的那一档（不再重复拉六档）。 */
-  private fillRange(key: string): void {
-    const api = this.clientApi();
-    if (api === undefined) {
+  /** 按当前 activeKey 从缓存里算出要显示的概览。 */
+  private refreshView(): void {
+    const cached = this.cache;
+    if (cached === undefined) {
       return;
     }
-    api.overview(key, false).then((result: StatsOverview) => {
-      this.cache = result;
-      if (RANGE_KEYS[this.rangeIndex] !== key) {
+    if (this.activeKey === '10d') {
+      this.setCurrent(this.deriveWindow(cached, 10, ''));
+      return;
+    }
+    if (this.activeKey === 'date') {
+      if (this.customDay.length === 0) {
         return;
       }
-      const hit: StatsSummary | undefined = result.ranges[key];
-      this.setCurrent(hit !== undefined ? hit : result.overview);
-      this.error = '';
-    }).catch((err: Error) => {
-      this.error = statsErrorText(err as Object);
-      Logger.warn(TAG, '补齐范围失败：' + this.error);
+      this.setCurrent(this.deriveWindow(cached, 0, this.customDay));
+      return;
+    }
+    const hit: StatsSummary | undefined = cached.ranges[this.activeKey];
+    this.setCurrent(hit !== undefined ? hit : cached.overview);
+  }
+
+  /** 弹系统日历，选一天看那一天的用量。 */
+  private openDatePicker(): void {
+    const cached = this.cache;
+    if (cached === undefined) {
+      return;
+    }
+    const all: StatsSummary = cached.ranges['all'] !== undefined ? cached.ranges['all'] : cached.overview;
+    const days: StatsDay[] = all.days;
+    const lastText = days.length > 0 ? days[days.length - 1].day : dayKey(new Date());
+    const parsed = parseDay(lastText);
+    const initial: Date = parsed !== undefined ? parsed : new Date();
+    CalendarPickerDialog.show({
+      selected: initial,
+      onAccept: (date: Date) => {
+        this.customDay = dayKey(date);
+        this.activeKey = 'date';
+        this.error = '';
+        this.refreshView();
+      }
     });
   }
 
-  /** 请求回来时用户可能已经切了档，按当前档落地。 */
-  private applyRange(preferred: string, result: StatsOverview): void {
-    const key = RANGE_KEYS[this.rangeIndex];
-    const hit: StatsSummary | undefined = result.ranges[key];
-    if (hit !== undefined) {
-      this.setCurrent(hit);
-      return;
+  /** 用 all 的按天明细累加出一个自定义窗口；span>0 取最近 N 天，span=0 取单日。 */
+  private deriveWindow(cached: StatsOverview, span: number, day: string): StatsSummary {
+    const all: StatsSummary = cached.ranges['all'] !== undefined ? cached.ranges['all'] : cached.overview;
+    const days: StatsDay[] = all.days;
+    const picked: StatsDay[] = [];
+    if (span > 0) {
+      const lastText = days.length > 0 ? days[days.length - 1].day : dayKey(new Date());
+      const parsed = parseDay(lastText);
+      const last: Date = parsed !== undefined ? parsed : new Date();
+      const from = new Date(last.getFullYear(), last.getMonth(), last.getDate() - (span - 1));
+      const fromKey = dayKey(from);
+      for (let i = 0; i < days.length; i++) {
+        if (days[i].day >= fromKey) {
+          picked.push(days[i]);
+        }
+      }
+    } else {
+      for (let i = 0; i < days.length; i++) {
+        if (days[i].day === day) {
+          picked.push(days[i]);
+        }
+      }
     }
-    const fallback: StatsSummary | undefined = result.ranges[preferred];
-    this.setCurrent(fallback !== undefined ? fallback : result.overview);
+    return this.syntheticSummary(all, picked, span > 0 ? `近 ${span} 天` : day);
+  }
+
+  /** 把按天明细拼成一个 StatsSummary；没有按天数据的 KPI 用 -1 表示「算不出来」。 */
+  private syntheticSummary(all: StatsSummary, picked: StatsDay[], rangeLabel: string): StatsSummary {
+    const out: StatsSummary = emptyStatsSummary();
+    const kpi: StatsKpi = out.kpi;
+    let uncached = 0;
+    let cacheRead = 0;
+    let cacheWrite = 0;
+    let output = 0;
+    let turns = 0;
+    for (let i = 0; i < picked.length; i++) {
+      const day = picked[i];
+      uncached += day.uncachedInputTokens;
+      cacheRead += day.cacheReadTokens;
+      cacheWrite += day.cacheWriteTokens;
+      output += day.outputTokens;
+      turns += day.turns;
+    }
+    kpi.sessions = -1;
+    kpi.steps = -1;
+    kpi.llmMs = -1;
+    kpi.toolMs = -1;
+    kpi.activeMs = -1;
+    kpi.uncachedInputTokens = uncached;
+    kpi.cacheReadTokens = cacheRead;
+    kpi.cacheWriteTokens = cacheWrite;
+    kpi.outputTokens = output;
+    kpi.turns = turns;
+    kpi.days = picked.length;
+    out.kpi = kpi;
+    out.range = rangeLabel;
+    out.generatedAt = all.generatedAt;
+    out.days = picked;
+    out.heatmap = all.heatmap;
+    out.sessions = [];
+    out.models = [];
+    return out;
   }
 
   private setCurrent(summary: StatsSummary): void {
@@ -444,45 +535,48 @@ export struct StatsPage {
 
   @Builder
   body() {
-    Tabs({ barPosition: BarPosition.Start, index: this.rangeIndex }) {
-      TabContent() {
-        this.tabBody()
-      }
-      .tabBar(new SubTabBarStyle(RANGE_LABELS[0]))
-
-      TabContent() {
-        this.tabBody()
-      }
-      .tabBar(new SubTabBarStyle(RANGE_LABELS[1]))
-
-      TabContent() {
-        this.tabBody()
-      }
-      .tabBar(new SubTabBarStyle(RANGE_LABELS[2]))
-
-      TabContent() {
-        this.tabBody()
-      }
-      .tabBar(new SubTabBarStyle(RANGE_LABELS[3]))
-
-      TabContent() {
-        this.tabBody()
-      }
-      .tabBar(new SubTabBarStyle(RANGE_LABELS[4]))
-
-      TabContent() {
-        this.tabBody()
-      }
-      .tabBar(new SubTabBarStyle(RANGE_LABELS[5]))
+    Column() {
+      this.rangeBar()
+      this.tabBody()
     }
-    .barMode(BarMode.Fixed)
-    .barHeight(TAB_BAR_H)
-    .animationDuration(Theme.motionBase)
     .width('100%')
     .layoutWeight(1)
-    .onChange((index: number) => {
-      this.switchRange(index);
-    })
+    .alignItems(HorizontalAlign.Start)
+  }
+
+  /** 范围条：一排可横向滑动的胶囊，只有这一套切换 UI（原来 Tabs 的下划线会和文字叠在一起）。 */
+  @Builder
+  rangeBar() {
+    Scroll() {
+      Row({ space: Theme.gapSm }) {
+        ForEach(CHIP_LABELS, (label: string, index: number) => {
+          Text(this.chipLabel(label, index))
+            .fontSize(Theme.fontSmall)
+            .fontColor(this.activeKey === CHIP_KEYS[index] ? Theme.labelOnColor : Theme.labelSecondary)
+            .backgroundColor(this.activeKey === CHIP_KEYS[index] ? Theme.brandPrimary : Theme.bgLayer2)
+            .padding({ left: Theme.gap, right: Theme.gap, top: 6, bottom: 6 })
+            .borderRadius(Theme.radiusPill)
+            .maxLines(1)
+            .stateStyles({ pressed: { .opacity(0.7) } })
+            .onClick(() => {
+              this.switchChip(CHIP_KEYS[index]);
+            })
+        }, (label: string, index: number) => `${CHIP_KEYS[index]}|${this.chipLabel(label, index)}`)
+      }
+      .padding({ left: Theme.gutter, right: Theme.gutter })
+    }
+    .scrollable(ScrollDirection.Horizontal)
+    .scrollBar(BarState.Off)
+    .width('100%')
+    .margin({ top: Theme.gapSm, bottom: Theme.gapSm })
+  }
+
+  /** 「选日期」选中后，把胶囊文字换成那一天的日期。 */
+  private chipLabel(label: string, index: number): string {
+    if (CHIP_KEYS[index] === 'date' && this.customDay.length > 0) {
+      return `${this.activeKey === 'date' ? '✓ ' : ''}${this.customDay}`;
+    }
+    return label;
   }
 
   /** 六个标签页共用一块：下拉刷新 + 骨架 / 错误 / 空态 / 内容。 */
@@ -514,7 +608,7 @@ export struct StatsPage {
       this.load(true);
     })
     .width('100%')
-    .height('100%')
+    .layoutWeight(1)
   }
 
   // ------------------------------------------------------------ 视图：加载 / 错误 / 空态
@@ -623,7 +717,9 @@ export struct StatsPage {
       if (this.current.models.length > 0) {
         this.modelCard()
       }
-      this.sessionCard()
+      if (this.current.kpi.sessions >= 0) {
+        this.sessionCard()
+      }
     }
     .width('100%')
     .alignItems(HorizontalAlign.Start)
@@ -643,12 +739,32 @@ export struct StatsPage {
   @Builder
   kpiGrid() {
     Column() {
-      this.kpiRow('会话数', `${this.current.kpi.sessions}`, '计费 token',
-        Parse.compact(this.billedOfKpi(this.current.kpi)))
-      this.kpiRow('轮数', `${this.current.kpi.turns}`, '步数', `${this.current.kpi.steps}`)
-      this.kpiRow('缓存命中率', this.hitRate(this.current.kpi), '活跃时长', this.activeText(this.current.kpi))
+      if (this.current.kpi.sessions < 0) {
+        // 10 天 / 选日期：只有按天明细能累加的指标
+        this.kpiRow('计费 token', Parse.compact(this.billedOfKpi(this.current.kpi)),
+          '轮数', `${this.current.kpi.turns}`)
+        this.derivedNote()
+      } else {
+        this.kpiRow('会话数', `${this.current.kpi.sessions}`, '计费 token',
+          Parse.compact(this.billedOfKpi(this.current.kpi)))
+        this.kpiRow('轮数', `${this.current.kpi.turns}`, '步数', `${this.current.kpi.steps}`)
+        this.kpiRow('缓存命中率', this.hitRate(this.current.kpi), '活跃时长', this.activeText(this.current.kpi))
+      }
     }
     .width('100%')
+  }
+
+  /** 派生档位的口径说明：别让人以为会话数被算成 0 了。 */
+  @Builder
+  derivedNote() {
+    Text(`${this.current.range}这一档是按天明细累加的：电脑只给 6 个固定档位，会话数 / 步数 / 时长没有按天的数，所以这里只算 token 与轮数。`)
+      .fontSize(Theme.fontTiny)
+      .fontColor(Theme.labelTertiary)
+      .width('100%')
+      .padding(Theme.gapSm)
+      .backgroundColor(Theme.interactiveBgHover)
+      .borderRadius(Theme.radiusSm)
+      .margin({ top: Theme.gap })
   }
 
   @Builder

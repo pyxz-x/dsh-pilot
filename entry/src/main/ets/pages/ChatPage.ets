@@ -1229,14 +1229,6 @@ export struct ChatPage {
         .fontSize(Theme.fontSmall)
         .fontColor(Theme.labelSecondary)
         .margin({ top: Theme.gapSm })
-      Text('左边 ☰ 里是所有会话、工作区和已归档；挑一条接着聊，或者在这里直接开一条新的。')
-        .fontSize(Theme.fontSmall)
-        .fontColor(Theme.labelTertiary)
-        .textAlign(TextAlign.Center)
-        .maxLines(3)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .margin({ top: Theme.gap })
-        .padding({ left: Theme.gutter, right: Theme.gutter })
 
       if (this.hostReady) {
         Button('新建会话')

@@ -1066,6 +1066,8 @@ export struct WorkbenchDrawer {
     .width(DRAWER_WIDTH)
     .height('100%')
     .backgroundColor(Specific.sidebarFill)
+    // 底部手势条那块安全区也要画上抽屉底色，否则抽屉下缘会露出一条底色（深色模式下像一条黑边）
+    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
     .padding({ left: Theme.gutter, right: Theme.gutter })
     .opacity(this.reveal)
   }
