@@ -14,7 +14,7 @@
  *   - 模型选择已经挪进输入框（对话里的模型 chip），
  *   - Git 跟着工作目录走（工作区行尾）和聊天页右上角「⋯」（当前工作目录的 Git），
  *   - 设置留在聊天页右上角「⋯」里。
- * 只保留「新建会话 / 定时任务 / 全部会话」三个入口。
+ * 只保留「新建会话 / 定时任务 / 统计」三个入口；重命名、置顶、归档放在每个会话行尾的「⋯」里。
  *
  * 对外只暴露一组回调（onPickSession / onNewSession / ...），数据自己从 appState 取；
  * 换设备后所有数据全部作废重拉（api 是绑在 HostProfile 上的，换了电脑就换了一套数据）。
@@ -103,8 +103,8 @@ export struct WorkbenchDrawer {
   onPickSession: (sessionId: string, title: string) => void = (sessionId: string, title: string): void => {};
   onNewSession: () => void = (): void => {};
   onClose: () => void = (): void => {};
-  /** 「全部会话」→ 打开会话管理页（重命名 / 分叉 / 归档）。 */
-  onOpenAllSessions: () => void = (): void => {};
+  /** 会话被改名 / 置顶 / 归档后通知父组件（父组件用它同步标题与刷新）。 */
+  onSessionChanged: () => void = (): void => {};
   /** 「添加设备」→ 配对向导。 */
   onAddDevice: () => void = (): void => {};
   /** 打开会话搜索页。 */
@@ -134,6 +134,10 @@ export struct WorkbenchDrawer {
   @State looseOpen: boolean = false;
   /** 「需要注意」区域是否展开（安卓 DrawerAttentionArea 的展开态）。 */
   @State attentionOpen: boolean = false;
+  /** 正在行内重命名的会话 id（空串=没有）。 */
+  @State renamingId: string = '';
+  /** 行内重命名的草稿标题。 */
+  @State renameText: string = '';
 
   aboutToAppear(): void {
     this.probe();
@@ -310,13 +314,12 @@ export struct WorkbenchDrawer {
     return base.length > 0 ? base : '未命名工作区';
   }
 
-  /** 工作区行尾的小字：会话数 + 分支（有就带上）。 */
+  /** 工作区行尾的小字：只留当前分支（用户要求不再显示「N 个会话」）。 */
   private workspaceMeta(row: WorkspaceRow): string {
-    const count: string = `${row.sessionCount} 个会话`;
     if (row.gitIsRepo && row.gitBranch.length > 0) {
-      return `${count} · ${row.gitBranch}`;
+      return row.gitBranch;
     }
-    return count;
+    return '';
   }
 
   /**
@@ -359,6 +362,90 @@ export struct WorkbenchDrawer {
    * 行内时间：对齐 DSH `Rows.module.css` 的 10px 三级色时间档。
    * 只在抽屉重建时算一次，不需要秒级刷新。
    */
+  /** 置顶 / 取消置顶，成功后重拉会话树。 */
+  private async togglePin(row: SessionRow): Promise<void> {
+    const api = appState.api;
+    if (api === undefined) {
+      return;
+    }
+    try {
+      await api.pinSession(row.sessionId, !row.pinned);
+      await this.loadSessions();
+      this.onSessionChanged();
+    } catch (err) {
+      Logger.warn(TAG, `置顶失败：${errorText(err)}`);
+    }
+  }
+
+  /** 进入行内重命名（对齐 DSH 的 renameInput：就地替换标题，不弹窗）。 */
+  private startRename(row: SessionRow): void {
+    this.renamingId = row.sessionId;
+    this.renameText = row.title;
+  }
+
+  /** 提交行内重命名；先清状态再发请求，避免 onSubmit 与 onBlur 各发一次。 */
+  private async submitRename(row: SessionRow): Promise<void> {
+    if (this.renamingId !== row.sessionId) {
+      return;
+    }
+    const text: string = this.renameText.trim();
+    this.renamingId = '';
+    if (text.length === 0 || text === row.title) {
+      return;
+    }
+    const api = appState.api;
+    if (api === undefined) {
+      return;
+    }
+    try {
+      await api.rename(row.sessionId, text);
+      await this.loadSessions();
+      this.onSessionChanged();
+    } catch (err) {
+      Logger.warn(TAG, `重命名失败：${errorText(err)}`);
+    }
+  }
+
+  /** 从这一条分叉出新会话，并直接切过去。 */
+  private async forkSession(row: SessionRow): Promise<void> {
+    const api = appState.api;
+    if (api === undefined) {
+      return;
+    }
+    try {
+      const id: string = await api.fork(row.sessionId, 0);
+      if (id.length > 0) {
+        await this.loadSessions();
+        this.onSessionChanged();
+        this.onPickSession(id, `${row.title} 的分支`);
+      }
+    } catch (err) {
+      Logger.warn(TAG, `分叉失败：${errorText(err)}`);
+    }
+  }
+
+  /** 归档 / 取消归档。 */
+  private async setArchived(row: SessionRow, archived: boolean): Promise<void> {
+    const api = appState.api;
+    if (api === undefined) {
+      return;
+    }
+    try {
+      if (archived) {
+        await api.archiveSession(row.sessionId, false);
+      } else {
+        await api.unarchiveSession(row.sessionId);
+      }
+      await this.loadSessions();
+      if (this.archivedOpen) {
+        await this.loadArchived();
+      }
+      this.onSessionChanged();
+    } catch (err) {
+      Logger.warn(TAG, `归档失败：${errorText(err)}`);
+    }
+  }
+
   private stamp(row: SessionRow): string {
     const at: number = row.updatedAt > 0 ? row.updatedAt : row.previewAt;
     if (at <= 0) {
@@ -704,7 +791,7 @@ export struct WorkbenchDrawer {
           this.hint('没有归档的会话')
         } else {
           ForEach(this.archived, (row: SessionRow) => {
-            this.sessionRow(row, 2)
+            this.sessionRow(row, 2, true)
           }, (row: SessionRow) => `ar|${row.sessionId}|${row.updatedAt}|${row.title}`)
         }
       }
@@ -713,62 +800,114 @@ export struct WorkbenchDrawer {
     .alignItems(HorizontalAlign.Start)
   }
 
-  /** 会话行：树的叶子。indent=1 挂在设备下，indent=2 挂在工作区下。 */
+  /**
+   * 会话行：照 DSH `Rows.module.css` 的 `.sessionRow`（单行、标题 14/20、行尾 10 号时间、行尾操作区）。
+   * 手机上按 DSH 的 `hover: none` 分支：时间与「⋯」常显，点「⋯」出置顶 / 重命名 / 分叉 / 归档。
+   */
   @Builder
-  sessionRow(row: SessionRow, indent: number) {
-    Column() {
-      Row() {
-        if (row.running) {
-          Circle()
-            .width(6)
-            .height(6)
-            .fill(Theme.brandPrimary)
-            .margin({ right: Theme.gapXs })
-        }
+  sessionRow(row: SessionRow, indent: number, archived: boolean = false) {
+    Row() {
+      if (row.running) {
+        Circle()
+          .width(6)
+          .height(6)
+          .fill(Theme.brandPrimary)
+          .margin({ right: Theme.gapXs })
+      }
+      if (this.renamingId === row.sessionId) {
+        TextInput({ text: this.renameText })
+          .fontSize(Theme.fontBody)
+          .fontColor(Theme.labelPrimary)
+          .height(28)
+          .layoutWeight(1)
+          .backgroundColor(Theme.bgLayer1)
+          .borderRadius(Theme.radiusSm)
+          .border({ width: 0.5, color: Theme.borderL4 })
+          .padding({ left: 6, right: 6 })
+          .onChange((value: string) => {
+            this.renameText = value;
+          })
+          .onSubmit(() => {
+            this.submitRename(row);
+          })
+          .onBlur(() => {
+            this.submitRename(row);
+          })
+      } else {
         Text(row.title.length > 0 ? row.title : '未命名会话')
-          .fontSize(Theme.fontSmall)
+          .fontSize(Theme.fontBody)
           .fontColor(row.sessionId === this.activeSessionId ? Theme.brandPrimary : Theme.labelPrimary)
           .fontWeight(row.sessionId === this.activeSessionId ? FontWeight.Medium : FontWeight.Normal)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .layoutWeight(1)
-        if (row.pendingInteraction.length > 0) {
-          Text('待处理')
-            .fontSize(Theme.fontMicro)
-            .fontColor(Theme.stateWarnPrimary)
-            .padding({ left: 5, right: 5, top: 1, bottom: 1 })
-            .borderRadius(Theme.radiusMd)
-            .backgroundColor(Theme.stateWarnTertiary)
-            .margin({ left: Theme.gapXs })
-        }
+      }
+      if (row.pinned && this.renamingId !== row.sessionId) {
+        SymbolGlyph(Icons.pin)
+          .fontSize(Theme.iconSizeXs)
+          .fontColor([Theme.labelTertiary])
+          .margin({ left: Theme.gapXs })
+      }
+      if (row.pendingInteraction.length > 0 && this.renamingId !== row.sessionId) {
+        Text('待处理')
+          .fontSize(Theme.fontMicro)
+          .fontColor(Theme.stateWarnPrimary)
+          .padding({ left: 5, right: 5, top: 1, bottom: 1 })
+          .borderRadius(Theme.radiusMd)
+          .backgroundColor(Theme.stateWarnTertiary)
+          .margin({ left: Theme.gapXs })
+      }
+      if (this.renamingId !== row.sessionId) {
         Text(this.stamp(row))
           .fontSize(Theme.fontMicro)
           .fontColor(Theme.labelTertiary)
           .margin({ left: Theme.gapSm })
-      }
-      .width('100%')
-
-      if (row.previewText.length > 0) {
-        Text(row.previewText)
-          .fontSize(Theme.fontTiny)
-          .fontColor(Theme.labelTertiary)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .width('100%')
-          .margin({ top: 1 })
+        SymbolGlyph(Icons.more)
+          .fontSize(Theme.iconSizeSm)
+          .fontColor([Theme.labelTertiary])
+          .width(28)
+          .height(28)
+          .accessibilityText('会话操作')
+          .stateStyles({ pressed: { .backgroundColor(Theme.interactiveBgHover) } })
+          .bindMenu(this.sessionMenu(row, archived))
       }
     }
     .width('100%')
-    .constraintSize({ minHeight: 48 })
-    .justifyContent(FlexAlign.Center)
-    .alignItems(HorizontalAlign.Start)
-    .padding({ left: 9 + INDENT_STEP * indent, right: 8 })
+    .constraintSize({ minHeight: 40 })
+    .alignItems(VerticalAlign.Center)
+    .padding({ left: 9 + INDENT_STEP * indent, right: 4 })
     .borderRadius(Theme.radiusMd)
     .backgroundColor(row.sessionId === this.activeSessionId ? Theme.interactiveBgHover : Color.Transparent)
     .stateStyles({ pressed: { .backgroundColor(Theme.interactiveBgHover) } })
     .onClick(() => {
+      if (this.renamingId.length > 0) {
+        return;
+      }
       this.onPickSession(row.sessionId, row.title);
     })
+  }
+
+  /** 会话行尾的「⋯」：置顶 / 重命名 / 分叉 / 归档（对齐安卓抽屉里的行内操作）。 */
+  @Builder
+  sessionMenu(row: SessionRow, archived: boolean) {
+    Menu() {
+      MenuItem({ content: row.pinned ? '取消置顶' : '置顶会话' })
+        .onClick(() => {
+          this.togglePin(row);
+        })
+      MenuItem({ content: '重命名会话' })
+        .onClick(() => {
+          this.startRename(row);
+        })
+      MenuItem({ content: '分叉成新会话' })
+        .onClick(() => {
+          this.forkSession(row);
+        })
+      MenuItem({ content: archived ? '取消归档' : '归档会话' })
+        .onClick(() => {
+          this.setArchived(row, !archived);
+        })
+    }
   }
 
   /** 需要注意的会话（对齐安卓 `DrawerAttentionArea`）：有就露一条窄带，点开才铺开。 */
@@ -883,9 +1022,6 @@ export struct WorkbenchDrawer {
       })
       this.actionRow(Icons.grid, '统计（token 用量）', () => {
         this.nav.pushPathByName('stats', '');
-      })
-      this.actionRow(Icons.list, '全部会话（重命名 / 分叉 / 归档）', () => {
-        this.onOpenAllSessions();
       })
     }
     .width('100%')

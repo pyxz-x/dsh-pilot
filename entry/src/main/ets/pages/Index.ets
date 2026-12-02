@@ -4,7 +4,6 @@ import { Theme } from '../common/Theme';
 import { Logger } from '../common/Logger';
 import { appState } from '../common/AppState';
 import { Parse } from '../model/Session';
-import { HomePage } from './HomePage';
 import { ChatPage } from './ChatPage';
 import { PairingPage } from './PairingPage';
 import { SettingsPage } from './SettingsPage';
@@ -44,8 +43,8 @@ function slideTransition(): TransitionEffect {
  *
  * 页面自己画标题栏（各页顶部栏），所以这里统一 hideTitleBar；
  * 根页面是**工作台**（ChatPage 不带 sessionId：左边抽屉里放会话/工作区/设备，
- * 中间是聊天区），其余路由：sessions(全部会话) / chat / pair / settings /
- * selftest / workspaces / git / files / models / schedules / subagents / search / stats。
+ * 中间是聊天区），其余路由：chat / pair / settings / selftest / workspaces /
+ * git / files / models / schedules / subagents / search / stats。
  * 传参：chat 传 { sessionId, title }，models/schedules/subagents 传 { sessionId }，
  * 其余传空串。
  */
@@ -91,8 +90,6 @@ struct Index {
           sessionId: this.paramStr(param, 'sessionId'),
           title: this.paramStr(param, 'title')
         })
-      } else if (name === 'sessions') {
-        HomePage({ nav: this.stack })
       } else if (name === 'pair') {
         PairingPage({ nav: this.stack })
       } else if (name === 'settings') {

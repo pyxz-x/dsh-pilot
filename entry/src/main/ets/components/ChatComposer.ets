@@ -73,6 +73,9 @@ export struct ChatComposer {
   @Prop modelLabel: string = '';
   /** 当前会话 id：命令目录、计划模式、@ 引用都要它。 */
   @Prop sessionId: string = '';
+  /** 输入卡上方那条 22vp 统计行（DSH `.dock` 的 StatsPills：用量 / 缓存）；空串只留空占位，
+   *  这样读数到达时输入卡不会被顶高（DSH `InputBar.module.css` 的 `.dock{min-height:22px}`）。 */
+  @Prop statsLine: string = '';
 
   /** 发送：文本与客户端消息 id 一起交给页面（页面负责乐观插入与失败标记）。 */
   onSend: (text: string, clientMessageId: string) => void = () => {
@@ -745,8 +748,48 @@ export struct ChatComposer {
     }
   }
 
+  /** DSH `.dock`：输入卡上方固定留 22vp 一行统计，读数到了不会把输入卡顶高。 */
+  @Builder
+  dockPills() {
+    Row() {
+      Text(this.statsLine)
+        .fontSize(Theme.fontSmall)
+        .fontColor(Theme.labelTertiary)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+    }
+    .width('100%')
+    .height(22)
+    .justifyContent(FlexAlign.Center)
+    .alignItems(VerticalAlign.Center)
+  }
+
+  /** DSH `.notice`：12/18 的提示条，底用 interactive-bg-hover（计划模式开着时提示怎么关）。 */
+  @Builder
+  planNotice() {
+    Row() {
+      Text('计划模式已开启 — 点击关闭（/plan off）')
+        .fontSize(Theme.fontSmall)
+        .fontColor(Theme.labelSecondary)
+        .lineHeight(18)
+    }
+    .width('100%')
+    .padding({ left: 8, right: 8, top: 4, bottom: 4 })
+    .borderRadius(Theme.radiusMd)
+    .backgroundColor(Theme.interactiveBgHover)
+    .margin({ bottom: 6 })
+    .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
+    .onClick(() => {
+      this.togglePlan();
+    })
+  }
+
   build() {
     Column() {
+      this.dockPills()
+      if (this.planActive) {
+        this.planNotice()
+      }
       if (this.queueCount > 0) {
         Text(`排队中 ${this.queueCount} 条`)
           .fontSize(Theme.fontTiny)

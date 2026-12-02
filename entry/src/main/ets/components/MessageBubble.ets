@@ -13,6 +13,7 @@ import { Specific, Theme } from '../common/Theme';
 import { ChatReducer } from '../viewmodel/ChatReducer';
 import { ToolCallCard } from './ToolCallCard';
 import { LiveStepsBar } from './LiveStepsBar';
+import { MarkdownView } from './MarkdownView';
 
 @Component
 export struct MessageBubble {
@@ -66,14 +67,10 @@ export struct MessageBubble {
     .margin({ top: 6 })
   }
 
-  /** 无 blocks 但有 text 的兜底正文。 */
+  /** 无 blocks 但有 text 的兜底正文（同样按 Markdown 渲染：模型回的内容基本都带格式）。 */
   @Builder
   plainText(text: string) {
-    Text(text)
-      .fontSize(Theme.fontBody)
-      .fontColor(Theme.labelPrimary)
-      .lineHeight(Theme.fontBody * Theme.lineHeightBody)
-      .width('100%')
+    MarkdownView({ text: text })
   }
 
   /** 底部小字：模型 / 耗时 / 用量，有啥显示啥。 */
@@ -157,12 +154,11 @@ export struct MessageBubble {
           if (this.item.blocks.length > 0) {
             ForEach(this.item.blocks, (block: Block, index: number) => {
               if (block.type === 'text') {
-                Text(block.text)
-                  .fontSize(Theme.fontBody)
-                  .fontColor(Theme.labelPrimary)
-                  .lineHeight(24)
-                  .width('100%')
-                  .margin({ top: index === 0 ? 0 : Theme.gapLg })
+                Column() {
+                  MarkdownView({ text: block.text })
+                }
+                .width('100%')
+                .margin({ top: index === 0 ? 0 : Theme.gapLg })
               } else if (block.type === 'tool-call') {
                 ToolCallCard({ block: block, onOpen: this.onOpenStep })
               } else if (block.type === 'image') {

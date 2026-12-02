@@ -84,7 +84,7 @@ const VIEW_TAB_H: number = 25;
 // DSH 只有「对话」是一个频道；统计、轨迹那些在电脑上是面板，不塞进手机页签
 const VIEWS: string[] = ['对话'];
 /** 扇形菜单各项的角度（度，从 +x 轴量起）：-62° ~ +62° 摊在右侧。 */
-const FAN_ANGLES: number[] = [-62, -31, 0, 31, 62];
+const FAN_ANGLES: number[] = [-47, -16, 16, 47];
 /** 宿主指纹的轮询周期（毫秒）：appState 不是 @State，只能靠轮询发现变化。 */
 const HOST_TICK: number = 1000;
 /** 超过这么久没心跳就当掉线（心跳 15s 一拍）。 */
@@ -193,6 +193,10 @@ export struct ChatPage {
   @State readMarkSeq: number = 0;
   /** 「上次看到这儿」分隔条插在 items 里的下标；-1 表示不显示。 */
   @State markIndex: number = -1;
+  /** 每条用户提问在 List 里的下标（右侧轮次导航用；已算上「加载更早」那一项）。 */
+  @State turnAnchors: number[] = [];
+  /** 当前停在第一屏的那一轮（下标指向 turnAnchors）。 */
+  @State activeTurn: number = 0;
   // 新建会话（半模态）
   @State newOpen: boolean = false;
   @State newCwd: string = '';
@@ -318,6 +322,46 @@ export struct ChatPage {
    * 会话列表里的 SessionRow 也带 cwd，但工作台根页是「恢复上次会话」进来的、手里只有 id，
    * 所以统一走一次 GET /session 拿权威的 cwd；拉不到就把 activeCwd 清空，菜单里的 Git 会退化成「自己选目录」。
    */
+  /**
+   * 输入卡上方那行统计（对齐 DSH 的 StatsPills / ContextMeter）：
+   * 取最近一条助手消息的用量（`↑入 ↓出 · 缓存命中 N%`），没有就空着占位。
+   */
+  private composerStats(): string {
+    for (let i = this.items.length - 1; i >= 0; i--) {
+      const item: HistoryItem = this.items[i];
+      if (item.kind === ITEM_MESSAGE && item.role === 'assistant' && item.usageText.length > 0) {
+        return item.usageText;
+      }
+    }
+    return '';
+  }
+
+  /**
+   * 重算右侧轮次导航的锚点：每条 user 消息一根小横杠。
+   * 下标是 List 里的真实位置（`hasMore` 时开头多一条「加载更早」）。
+   */
+  private rebuildTurns(): void {
+    const offset: number = this.hasMore ? 1 : 0;
+    const list: number[] = [];
+    for (let i = 0; i < this.items.length; i++) {
+      const item: HistoryItem = this.items[i];
+      if (item.kind === ITEM_MESSAGE && item.role === 'user') {
+        list.push(i + offset);
+      }
+    }
+    this.turnAnchors = list;
+    this.activeTurn = list.length > 0 ? list.length - 1 : 0;
+  }
+
+  /** 点右侧小横杠：滚到那一轮提问，并把高亮挪过去。 */
+  private jumpToTurn(index: number): void {
+    if (index < 0 || index >= this.turnAnchors.length) {
+      return;
+    }
+    this.activeTurn = index;
+    this.scroller.scrollToIndex(this.turnAnchors[index]);
+  }
+
   private loadCwd(): void {
     const api = appState.api;
     if (api === undefined || this.activeId.length === 0) {
@@ -360,6 +404,7 @@ export struct ChatPage {
     this.hasMore = page.hasMore;
     this.readMarkSeq = ReadMark.get(this.activeId);
     this.markIndex = this.markIndexOf(this.readMarkSeq);
+    this.rebuildTurns();
     this.lastSeq = page.lastSeq > 0 ? page.lastSeq : ChatReducer.maxSeq(this.items);
     this.loaded = true;
     this.detectRunning();
@@ -2027,6 +2072,38 @@ export struct ChatPage {
     })
   }
 
+  /**
+   * 右侧轮次导航：每条用户提问一根小横杠（对齐 DSH 会话右侧的轮次条）。
+   * 当前停的那一根长一点、用主色；点一根直接滚到那一轮。
+   */
+  @Builder
+  turnRail() {
+    Column({ space: 2 }) {
+      ForEach(this.turnAnchors, (anchor: number, index: number) => {
+        // 2vp 的横杠本身点不着，外面套一层 16vp 高的热区
+        Column() {
+          Row()
+            .width(index === this.activeTurn ? 14 : 9)
+            .height(2)
+            .borderRadius(1)
+            .backgroundColor(index === this.activeTurn ? Theme.brandPrimary : Theme.borderL4)
+        }
+        .width(16)
+        .height(16)
+        .justifyContent(FlexAlign.Center)
+        .alignItems(HorizontalAlign.End)
+        .stateStyles({ pressed: { .opacity(0.5) } })
+        .accessibilityText(`跳到第 ${index + 1} 轮提问`)
+        .onClick(() => {
+          this.jumpToTurn(index);
+        })
+      }, (anchor: number, index: number) => `t|${anchor}|${index}`)
+    }
+    .width(16)
+    .alignItems(HorizontalAlign.End)
+    .padding({ top: 20, right: 4 })
+  }
+
   @Builder
   messageList() {
     List({ scroller: this.scroller }) {
@@ -2101,7 +2178,7 @@ export struct ChatPage {
       }
     }
     .width('100%')
-    .layoutWeight(1)
+    .height('100%')
     .padding({ top: 16, bottom: 4, left: Theme.gap, right: Theme.gap })
     .scrollBar(BarState.Off)
     .edgeEffect(EdgeEffect.Spring)
@@ -2109,6 +2186,16 @@ export struct ChatPage {
       // 滚到顶自动翻页，省一次点击
       if (start === 0 && this.hasMore && !this.loadingMore) {
         this.loadEarlier();
+      }
+      // 高亮跟着视口走：取「已经滚过去的那一轮」
+      let at: number = 0;
+      for (let i = 0; i < this.turnAnchors.length; i++) {
+        if (this.turnAnchors[i] <= start) {
+          at = i;
+        }
+      }
+      if (at !== this.activeTurn) {
+        this.activeTurn = at;
       }
     })
   }
@@ -2174,7 +2261,7 @@ export struct ChatPage {
 
   /**
    * 扇形快捷菜单（对齐安卓 `FanLauncherMenu`）：
-   * 长按导轨凸耳展开，五个常用入口从凸耳往右摊开，点空白处收起。
+   * 长按导轨凸耳展开，四个常用入口从凸耳往右摊开，点空白处收起。
    * 每一项都是绝对定位——用 Row + 负 margin 试过，20vp 宽的容器会把 88vp 的项挤没。
    */
   @Builder
@@ -2189,18 +2276,15 @@ export struct ChatPage {
       this.fanItem(0, Icons.add, '新会话', () => {
         this.openNewSheet();
       })
-      this.fanItem(1, Icons.list, '全部会话', () => {
-        this.nav.pushPathByName('sessions', '');
-      })
-      this.fanItem(2, Icons.grid, '模型', () => {
+      this.fanItem(1, Icons.grid, '模型', () => {
         const modelParams: Record<string, string> = { 'sessionId': this.activeId };
         this.nav.pushPathByName('models', modelParams);
       })
-      this.fanItem(3, Icons.clock, '定时', () => {
+      this.fanItem(2, Icons.clock, '定时', () => {
         const schParams: Record<string, string> = { 'sessionId': this.activeId };
         this.nav.pushPathByName('schedules', schParams);
       })
-      this.fanItem(4, Icons.settings, '设置', () => {
+      this.fanItem(3, Icons.settings, '设置', () => {
         this.nav.pushPathByName('settings', '');
       })
     }
@@ -2278,7 +2362,14 @@ export struct ChatPage {
       Column() {
         this.topBar()
         if (this.activeId.length > 0) {
-          this.messageList()
+          Stack({ alignContent: Alignment.TopEnd }) {
+            this.messageList()
+            if (this.turnAnchors.length > 1) {
+              this.turnRail()
+            }
+          }
+          .width('100%')
+          .layoutWeight(1)
           if (this.running && this.liveSteps.length > 0) {
             LiveStepsBar({
               steps: this.liveSteps,
@@ -2306,6 +2397,7 @@ export struct ChatPage {
               disabled: this.linkState === 'stale',
               modelLabel: this.currentModel,
               sessionId: this.activeId,
+              statsLine: this.composerStats(),
               onSend: (text: string, clientMessageId: string) => {
                 this.send(text, clientMessageId);
               },
@@ -2392,9 +2484,9 @@ export struct ChatPage {
           this.snapDrawer(false);
           this.nav.pushPathByName('search', '');
         },
-        onOpenAllSessions: () => {
-          this.closeDrawer();
-          this.nav.pushPathByName('sessions', '');
+        onSessionChanged: () => {
+          this.drawerTick = this.drawerTick + 1;
+          this.refreshActiveTitle();
         },
         onAddDevice: () => {
           this.closeDrawer();
