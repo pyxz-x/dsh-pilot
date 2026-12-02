@@ -36,6 +36,8 @@ export class ChatReducer {
       errorMessage: '',
       errorCode: '',
       summary: '',
+      shadowedItems: 0,
+      shadowedTokens: 0,
       presentedFiles: [],
       actualModel: '',
       usageText: '',
@@ -80,6 +82,8 @@ export class ChatReducer {
       errorMessage: src.errorMessage,
       errorCode: src.errorCode,
       summary: src.summary,
+      shadowedItems: src.shadowedItems,
+      shadowedTokens: src.shadowedTokens,
       presentedFiles: src.presentedFiles,
       actualModel: src.actualModel,
       usageText: src.usageText,
@@ -724,7 +728,9 @@ export class ChatReducer {
     const total = inTokens + out + cacheRead;
     let text = `↑${Parse.compact(inTokens)} ↓${Parse.compact(out)}`;
     if (cacheRead > 0) {
-      text += ` 缓存${Parse.compact(cacheRead)}`;
+      const denom = cacheRead + inTokens;
+      const pct = denom > 0 ? Math.round((cacheRead * 100) / denom) : 0;
+      text += ` · 缓存命中 ${pct}% · 缓存读 ${Parse.compact(cacheRead)}`;
     }
     return `${text} · ${Parse.compact(total)}`;
   }

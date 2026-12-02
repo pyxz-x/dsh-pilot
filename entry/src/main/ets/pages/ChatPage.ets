@@ -13,6 +13,7 @@ import { Theme } from '../common/Theme';
 import { ToastHub } from '../common/ToastHub';
 import { Onboarding } from '../common/Onboarding';
 import { Icons } from '../common/Icons';
+import { ReadMark } from '../common/ReadMark';
 import { appState } from '../common/AppState';
 import { Logger } from '../common/Logger';
 import {
@@ -24,6 +25,8 @@ import {
   Parse,
   QuestionCard,
   QuestionItem,
+  Block,
+  SessionDetail,
   SessionRow,
   SessionsPage,
   StepInfo,
@@ -152,6 +155,7 @@ export struct ChatPage {
   @State stepOpen: boolean = false;
   @State stepLoading: boolean = false;
   @State stepError: string = '';
+  @State stepKind: string = '';
   @State stepTitle: string = '';
   @State stepState: string = '';
   @State stepArgs: string = '';
@@ -182,6 +186,12 @@ export struct ChatPage {
   /** 当前会话：工作台在原地切换，不再压路由栈。 */
   @State activeId: string = '';
   @State activeTitle: string = '';
+  /** 当前会话的工作目录（宿主 /session 里给的 cwd）：右上角「⋯」里的 Git 要用它定位仓库。 */
+  @State activeCwd: string = '';
+  /** 本次进来时「上次读到」的位置（seq），0 表示没记过。 */
+  @State readMarkSeq: number = 0;
+  /** 「上次看到这儿」分隔条插在 items 里的下标；-1 表示不显示。 */
+  @State markIndex: number = -1;
   // 新建会话（半模态）
   @State newOpen: boolean = false;
   @State newCwd: string = '';
@@ -239,6 +249,7 @@ export struct ChatPage {
   }
 
   aboutToDisappear(): void {
+    this.saveReadMark();
     if (this.beatTimer !== -1) {
       clearInterval(this.beatTimer);
       this.beatTimer = -1;
@@ -265,11 +276,62 @@ export struct ChatPage {
 
   /** 首屏：拉历史 → 开流。历史失败也开流，让用户看到连接状态。 */
   private loadInitial(): void {
+    this.loadCwd();
     this.loadMessages(FIRST_PAGE, 0).then((page: MessagesPage | undefined) => {
       if (page !== undefined) {
         this.applyPage(page);
       }
       this.openStream();
+    });
+  }
+
+  /**
+   * 上次读到的那条之后的第一条，用来插「上次看到这儿」分隔条；没记过或已经读到最新就返回 -1。
+   *
+   * 安卓版在会话里画一条「上次看到这儿 · 点一下跳过去」，位置就是这么算出来的：
+   * 记的是宿主给的全局 seq，所以翻页、补拉、重进会话都对得上。
+   */
+  private markIndexOf(markSeq: number): number {
+    if (markSeq <= 0) {
+      return -1;
+    }
+    for (let i = 0; i < this.items.length; i++) {
+      if (this.items[i].seq > markSeq) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  /** 记住这个会话读到哪儿了（离开会话时写，下次进来才知道分隔条插在哪）。 */
+  private saveReadMark(): void {
+    if (this.activeId.length > 0 && this.lastSeq > 0) {
+      ReadMark.set(this.activeId, this.lastSeq);
+    }
+  }
+
+  /**
+   * 取当前会话的工作目录。
+   *
+   * 会话列表里的 SessionRow 也带 cwd，但工作台根页是「恢复上次会话」进来的、手里只有 id，
+   * 所以统一走一次 GET /session 拿权威的 cwd；拉不到就把 activeCwd 清空，菜单里的 Git 会退化成「自己选目录」。
+   */
+  private loadCwd(): void {
+    const api = appState.api;
+    if (api === undefined || this.activeId.length === 0) {
+      this.activeCwd = '';
+      return;
+    }
+    const want: string = this.activeId;
+    api.session(want).then((detail: SessionDetail) => {
+      if (this.activeId === want) {
+        this.activeCwd = detail.cwd;
+      }
+    }).catch((err: Object) => {
+      Logger.warn(TAG, `拉取会话工作目录失败：${errorText(err)}`);
+      if (this.activeId === want) {
+        this.activeCwd = '';
+      }
     });
   }
 
@@ -294,6 +356,8 @@ export struct ChatPage {
   private applyPage(page: MessagesPage): void {
     this.items = ChatReducer.fromHistory(page.items);
     this.hasMore = page.hasMore;
+    this.readMarkSeq = ReadMark.get(this.activeId);
+    this.markIndex = this.markIndexOf(this.readMarkSeq);
     this.lastSeq = page.lastSeq > 0 ? page.lastSeq : ChatReducer.maxSeq(this.items);
     this.loaded = true;
     this.detectRunning();
@@ -979,12 +1043,14 @@ export struct ChatPage {
     if (sessionId.length === 0) {
       return;
     }
+    this.saveReadMark();
     if (this.handle !== undefined) {
       this.handle.close();
       this.handle = undefined;
     }
     this.activeId = sessionId;
     this.activeTitle = title;
+    this.activeCwd = '';
     this.items = [];
     this.approvals = [];
     this.questions = [];
@@ -1091,7 +1157,7 @@ export struct ChatPage {
   welcomeView() {
     Column() {
       SymbolGlyph(Icons.message)
-        .fontSize(56)
+        .fontSize(Theme.iconSizeLg)
         .fontColor([Theme.stateBusinessTertiary])
       Text('DSH Pilot')
         .fontSize(Theme.fontH2)
@@ -1390,7 +1456,7 @@ export struct ChatPage {
         this.pinHere(false);
       })
       Row() {
-        this.menuRow(Icons.archive, '归档会话（从列表隐藏）', false)
+        this.menuRow(Icons.archive, '会话归档（从列表隐藏）', false)
       }
       .width('100%')
       .constraintSize({ minHeight: 48 })
@@ -1424,6 +1490,18 @@ export struct ChatPage {
         this.nav.pushPathByName('schedules', sch);
       })
       Row() {
+        this.menuRow(Icons.git, this.activeCwd.length > 0 ? '当前工作目录的 Git' : 'Git（先选工作目录）', false)
+      }
+      .width('100%')
+      .constraintSize({ minHeight: 48 })
+      .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
+      .onClick(() => {
+        this.menuOpen = false;
+        // 带上当前会话的 cwd：Git 页会直接定位到那个仓库，不用再选一遍工作区
+        const gitParams: Record<string, string> = { 'cwd': this.activeCwd, 'sessionId': this.activeId };
+        this.nav.pushPathByName('git', gitParams);
+      })
+      Row() {
         this.menuRow(Icons.folder, '工作区文件', false)
       }
       .width('100%')
@@ -1434,14 +1512,14 @@ export struct ChatPage {
         this.nav.pushPathByName('files', '');
       })
       Row() {
-        this.menuRow(Icons.git, 'Git', false)
+        this.menuRow(Icons.settings, '连接线路与设置', false)
       }
       .width('100%')
       .constraintSize({ minHeight: 48 })
       .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
       .onClick(() => {
         this.menuOpen = false;
-        this.nav.pushPathByName('git', '');
+        this.nav.pushPathByName('settings', '');
       })
       Divider()
         .color(Theme.borderL2)
@@ -1495,12 +1573,39 @@ export struct ChatPage {
     return undefined;
   }
 
+  /**
+   * 工具块的「窗口上界」：调用所在消息之后那一条的 seq。
+   *
+   * 消息清单只随正文带最近 24 条步骤摘要，更老的块没有 seq / resultSeq，而
+   * `/session/step` 必须有位置才取。宿主是按 `beforeSeq = seq + 1` 开区间回拉一小窗
+   * 历史再在里面找调用块与结果事件：只传调用那条消息的 seq 时窗口把它截在调用处，
+   * 回来的是 state=running、没有输出（实测）；传下一条消息的 seq，结果事件同时落在
+   * 窗口里，state=ok、参数与输出都齐（实测 argsLen=854 / outputLen=957）。
+   */
+  private blockWindow(callId: string): number {
+    for (let i = this.items.length - 1; i >= 0; i--) {
+      const blocks: Block[] = this.items[i].blocks;
+      for (let j = 0; j < blocks.length; j++) {
+        if (blocks[j].type === 'tool-call' && blocks[j].callId.length > 0 && blocks[j].callId === callId) {
+          if (i + 1 < this.items.length && this.items[i + 1].seq > 0) {
+            return this.items[i + 1].seq;
+          }
+          return this.items[i].seq;
+        }
+      }
+    }
+    return 0;
+  }
+
   /** 点开一个工具块：先摊开骨架，再去电脑取那一步的参数与输出。 */
   private openToolStep(callId: string): void {
     const step: StepInfo | undefined = this.findToolStep(callId);
     const name: string = step !== undefined && step.name.length > 0 ? step.name : '工具';
-    this.loadStep('tool', callId, step !== undefined ? step.seq : 0,
-      step !== undefined ? step.resultSeq : 0, -1, name);
+    // 清单里有位置就用清单的（精确到 resultSeq，输出也能一起取回）；
+    // 清单没带就退回这条消息自己的 seq：够宿主回拉窗口，参数照样取得到。
+    const seq: number = step !== undefined && step.seq > 0 ? step.seq : this.blockWindow(callId);
+    const resultSeq: number = step !== undefined ? step.resultSeq : 0;
+    this.loadStep('tool', callId, seq, resultSeq, -1, name);
   }
 
   /** 点开轨迹条里的某一步：思考取全文，工具取参数与输出。 */
@@ -1512,6 +1617,7 @@ export struct ChatPage {
 
   /** 取一步的详情。取不到不是致命错误：如实把宿主的话摆在半模态里，用户可以再点一次。 */
   private async loadStep(kind: string, callId: string, seq: number, resultSeq: number, index: number, label: string): Promise<void> {
+    this.stepKind = kind;
     this.stepTitle = label;
     this.stepState = '';
     this.stepArgs = '';
@@ -1618,14 +1724,17 @@ export struct ChatPage {
       } else {
         Scroll() {
           Column() {
+            if (this.stepTitle.length > 0) {
+              this.stepBlock(this.stepKind === 'think' ? '思考' : '工具名称', this.stepTitle)
+            }
             if (this.stepArgs.length > 0) {
-              this.stepBlock('参数', this.stepArgs)
+              this.stepBlock('工具参数', this.stepArgs)
             }
             if (this.stepOutput.length > 0) {
-              this.stepBlock('输出', this.stepOutput)
+              this.stepBlock('工具结果', this.stepOutput)
             }
             if (this.stepDiff.length > 0) {
-              this.stepBlock('改动', this.stepDiff)
+              this.stepBlock('文件改动', this.stepDiff)
             }
             if (this.stepTruncated) {
               Text('正文太长，电脑只回了前一段')
@@ -1808,6 +1917,18 @@ export struct ChatPage {
     .margin({ left: Theme.gutter, right: Theme.gutter, top: 6, bottom: 6 })
   }
 
+  /** 压缩行的文案：安卓版是「上下文已压缩 N 条历史记录（约 M tokens）」。 */
+  private compactionText(item: HistoryItem): string {
+    if (item.shadowedItems > 0) {
+      const tail = item.shadowedTokens > 0 ? `（约 ${Parse.compact(item.shadowedTokens)} tokens）` : '';
+      return `上下文已压缩 ${item.shadowedItems} 条历史记录${tail}`;
+    }
+    if (item.summary.length > 0) {
+      return `上下文已压缩 · ${item.summary}`;
+    }
+    return '上下文已压缩，更早的细节被收起';
+  }
+
   @Builder
   messageRow(item: HistoryItem) {
     if (item.kind === ITEM_MESSAGE) {
@@ -1815,10 +1936,13 @@ export struct ChatPage {
         item: item,
         onOpenStep: (callId: string) => {
           this.openToolStep(callId);
+        },
+        onOpenStepRow: (step: StepInfo) => {
+          this.openStepRow(step);
         }
       })
     } else if (item.kind === ITEM_COMPACTION) {
-      this.noticeLine(item.summary.length > 0 ? `上下文已压缩 · ${item.summary}` : '上下文已压缩，更早的细节被收起', Theme.labelTertiary)
+      this.noticeLine(this.compactionText(item), Theme.labelTertiary)
     } else if (item.kind === ITEM_COMMAND) {
       this.noticeLine(item.state === 'running' ? '命令 执行中…' : '命令 已完成', Theme.labelSecondary)
     } else if (item.kind === ITEM_TURN_ERROR) {
@@ -1826,10 +1950,45 @@ export struct ChatPage {
     } else if (item.kind === ITEM_MAX_TOKENS) {
       this.noticeLine('本轮输出达到上限，被截断了', Theme.stateWarnPrimary)
     } else if (item.kind === ITEM_TURN_ABORTED) {
-      this.noticeLine('本轮已中止', Theme.labelTertiary)
+      this.noticeLine('上次回复已中断，已保存收到的内容，可重新生成。', Theme.labelTertiary)
     } else if (item.kind === ITEM_QUESTION_REPLY) {
       this.noticeLine(item.text.length > 0 ? item.text : '已提交回答', Theme.labelSecondary)
     }
+  }
+
+  /**
+   * 「上次看到这儿 · 点一下跳过去」分隔条（安卓版同款）。
+   *
+   * 点一下把这一条滚到视野里，然后收起分隔条——它只用来指路，留着会一直占一行。
+   */
+  @Builder
+  readMarkDivider() {
+    Row() {
+      Divider()
+        .layoutWeight(1)
+        .color(Theme.borderL2)
+        .strokeWidth(0.5)
+      Text('上次看到这儿 · 点一下跳过去')
+        .fontSize(Theme.fontTiny)
+        .fontColor(Theme.brandPrimary)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .margin({ left: Theme.gapSm, right: Theme.gapSm })
+      Divider()
+        .layoutWeight(1)
+        .color(Theme.borderL2)
+        .strokeWidth(0.5)
+    }
+    .width('100%')
+    .constraintSize({ minHeight: Theme.touchTarget })
+    .accessibilityText('上次看到这儿，点一下跳到这一条')
+    .onClick(() => {
+      const at: number = this.markIndex + (this.hasMore ? 1 : 0);
+      if (at >= 0) {
+        this.scroller.scrollToIndex(at);
+      }
+      this.markIndex = -1;
+    })
   }
 
   @Builder
@@ -1851,9 +2010,15 @@ export struct ChatPage {
           })
         }
       }
-      ForEach(this.items, (item: HistoryItem) => {
+      ForEach(this.items, (item: HistoryItem, index: number) => {
         ListItem() {
-          this.messageRow(item)
+          Column() {
+            if (index === this.markIndex) {
+              this.readMarkDivider()
+            }
+            this.messageRow(item)
+          }
+          .width('100%')
         }
       }, (item: HistoryItem) => ChatReducer.rowKey(item))
       ForEach(this.approvals, (card: ApprovalCard) => {
@@ -1885,10 +2050,10 @@ export struct ChatPage {
       if (this.loaded && this.items.length === 0 && this.approvals.length === 0 && this.questions.length === 0) {
         ListItem() {
           Column() {
-            Text('还没有消息')
+            Text('空会话')
               .fontSize(Theme.fontSmall)
               .fontColor(Theme.labelSecondary)
-            Text('在下面输入框里跟电脑上的 dsh 说点什么')
+            Text('在下面输入框里发第一条消息')
               .fontSize(Theme.fontTiny)
               .fontColor(Theme.labelTertiary)
               .margin({ top: 6 })
@@ -2063,7 +2228,7 @@ export struct ChatPage {
         }
         .alignItems(VerticalAlign.Center)
 
-        Text('拉出会话列表、工作区与设备切换')
+        Text('拉出会话列表、工作区与设备切换；收起时往左滑或点空白处')
           .fontSize(Theme.fontTiny)
           .fontColor(Theme.labelSecondary)
           .margin({ top: 4 })
@@ -2121,8 +2286,17 @@ export struct ChatPage {
               }
             })
           } else if (this.running) {
-            // 模型还没吐出第一个 live-step：给一条呼吸占位，替代干等
-            ShimmerLine({ lineWidth: '42%' })
+            // 模型还没吐出第一个 live-step：安卓版这里写「正在思考中」，我们给呼吸条 + 状态词
+            Row() {
+              ShimmerLine({ lineWidth: '42%' })
+              Text('正在思考中')
+                .fontSize(Theme.fontTiny)
+                .fontColor(Theme.labelTertiary)
+                .margin({ left: Theme.gapSm })
+            }
+            .width('100%')
+            .alignItems(VerticalAlign.Center)
+            .padding({ left: Theme.gutter, right: Theme.gutter, top: Theme.gapSm, bottom: Theme.gapSm })
           }
           Column() {
             ChatComposer({

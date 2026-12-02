@@ -1,7 +1,7 @@
 import { DshClient, RpcError } from './DshClient';
 import {
   Parse, SessionRow, SessionDetail, SessionsPage, MessagesPage, HistoryItem,
-  ApprovalCard, QuestionCard, ModelChoice, ModelCatalog, StatusInfo
+  ApprovalCard, QuestionCard, ModelChoice, ModelCatalog, StatusInfo, StepInfo
 } from '../model/Session';
 import { Logger } from '../common/Logger';
 
@@ -257,6 +257,26 @@ export class ApiService {
       diffs: ApiService.diffText(Parse.arr(o['diffs'])),
       truncated: Parse.bool(o['truncated'])
     };
+  }
+
+  /**
+   * 一整轮的步骤清单：`GET /session/turn-steps`。
+   *
+   * 消息里只随正文带最近 24 条步骤摘要（`turnProcess.steps`），更早的点开时没有
+   * `seq` / `resultSeq`，`/session/step` 会回 400「缺少这一步的位置」。所以先按轮
+   * 把这一轮的清单翻回来，按 `callId` 找到那一步的位置，再去取详情。
+   *
+   * 宿主按游标往前翻，一次最多 200 步；这里只取首页（最新 limit 步）就够点开用。
+   */
+  async turnSteps(sessionId: string, turn: number, limit: number): Promise<StepInfo[]> {
+    const query = `?sessionId=${encodeURIComponent(sessionId)}&turn=${turn}&limit=${limit}`;
+    const body = await this.client.get(P + '/session/turn-steps', query);
+    const raw: Object[] = Parse.arr(body['steps']);
+    const out: StepInfo[] = [];
+    for (let i = 0; i < raw.length; i++) {
+      out.push(Parse.step(raw[i]));
+    }
+    return out;
   }
 
   /** `meta.diffs` 是 `{path, oldText, newText}`：拍平成一段人能读的文本，别把 JSON 摊给用户。 */

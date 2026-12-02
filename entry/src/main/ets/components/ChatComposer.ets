@@ -139,7 +139,7 @@ export struct ChatComposer {
 
       // 卡片：DSH 的 .card（radius-panel + 上内距 8 + gap 12 + elevation-soft）
       Column({ space: Theme.gap }) {
-        TextArea({ placeholder: this.disabled ? '未连接宿主机' : '发消息…', text: this.text })
+        TextArea({ placeholder: this.disabled ? '未连接宿主机' : '输入消息', text: this.text })
           .fontSize(Theme.fontBody)
           .fontColor(Theme.labelPrimary)
           .placeholderColor(Theme.labelTertiary)

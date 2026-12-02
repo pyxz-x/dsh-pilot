@@ -90,6 +90,9 @@ export interface HistoryItem {
   errorMessage: string;
   errorCode: string;
   summary: string;
+  /** compaction 行：被压缩掉的历史条数与大致 token 数（宿主给了才有）。 */
+  shadowedItems: number;
+  shadowedTokens: number;
   presentedFiles: string[];
   actualModel: string;
   usageText: string;
@@ -356,6 +359,8 @@ export class Parse {
       errorMessage: Parse.str(o['message']) || Parse.str(errObj['message']),
       errorCode: Parse.str(o['code']),
       summary: Parse.str(o['summary']),
+      shadowedItems: Parse.num(o['shadowedItemCount']),
+      shadowedTokens: Parse.num(o['shadowedTokenCount']),
       presentedFiles: files,
       actualModel: Parse.str(model['model']),
       usageText: Parse.usageText(usage),
@@ -375,7 +380,14 @@ export class Parse {
     if (cacheRead > 0) {
       total += cacheRead;
     }
-    return `↑${Parse.compact(inTokens)} ↓${Parse.compact(out)}${cacheRead > 0 ? ` 缓存${Parse.compact(cacheRead)}` : ''} · ${Parse.compact(total)}`;
+    // 安卓版口径：输入里命中缓存的比例单独给一个百分数，比裸数字好读。
+    let cache = '';
+    if (cacheRead > 0) {
+      const denom = cacheRead + inTokens;
+      const pct = denom > 0 ? Math.round((cacheRead * 100) / denom) : 0;
+      cache = ` · 缓存命中 ${pct}% · 缓存读 ${Parse.compact(cacheRead)}`;
+    }
+    return `↑${Parse.compact(inTokens)} ↓${Parse.compact(out)}${cache} · ${Parse.compact(total)}`;
   }
 
   private static timingText(t: Record<string, Object>): string {

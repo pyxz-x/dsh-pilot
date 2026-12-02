@@ -8,7 +8,7 @@
  * - 气泡下方：开启该轮的 user 消息挂 LiveStepsBar（思考/工具轨迹）；assistant 消息底部
  *   小字显示 actualModel / timingText / usageText / streaming 光标。
  */
-import { HistoryItem, Block } from '../model/Session';
+import { HistoryItem, Block, StepInfo } from '../model/Session';
 import { Specific, Theme } from '../common/Theme';
 import { ChatReducer } from '../viewmodel/ChatReducer';
 import { ToolCallCard } from './ToolCallCard';
@@ -19,6 +19,8 @@ export struct MessageBubble {
   @Prop item: HistoryItem = ChatReducer.emptyItem();
   /** 点开一个工具块：页面按 callId 去电脑取那一步的参数与输出。 */
   onOpenStep: (callId: string) => void = () => {};
+  /** 点开历史里某一步的明细（工具参数/结果、思考全文）。 */
+  onOpenStepRow: (step: StepInfo) => void = () => {};
 
   /** 图片占位框：不加载真实数据，只告诉用户「这里有张图」。 */
   @Builder
@@ -186,7 +188,12 @@ export struct MessageBubble {
       }
 
       if (this.item.steps.length > 0) {
-        LiveStepsBar({ steps: this.item.steps })
+        LiveStepsBar({
+          steps: this.item.steps,
+          onOpenStep: (step: StepInfo) => {
+            this.onOpenStepRow(step);
+          }
+        })
       }
     }
     .width('100%')

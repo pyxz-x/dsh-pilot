@@ -100,7 +100,11 @@ struct Index {
       } else if (name === 'workspaces') {
         WorkspacesPage({ nav: this.stack })
       } else if (name === 'git') {
-        GitPage({ nav: this.stack })
+        GitPage({
+          nav: this.stack,
+          sessionId: this.paramStr(param, 'sessionId'),
+          cwd: this.paramStr(param, 'cwd')
+        })
       } else if (name === 'files') {
         FilesPage({ nav: this.stack })
       } else if (name === 'models') {

@@ -142,6 +142,8 @@ export class Theme {
   static readonly iconSize: number = 24;
   /** 小图标：列表内联、角标 */
   static readonly iconSizeSm: number = 20;
+  /** 大图标：空态 / 欢迎页的装饰图形（官方 48vp 档） */
+  static readonly iconSizeLg: number = 48;
   /** 正文行高倍数 */
   static readonly lineHeightBody: number = 1.5;
 

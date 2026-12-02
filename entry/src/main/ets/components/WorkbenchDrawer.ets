@@ -1,13 +1,23 @@
 /**
  * 工作台左侧抽屉（DSH Pilot 主页的左拉栏）。
  *
- * 布局对齐「电脑端 DSH 侧边栏 + 安卓版 AI-HUB 抽屉」：
- *   顶部  设备区 —— 已配对电脑与「实际拨得通吗」的区分（HostStatus），可展开切换设备；
- *   中间  Tabs   —— 会话 / 工作区 / 已归档 三个视图，各自惰性加载；
- *   底部  工具区 —— 模型、定时、Git、文件、设置，常驻不随 Tabs 滚动。
+ * 布局对齐「电脑端 DSH 侧边栏 + 安卓版 AI-HUB 抽屉」，并且按用户的改造要求改成
+ * **一棵文件夹树**（不再有「会话 / 工作区 / 已归档」三个页签）：
+ *
+ *   设备文件夹（一台已配对电脑 = 一个文件夹，点开才展开）
+ *     └─ 工作区文件夹（工作目录 = 一个文件夹，点开才展开；行尾的 Git 图标直接进该目录的 Git 页）
+ *          └─ 会话行（点一下就在工作台里换过去）
+ *     └─ 未归入工作区（没有登记成工作区的会话）
+ *     └─ 已归档（归档会话，默认收起、点开才拉数据）
+ *
+ * 底部不再放「模型与渠道 / 工作区文件 / 连接线路与设置」：
+ *   - 模型选择已经挪进输入框（对话里的模型 chip），
+ *   - Git 跟着工作目录走（工作区行尾）和聊天页右上角「⋯」（当前工作目录的 Git），
+ *   - 设置留在聊天页右上角「⋯」里。
+ * 只保留「新建会话 / 定时任务 / 全部会话」三个入口。
  *
  * 对外只暴露一组回调（onPickSession / onNewSession / ...），数据自己从 appState 取；
- * 换设备后三个视图的数据全部作废重拉（api 是绑在 HostProfile 上的，换了电脑就换了一套数据）。
+ * 换设备后所有数据全部作废重拉（api 是绑在 HostProfile 上的，换了电脑就换了一套数据）。
  */
 import { Specific, Theme } from '../common/Theme';
 import { Icons } from '../common/Icons';
@@ -22,12 +32,12 @@ import { CountUpText } from './CountUp';
 const TAG = 'WorkbenchDrawer';
 /** 抽屉整块宽度（vp）。 */
 const DRAWER_WIDTH: number = 300;
-/** 设备列表展开后的最大高度，超了内部滚动，别把底部工具区顶出去。 */
-const DEVICE_LIST_MAX_HEIGHT: number = 240;
-/** 会话视图一次拉多少条。 */
-const SESSION_LIMIT: number = 30;
-/** 归档视图一次拉多少条。 */
+/** 会话一次拉多少条。 */
+const SESSION_LIMIT: number = 60;
+/** 归档一次拉多少条。 */
 const ARCHIVED_LIMIT: number = 50;
+/** 树的每一级缩进（vp）。 */
+const INDENT_STEP: number = 14;
 
 /** 统一的错误文案：权限类错误已经被更上层的页面处理，这里只要一句人话。 */
 function errorText(err: Object): string {
@@ -63,11 +73,26 @@ function baseName(path: string): string {
   return text.substring(start, end);
 }
 
+/** cwd 是否在工作区目录 path 之下（按路径边界比较，'/a/b' 不算 '/a/bc' 的子目录）。 */
+function isUnder(cwd: string, path: string): boolean {
+  if (cwd.length === 0 || path.length === 0) {
+    return false;
+  }
+  if (cwd === path) {
+    return true;
+  }
+  if (!cwd.startsWith(path)) {
+    return false;
+  }
+  const next: string = cwd.charAt(path.length);
+  return next === '/' || next === '\\';
+}
+
 @Component
 export struct WorkbenchDrawer {
   nav: NavPathStack = new NavPathStack();
   @Prop activeSessionId: string = '';
-  /** 父组件 +1 时重新探测设备并重拉三个视图的数据。 */
+  /** 父组件 +1 时重新探测设备并重拉数据。 */
   @Prop @Watch('onRefreshTick') refreshTick: number = 0;
   /**
    * 抽屉内容的显示程度 0..1（父组件用 drawerProgress 喂进来）。
@@ -85,45 +110,41 @@ export struct WorkbenchDrawer {
   /** 切换设备后通知父组件。 */
   onHostChanged: () => void = (): void => {};
 
-  // ---------------- 设备区 ----------------
+  // ---------------- 设备 ----------------
   @State hostStates: HostState[] = [];
   @State probing: boolean = false;
-  @State deviceExpanded: boolean = false;
 
-  // ---------------- 三个视图（惰性加载）----------------
-  @State paneIndex: number = 0;
+  // ---------------- 树的数据 ----------------
   @State sessions: SessionRow[] = [];
   @State sessionsLoading: boolean = false;
   @State workspaces: WorkspaceRow[] = [];
   @State workspacesLoading: boolean = false;
   @State archived: SessionRow[] = [];
   @State archivedLoading: boolean = false;
+  @State archivedOpen: boolean = false;
+
+  // ---------------- 展开状态 ----------------
+  /** 展开的设备（instanceId 列表；一般只有当前设备一个）。 */
+  @State openDeviceIds: string[] = [];
+  /** 展开的工作区（workspaceId 列表）。 */
+  @State openWorkspaceIds: string[] = [];
+  /** 「未归入工作区」是否展开。 */
+  @State looseOpen: boolean = false;
   /** 「需要注意」区域是否展开（安卓 DrawerAttentionArea 的展开态）。 */
   @State attentionOpen: boolean = false;
 
   aboutToAppear(): void {
     this.probe();
     this.loadSessions();
+    this.loadWorkspaces();
   }
 
   /** 父组件把 refreshTick +1：重探设备 + 重拉数据。 */
   private onRefreshTick(): void {
     this.probe();
     this.loadSessions();
-    if (this.paneIndex === 1) {
-      this.loadWorkspaces();
-    }
-    if (this.paneIndex === 2) {
-      this.loadArchived();
-    }
-  }
-
-  private onTabChange(index: number): void {
-    this.paneIndex = index;
-    if (index === 1) {
-      this.loadWorkspaces();
-    }
-    if (index === 2) {
+    this.loadWorkspaces();
+    if (this.archivedOpen) {
       this.loadArchived();
     }
   }
@@ -138,6 +159,11 @@ export struct WorkbenchDrawer {
     this.probing = true;
     try {
       this.hostStates = await HostStatus.probeAll(appState.hosts, appState.activeInstanceId);
+      // 默认把「当前设备」的文件夹展开：进来就能看到工作区，而不是一个收起的根。
+      const active: string = appState.activeInstanceId;
+      if (active.length > 0 && this.openDeviceIds.indexOf(active) < 0 && this.openDeviceIds.length === 0) {
+        this.openDeviceIds = [active];
+      }
     } catch (err) {
       Logger.warn(TAG, `探测设备失败：${errorText(err)}`);
     } finally {
@@ -153,7 +179,7 @@ export struct WorkbenchDrawer {
     this.sessionsLoading = true;
     try {
       const page: SessionsPage = await api.sessions(false, 0, SESSION_LIMIT);
-      // 子代理会话（parentSessionId 非空）不进抽屉：宿主侧要求走「子代理投递」，点进去只会报错。
+      // 子代理会话（parentSessionId 非空）不进树：宿主侧要求走「子代理投递」，点进去只会报错。
       this.sessions = page.items.filter((row: SessionRow): boolean => row.parentSessionId.length === 0);
     } catch (err) {
       Logger.warn(TAG, `拉取会话失败：${errorText(err)}`);
@@ -198,7 +224,7 @@ export struct WorkbenchDrawer {
     }
   }
 
-  /** 换设备：重建 client / api，三个视图的数据全部作废重拉。 */
+  /** 换设备：重建 client / api，树的数据全部作废重拉。 */
   private async pickHost(item: HostState): Promise<void> {
     if (item.active) {
       return;
@@ -212,73 +238,66 @@ export struct WorkbenchDrawer {
     this.sessions = [];
     this.workspaces = [];
     this.archived = [];
+    this.openWorkspaceIds = [];
+    this.openDeviceIds = [item.instanceId];
+    this.archivedOpen = false;
     await this.probe();
     this.onHostChanged();
     await this.loadSessions();
-    if (this.paneIndex === 1) {
-      await this.loadWorkspaces();
-    }
-    if (this.paneIndex === 2) {
-      await this.loadArchived();
-    }
+    await this.loadWorkspaces();
   }
 
   // ------------------------------------------------------------ 取值辅助
 
-  private activeState(): HostState | undefined {
-    for (let i = 0; i < this.hostStates.length; i++) {
-      if (this.hostStates[i].instanceId === appState.activeInstanceId) {
-        return this.hostStates[i];
+  private isDeviceOpen(instanceId: string): boolean {
+    return this.openDeviceIds.indexOf(instanceId) >= 0;
+  }
+
+  private isWorkspaceOpen(workspaceId: string): boolean {
+    return this.openWorkspaceIds.indexOf(workspaceId) >= 0;
+  }
+
+  private toggleDevice(instanceId: string): void {
+    animateTo({ duration: Theme.motionFast, curve: Curve.FastOutSlowIn }, () => {
+      const index: number = this.openDeviceIds.indexOf(instanceId);
+      if (index >= 0) {
+        this.openDeviceIds = this.openDeviceIds.filter((id: string): boolean => id !== instanceId);
+      } else {
+        this.openDeviceIds = [instanceId];
       }
-    }
-    return undefined;
+    });
   }
 
-  private activeDotColor(): ResourceColor {
-    const state: HostState | undefined = this.activeState();
-    return state !== undefined && state.online ? Theme.stateSuccessPrimary : Theme.labelTertiary;
+  private toggleWorkspace(workspaceId: string): void {
+    animateTo({ duration: Theme.motionFast, curve: Curve.FastOutSlowIn }, () => {
+      const index: number = this.openWorkspaceIds.indexOf(workspaceId);
+      if (index >= 0) {
+        this.openWorkspaceIds = this.openWorkspaceIds.filter((id: string): boolean => id !== workspaceId);
+      } else {
+        this.openWorkspaceIds = this.openWorkspaceIds.concat([workspaceId]);
+      }
+    });
   }
 
-  private activeName(): string {
-    const state: HostState | undefined = this.activeState();
-    if (state !== undefined && state.name.length > 0) {
-      return state.name;
+  private toggleArchived(): void {
+    animateTo({ duration: Theme.motionFast, curve: Curve.FastOutSlowIn }, () => {
+      this.archivedOpen = !this.archivedOpen;
+    });
+    if (this.archivedOpen && this.archived.length === 0) {
+      this.loadArchived();
     }
-    const host = appState.activeHost();
-    if (host !== undefined && host.name.length > 0) {
-      return host.name;
-    }
-    return '未连接电脑';
   }
 
-  /** 设备名下面那行小字：平台 + instanceId 前 8 位。 */
-  private activeMeta(): string {
-    const state: HostState | undefined = this.activeState();
-    const host = appState.activeHost();
-    let platform: string = state !== undefined ? state.platform : '';
-    if (platform.length === 0 && host !== undefined) {
-      platform = host.hostPlatform;
-    }
-    let id: string = host !== undefined ? host.instanceId : '';
-    if (id.length === 0 && state !== undefined) {
-      id = state.instanceId;
-    }
-    const short: string = id.length > 8 ? id.substring(0, 8) : id;
-    if (platform.length === 0 && short.length === 0) {
-      return '未连接电脑';
-    }
-    if (platform.length === 0) {
-      return short;
-    }
-    if (short.length === 0) {
-      return platform;
-    }
-    return `${platform} · ${short}`;
+  private toggleLoose(): void {
+    animateTo({ duration: Theme.motionFast, curve: Curve.FastOutSlowIn }, () => {
+      this.looseOpen = !this.looseOpen;
+    });
   }
 
-  private hostListHeight(): number {
-    const wanted: number = this.hostStates.length * Theme.rowHeight;
-    return wanted > DEVICE_LIST_MAX_HEIGHT ? DEVICE_LIST_MAX_HEIGHT : wanted;
+  private toggleAttention(): void {
+    animateTo({ duration: Theme.motionBase, curve: Curve.FastOutSlowIn }, () => {
+      this.attentionOpen = !this.attentionOpen;
+    });
   }
 
   private workspaceTitle(row: WorkspaceRow): string {
@@ -289,350 +308,49 @@ export struct WorkbenchDrawer {
     return base.length > 0 ? base : '未命名工作区';
   }
 
+  /** 工作区行尾的小字：会话数 + 分支（有就带上）。 */
   private workspaceMeta(row: WorkspaceRow): string {
-    const path: string = row.path.length > 0 ? row.path : '无路径';
-    return `${row.sessionCount} 个会话 · ${path}`;
-  }
-
-  private openModels(): void {
-    const params: Record<string, string> = { 'sessionId': this.activeSessionId };
-    this.nav.pushPathByName('models', params);
-  }
-
-  // ------------------------------------------------------------ 视图
-
-  /** 「需要注意」的会话：有待处理交互或上次报错的，最多 5 条。 */
-  private attentionRows(): SessionRow[] {
-    const hits: SessionRow[] = [];
-    for (let i: number = 0; i < this.sessions.length && hits.length < 5; i++) {
-      const row: SessionRow = this.sessions[i];
-      if (row.pendingInteraction.length > 0 || row.lastError.length > 0) {
-        hits.push(row);
-      }
+    const count: string = `${row.sessionCount} 个会话`;
+    if (row.gitIsRepo && row.gitBranch.length > 0) {
+      return `${count} · ${row.gitBranch}`;
     }
-    return hits;
-  }
-
-  private attentionReason(row: SessionRow): string {
-    if (row.pendingInteraction.length > 0) {
-      return '等你处理';
-    }
-    return '上次出错';
-  }
-
-  private toggleAttention(): void {
-    animateTo({ duration: Theme.motionBase, curve: Curve.FastOutSlowIn }, () => {
-      this.attentionOpen = !this.attentionOpen;
-    });
+    return count;
   }
 
   /**
-   * 需要注意的会话（对齐安卓 `DrawerAttentionArea`）：
-   * 有就露一条窄带，点开才铺开会话行——不占常驻空间，但不会被列表淹掉。
+   * 一条会话归到哪个工作区：
+   *   1) 工作区的 sessionIds 里明确列了它（宿主登记过），直接用；
+   *   2) 否则按 cwd 落在哪个工作区目录下（取最长的那个前缀，避免父子目录抢）；
+   *   3) 都不匹配 → 空串，进「未归入工作区」。
    */
-  @Builder
-  attentionArea() {
-    Column() {
-      Row() {
-        SymbolGlyph(Icons.warning)
-          .fontSize(Theme.iconSizeSm)
-          .fontColor([Theme.stateWarnPrimary])
-        Text('需要注意')
-          .fontSize(Theme.fontSmall)
-          .fontColor(Theme.labelPrimary)
-          .fontWeight(FontWeight.Medium)
-          .margin({ left: Theme.gapSm })
-        CountUpText({ target: this.attentionRows().length })
-          .margin({ left: Theme.gapSm })
-        Blank()
-        SymbolGlyph(this.attentionOpen ? Icons.chevronUp : Icons.chevronDown)
-          .fontSize(Theme.iconSizeSm)
-          .fontColor([Theme.labelSecondary])
+  private workspaceIdOf(row: SessionRow): string {
+    let best: string = '';
+    let bestLength: number = -1;
+    for (let i = 0; i < this.workspaces.length; i++) {
+      const ws: WorkspaceRow = this.workspaces[i];
+      if (ws.sessionIds.indexOf(row.sessionId) >= 0) {
+        return ws.workspaceId;
       }
-      .width('100%')
-      .constraintSize({ minHeight: Theme.touchTarget })
-      .alignItems(VerticalAlign.Center)
-      .stateStyles({ pressed: { .opacity(0.6) } })
-      .onClick(() => {
-        this.toggleAttention();
-      })
-
-      if (this.attentionOpen) {
-        Column() {
-          ForEach(this.attentionRows(), (row: SessionRow) => {
-            Row() {
-              Circle()
-                .width(6)
-                .height(6)
-                .fill(Theme.stateWarnPrimary)
-              Column() {
-                Text(row.title.length > 0 ? row.title : '未命名会话')
-                  .fontSize(Theme.fontSmall)
-                  .fontColor(Theme.labelPrimary)
-                  .maxLines(1)
-                  .textOverflow({ overflow: TextOverflow.Ellipsis })
-                  .width('100%')
-                Text(this.attentionReason(row))
-                  .fontSize(Theme.fontMicro)
-                  .fontColor(Theme.labelTertiary)
-                  .maxLines(1)
-                  .margin({ top: 2 })
-              }
-              .alignItems(HorizontalAlign.Start)
-              .layoutWeight(1)
-              .margin({ left: Theme.gapSm })
-            }
-            .width('100%')
-            .constraintSize({ minHeight: Theme.touchTarget })
-            .alignItems(VerticalAlign.Center)
-            .padding({ left: Theme.gapSm, right: Theme.gapSm })
-            .borderRadius(Theme.radiusMd)
-            .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
-            .onClick(() => {
-              this.onPickSession(row.sessionId, row.title);
-            })
-          }, (row: SessionRow) => `a|${row.sessionId}|${row.pendingInteraction}|${row.lastError}`)
-        }
-        .width('100%')
-        .padding({ left: Theme.gapXs, right: Theme.gapXs, bottom: Theme.gapSm })
-        .transition(TransitionEffect.asymmetric(
-          TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: -8 })),
-          TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: -8 }))
-        ))
+      if (isUnder(row.cwd, ws.path) && ws.path.length > bestLength) {
+        best = ws.workspaceId;
+        bestLength = ws.path.length;
       }
     }
-    .width('100%')
-    .alignItems(HorizontalAlign.Start)
+    return best;
   }
 
-  @Builder
-  headerBar() {
-    Row() {
-      Text('工作台')
-        .fontSize(Theme.fontTitle)
-        .fontColor(Theme.labelPrimary)
-        .fontWeight(FontWeight.Medium)
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .layoutWeight(1)
-      SymbolGlyph(Icons.close)
-        .fontSize(Theme.iconSize)
-        .fontColor([Theme.labelSecondary])
-        .width(Theme.touchTarget)
-        .height(Theme.touchTarget)
-        .accessibilityText('收起侧边栏')
-        .stateStyles({ pressed: { .opacity(0.6) } })
-        .onClick(() => {
-          this.onClose();
-        })
-    }
-    .width('100%')
-    .height(Theme.topBarHeight)
-    .alignItems(VerticalAlign.Center)
+  private sessionsOfWorkspace(workspaceId: string): SessionRow[] {
+    return this.sessions.filter((row: SessionRow): boolean => this.workspaceIdOf(row) === workspaceId);
   }
 
-  /** 设备区：当前设备 + 状态，点整行展开/收起已配对设备列表。 */
-  @Builder
-  deviceSection() {
-    Column() {
-      Row() {
-        Circle()
-          .width(8)
-          .height(8)
-          .fill(this.activeDotColor())
-        Column() {
-          Text(this.activeName())
-            .fontSize(Theme.fontTitle)
-            .fontColor(Theme.labelPrimary)
-            .fontWeight(FontWeight.Medium)
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-          Text(HostStatus.describe(this.activeState()))
-            .fontSize(Theme.fontTiny)
-            .fontColor(Theme.labelSecondary)
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-            .margin({ top: Theme.gapXs })
-          Text(this.activeMeta())
-            .fontSize(Theme.fontTiny)
-            .fontColor(Theme.labelTertiary)
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-            .margin({ top: Theme.gapXs })
-        }
-        .alignItems(HorizontalAlign.Start)
-        .layoutWeight(1)
-        .margin({ left: Theme.gapSm })
-
-        SymbolGlyph(this.deviceExpanded ? Icons.chevronUp : Icons.chevronDown)
-          .fontSize(Theme.iconSizeSm)
-          .fontColor([Theme.labelSecondary])
-          .width(Theme.touchTarget)
-          .height(Theme.touchTarget)
-      }
-      .width('100%')
-      .constraintSize({ minHeight: Theme.rowHeight })
-      .alignItems(VerticalAlign.Center)
-      .stateStyles({ pressed: { .opacity(0.6) } })
-      .onClick(() => {
-        animateTo({ duration: Theme.motionFast, curve: Curve.FastOutSlowIn }, () => {
-          this.deviceExpanded = !this.deviceExpanded;
-        });
-      })
-
-      if (this.deviceExpanded) {
-        if (this.hostStates.length === 0) {
-          Text('还没有配对任何电脑，先用「添加设备」扫码配对。')
-            .fontSize(Theme.fontSmall)
-            .fontColor(Theme.labelSecondary)
-            .width('100%')
-            .padding({ top: Theme.gapSm, bottom: Theme.gapSm })
-        } else {
-          List() {
-            ForEach(this.hostStates, (item: HostState) => {
-              ListItem() {
-                this.hostRow(item)
-              }
-            }, (item: HostState) => item.instanceId)
-          }
-          .width('100%')
-          .height(this.hostListHeight())
-          .edgeEffect(EdgeEffect.Spring)
-          .scrollBar(BarState.Off)
-          .divider({ strokeWidth: 0.5, color: Theme.borderL2 })
-        }
-      }
-
-      Row() {
-        this.deviceAction(Icons.add, '添加设备', () => {
-          this.onAddDevice();
-        })
-        this.deviceAction(Icons.refresh, this.probing ? '探测中…' : '刷新', () => {
-          this.probe();
-        })
-      }
-      .width('100%')
-      .margin({ top: Theme.gapXs, bottom: Theme.gapSm })
-    }
-    .width('100%')
-    .alignItems(HorizontalAlign.Start)
+  private looseSessions(): SessionRow[] {
+    return this.sessions.filter((row: SessionRow): boolean => this.workspaceIdOf(row).length === 0);
   }
 
-  @Builder
-  deviceAction(icon: Resource, label: string, action: () => void) {
-    Row() {
-      SymbolGlyph(icon)
-        .fontSize(Theme.iconSizeSm)
-        .fontColor([Theme.brandPrimary])
-      Text(label)
-        .fontSize(Theme.fontSmall)
-        .fontColor(Theme.brandPrimary)
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .margin({ left: Theme.gapXs })
-    }
-    .layoutWeight(1)
-    .constraintSize({ minHeight: Theme.touchTarget })
-    .alignItems(VerticalAlign.Center)
-    .borderRadius(Theme.radiusSm)
-    .stateStyles({ pressed: { .opacity(0.6) } })
-    .onClick(action)
-  }
-
-  /** 一台已配对电脑：状态点 + 名称 + 状态文案；右侧单独一个重探按钮。 */
-  @Builder
-  hostRow(item: HostState) {
-    Row() {
-      Row() {
-        Circle()
-          .width(8)
-          .height(8)
-          .fill(item.online ? Theme.stateSuccessPrimary : Theme.labelTertiary)
-        Column() {
-          Text(item.name.length > 0 ? item.name : '未命名电脑')
-            .fontSize(Theme.fontBody)
-            .fontColor(item.active ? Theme.brandPrimary : Theme.labelPrimary)
-            .fontWeight(item.active ? FontWeight.Medium : FontWeight.Normal)
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-          Text(HostStatus.describe(item))
-            .fontSize(Theme.fontTiny)
-            .fontColor(item.online ? Theme.labelSecondary : Theme.labelTertiary)
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-            .margin({ top: Theme.gapXs })
-        }
-        .alignItems(HorizontalAlign.Start)
-        .layoutWeight(1)
-        .margin({ left: Theme.gapSm })
-
-        if (item.active) {
-          Text('当前')
-            .fontSize(Theme.fontTiny)
-            .fontColor(Theme.brandPrimary)
-            .padding({ left: Theme.gapSm, right: Theme.gapSm, top: Theme.gapXs, bottom: Theme.gapXs })
-            .borderRadius(Theme.radiusMd)
-            .backgroundColor(Theme.stateBusinessTertiary)
-            .margin({ left: Theme.gapXs })
-        }
-      }
-      .layoutWeight(1)
-      .constraintSize({ minHeight: Theme.rowHeight })
-      .alignItems(VerticalAlign.Center)
-      .stateStyles({ pressed: { .opacity(0.6) } })
-      .onClick(() => {
-        this.pickHost(item);
-      })
-
-      SymbolGlyph(Icons.refresh)
-        .fontSize(Theme.iconSizeSm)
-        .fontColor([Theme.labelTertiary])
-        .width(Theme.touchTarget)
-        .height(Theme.touchTarget)
-        .accessibilityText('重新探测设备')
-        .stateStyles({ pressed: { .opacity(0.6) } })
-        .onClick(() => {
-          this.probe();
-        })
-    }
-    .width('100%')
-    .constraintSize({ minHeight: Theme.rowHeight })
-    .alignItems(VerticalAlign.Center)
-  }
-
-  // ---------------- 会话视图 ----------------
-
-  @Builder
-  sessionsView() {
-    Column() {
-      this.groupHeadActions('会话', Icons.add, '新建会话', () => {
-        this.onNewSession();
-      }, Icons.list, '全部会话（重命名 / 分叉 / 归档）', () => {
-        this.onOpenAllSessions();
-      })
-
-      if (this.sessions.length === 0 && this.sessionsLoading) {
-        // 骨架屏：安卓版用 StatsSkeleton，这里换成会呼吸的灰条，避免一行字闪一下再变列表
-        SkeletonRows({ count: 6 })
-      } else if (this.sessions.length === 0) {
-        this.hint('还没有会话，点上面「新建会话」开一个')
-      } else {
-        List() {
-          ForEach(this.sessions, (row: SessionRow) => {
-            ListItem() {
-              this.sessionRow(row)
-            }
-          }, (row: SessionRow) => `s|${row.sessionId}|${row.updatedAt}|${row.title}|${row.running}|${row.pendingInteraction}`)
-        }
-        .layoutWeight(1)
-        .width('100%')
-        .edgeEffect(EdgeEffect.Spring)
-        .scrollBar(BarState.Off)
-      }
-    }
-    .width('100%')
-    .height('100%')
-    .alignItems(HorizontalAlign.Start)
+  /** 打开某个目录的 Git 页（工作区文件夹行尾的 Git 图标、以及聊天页的菜单都走这里）。 */
+  private openGit(cwd: string): void {
+    const params: Record<string, string> = { 'cwd': cwd, 'sessionId': this.activeSessionId };
+    this.nav.pushPathByName('git', params);
   }
 
   /**
@@ -658,16 +376,342 @@ export struct WorkbenchDrawer {
     return `${d.getMonth() + 1}月${d.getDate()}日`;
   }
 
+  /** 「需要注意」的会话：有待处理交互或上次报错的，最多 5 条。 */
+  private attentionRows(): SessionRow[] {
+    const hits: SessionRow[] = [];
+    for (let i: number = 0; i < this.sessions.length && hits.length < 5; i++) {
+      const row: SessionRow = this.sessions[i];
+      if (row.pendingInteraction.length > 0 || row.lastError.length > 0) {
+        hits.push(row);
+      }
+    }
+    return hits;
+  }
+
+  private attentionReason(row: SessionRow): string {
+    if (row.pendingInteraction.length > 0) {
+      return '等你处理';
+    }
+    return '上次出错';
+  }
+
+  // ------------------------------------------------------------ 顶栏与底部
+
   @Builder
-  sessionRow(row: SessionRow) {
+  headerBar() {
+    Row() {
+      Text('工作台')
+        .fontSize(Theme.fontTitle)
+        .fontColor(Theme.labelPrimary)
+        .fontWeight(FontWeight.Medium)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .layoutWeight(1)
+      SymbolGlyph(Icons.add)
+        .fontSize(Theme.iconSizeSm)
+        .fontColor([Theme.labelSecondary])
+        .width(32)
+        .height(Theme.touchTarget)
+        .accessibilityText('配对新电脑')
+        .stateStyles({ pressed: { .opacity(0.6) } })
+        .onClick(() => {
+          this.onAddDevice();
+        })
+      SymbolGlyph(Icons.refresh)
+        .fontSize(Theme.iconSizeSm)
+        .fontColor([Theme.labelSecondary])
+        .width(32)
+        .height(Theme.touchTarget)
+        .accessibilityText(this.probing ? '正在探测设备' : '刷新设备与列表')
+        .stateStyles({ pressed: { .opacity(0.6) } })
+        .onClick(() => {
+          this.probe();
+          this.loadSessions();
+          this.loadWorkspaces();
+          if (this.archivedOpen) {
+            this.loadArchived();
+          }
+        })
+      SymbolGlyph(Icons.close)
+        .fontSize(Theme.iconSize)
+        .fontColor([Theme.labelSecondary])
+        .width(32)
+        .height(Theme.touchTarget)
+        .accessibilityText('收起侧边栏')
+        .stateStyles({ pressed: { .opacity(0.6) } })
+        .onClick(() => {
+          this.onClose();
+        })
+    }
+    .width('100%')
+    .height(Theme.topBarHeight)
+    .alignItems(VerticalAlign.Center)
+  }
+
+  // ------------------------------------------------------------ 树
+
+  /** 一台设备 = 一个文件夹：点一下展开它的工作区；点别的设备就切过去再展开。 */
+  @Builder
+  deviceFolder(item: HostState) {
+    Column() {
+      Row() {
+        SymbolGlyph(this.isDeviceOpen(item.instanceId) ? Icons.folder : Icons.folder)
+          .fontSize(Theme.iconSize)
+          .fontColor([item.active ? Theme.brandPrimary : Theme.menuIcon])
+        Column() {
+          Row() {
+            Text(item.name.length > 0 ? item.name : '未命名电脑')
+              .fontSize(Theme.fontBody)
+              .fontColor(item.active ? Theme.brandPrimary : Theme.labelPrimary)
+              .fontWeight(item.active ? FontWeight.Medium : FontWeight.Normal)
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+              .layoutWeight(1)
+            if (item.active) {
+              Text('当前')
+                .fontSize(Theme.fontTiny)
+                .fontColor(Theme.brandPrimary)
+                .padding({ left: Theme.gapSm, right: Theme.gapSm, top: 1, bottom: 1 })
+                .borderRadius(Theme.radiusMd)
+                .backgroundColor(Theme.stateBusinessTertiary)
+                .margin({ left: Theme.gapXs })
+            }
+          }
+          .width('100%')
+
+          Row() {
+            Circle()
+              .width(6)
+              .height(6)
+              .fill(item.online ? Theme.stateSuccessPrimary : Theme.labelTertiary)
+              .margin({ right: Theme.gapXs })
+            Text(HostStatus.describe(item))
+              .fontSize(Theme.fontTiny)
+              .fontColor(item.online ? Theme.labelSecondary : Theme.labelTertiary)
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+              .layoutWeight(1)
+          }
+          .width('100%')
+          .margin({ top: 2 })
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+        .margin({ left: Theme.gapSm })
+
+        SymbolGlyph(this.isDeviceOpen(item.instanceId) ? Icons.chevronDown : Icons.chevronRight)
+          .fontSize(Theme.iconSizeSm)
+          .fontColor([Theme.labelTertiary])
+          .width(24)
+          .height(24)
+      }
+      .width('100%')
+      .constraintSize({ minHeight: Theme.rowHeight })
+      .alignItems(VerticalAlign.Center)
+      .padding({ left: 9, right: 8 })
+      .borderRadius(Theme.radiusMd)
+      .stateStyles({ pressed: { .backgroundColor(Theme.interactiveBgHover) } })
+      .onClick(() => {
+        if (item.active) {
+          this.toggleDevice(item.instanceId);
+        } else {
+          this.pickHost(item);
+        }
+      })
+
+      if (this.isDeviceOpen(item.instanceId)) {
+        if (!item.active) {
+          this.hint('点这台电脑的文件夹切过去，才能看它的工作区和会话。')
+        } else {
+          if (this.workspacesLoading && this.workspaces.length === 0) {
+            SkeletonRows({ count: 4 })
+          }
+          ForEach(this.workspaces, (ws: WorkspaceRow) => {
+            this.workspaceFolder(ws)
+          }, (ws: WorkspaceRow) => `w|${ws.workspaceId}|${ws.sessionCount}|${ws.title}|${this.isWorkspaceOpen(ws.workspaceId)}`)
+
+          if (this.looseSessions().length > 0) {
+            this.looseFolder()
+          }
+          this.archivedFolder()
+        }
+      }
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+    .padding({ bottom: Theme.gapXs })
+  }
+
+  /** 工作区 = 一个文件夹：点一下展开它下面的会话；行尾的 Git 图标直接进这个目录的 Git 页。 */
+  @Builder
+  workspaceFolder(row: WorkspaceRow) {
+    Column() {
+      Row() {
+        SymbolGlyph(this.isWorkspaceOpen(row.workspaceId) ? Icons.chevronDown : Icons.chevronRight)
+          .fontSize(Theme.iconSizeSm)
+          .fontColor([Theme.labelTertiary])
+          .width(20)
+          .height(20)
+        SymbolGlyph(Icons.folder)
+          .fontSize(Theme.iconSizeSm)
+          .fontColor([Theme.menuIcon])
+          .margin({ left: Theme.gapXs })
+        Text(this.workspaceTitle(row))
+          .fontSize(Theme.fontBody)
+          .fontColor(Theme.labelPrimary)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .layoutWeight(1)
+          .margin({ left: 6 })
+        Text(this.workspaceMeta(row))
+          .fontSize(Theme.fontMicro)
+          .fontColor(Theme.labelTertiary)
+          .maxLines(1)
+          .margin({ left: Theme.gapXs })
+        SymbolGlyph(Icons.git)
+          .fontSize(Theme.iconSizeSm)
+          .fontColor([Theme.labelSecondary])
+          .width(32)
+          .height(32)
+          .accessibilityText(`打开「${this.workspaceTitle(row)}」的 Git`)
+          .stateStyles({ pressed: { .opacity(0.6) } })
+          .onClick(() => {
+            this.openGit(row.path);
+          })
+      }
+      .width('100%')
+      .constraintSize({ minHeight: 44 })
+      .alignItems(VerticalAlign.Center)
+      .padding({ left: 9, right: 4 })
+      .borderRadius(Theme.radiusMd)
+      .stateStyles({ pressed: { .backgroundColor(Theme.interactiveBgHover) } })
+      .onClick(() => {
+        this.toggleWorkspace(row.workspaceId);
+      })
+
+      if (this.isWorkspaceOpen(row.workspaceId)) {
+        if (this.sessionsOfWorkspace(row.workspaceId).length === 0) {
+          this.hint('这个工作区还没有会话')
+        } else {
+          ForEach(this.sessionsOfWorkspace(row.workspaceId), (child: SessionRow) => {
+            this.sessionRow(child, 2)
+          }, (child: SessionRow) => `ws|${row.workspaceId}|${child.sessionId}|${child.updatedAt}|${child.title}|${child.running}|${child.pendingInteraction}`)
+        }
+      }
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+  }
+
+  /** 「未归入工作区」：宿主没登记成工作区的会话，仍然要能在树里找到。 */
+  @Builder
+  looseFolder() {
+    Column() {
+      Row() {
+        SymbolGlyph(this.looseOpen ? Icons.chevronDown : Icons.chevronRight)
+          .fontSize(Theme.iconSizeSm)
+          .fontColor([Theme.labelTertiary])
+          .width(20)
+          .height(20)
+        SymbolGlyph(Icons.folder)
+          .fontSize(Theme.iconSizeSm)
+          .fontColor([Theme.menuIcon])
+          .margin({ left: Theme.gapXs })
+        Text('未归入工作区')
+          .fontSize(Theme.fontBody)
+          .fontColor(Theme.labelSecondary)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .layoutWeight(1)
+          .margin({ left: 6 })
+        Text(`${this.looseSessions().length}`)
+          .fontSize(Theme.fontMicro)
+          .fontColor(Theme.labelTertiary)
+      }
+      .width('100%')
+      .constraintSize({ minHeight: 44 })
+      .alignItems(VerticalAlign.Center)
+      .padding({ left: 9, right: 8 })
+      .borderRadius(Theme.radiusMd)
+      .stateStyles({ pressed: { .backgroundColor(Theme.interactiveBgHover) } })
+      .onClick(() => {
+        this.toggleLoose();
+      })
+
+      if (this.looseOpen) {
+        ForEach(this.looseSessions(), (row: SessionRow) => {
+          this.sessionRow(row, 2)
+        }, (row: SessionRow) => `lo|${row.sessionId}|${row.updatedAt}|${row.title}|${row.running}|${row.pendingInteraction}`)
+      }
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+  }
+
+  /** 「已归档」：默认收起，点开才去拉（和 DSH 侧栏的归档区一样，不占常驻请求）。 */
+  @Builder
+  archivedFolder() {
+    Column() {
+      Row() {
+        SymbolGlyph(this.archivedOpen ? Icons.chevronDown : Icons.chevronRight)
+          .fontSize(Theme.iconSizeSm)
+          .fontColor([Theme.labelTertiary])
+          .width(20)
+          .height(20)
+        SymbolGlyph(Icons.archive)
+          .fontSize(Theme.iconSizeSm)
+          .fontColor([Theme.menuIcon])
+          .margin({ left: Theme.gapXs })
+        Text('已归档')
+          .fontSize(Theme.fontBody)
+          .fontColor(Theme.labelSecondary)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .layoutWeight(1)
+          .margin({ left: 6 })
+        if (this.archived.length > 0) {
+          Text(`${this.archived.length}`)
+            .fontSize(Theme.fontMicro)
+            .fontColor(Theme.labelTertiary)
+        }
+      }
+      .width('100%')
+      .constraintSize({ minHeight: 44 })
+      .alignItems(VerticalAlign.Center)
+      .padding({ left: 9, right: 8 })
+      .borderRadius(Theme.radiusMd)
+      .stateStyles({ pressed: { .backgroundColor(Theme.interactiveBgHover) } })
+      .onClick(() => {
+        this.toggleArchived();
+      })
+
+      if (this.archivedOpen) {
+        if (this.archived.length === 0 && this.archivedLoading) {
+          SkeletonRows({ count: 3 })
+        } else if (this.archived.length === 0) {
+          this.hint('没有归档的会话')
+        } else {
+          ForEach(this.archived, (row: SessionRow) => {
+            this.sessionRow(row, 2)
+          }, (row: SessionRow) => `ar|${row.sessionId}|${row.updatedAt}|${row.title}`)
+        }
+      }
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+  }
+
+  /** 会话行：树的叶子。indent=1 挂在设备下，indent=2 挂在工作区下。 */
+  @Builder
+  sessionRow(row: SessionRow, indent: number) {
     Column() {
       Row() {
         if (row.running) {
           Circle()
-            .width(8)
-            .height(8)
+            .width(6)
+            .height(6)
             .fill(Theme.brandPrimary)
-            .margin({ right: Theme.gapXs + 2 })
+            .margin({ right: Theme.gapXs })
         }
         Text(row.title.length > 0 ? row.title : '未命名会话')
           .fontSize(Theme.fontBody)
@@ -680,7 +724,7 @@ export struct WorkbenchDrawer {
           Text('待处理')
             .fontSize(Theme.fontTiny)
             .fontColor(Theme.stateWarnPrimary)
-            .padding({ left: Theme.gapSm, right: Theme.gapSm, top: Theme.gapXs, bottom: Theme.gapXs })
+            .padding({ left: 5, right: 5, top: 1, bottom: 1 })
             .borderRadius(Theme.radiusMd)
             .backgroundColor(Theme.stateWarnTertiary)
             .margin({ left: Theme.gapXs })
@@ -699,14 +743,14 @@ export struct WorkbenchDrawer {
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .width('100%')
-          .margin({ top: Theme.gapXs })
+          .margin({ top: 1 })
       }
     }
     .width('100%')
-    .constraintSize({ minHeight: Theme.rowHeight })
+    .constraintSize({ minHeight: 48 })
     .justifyContent(FlexAlign.Center)
     .alignItems(HorizontalAlign.Start)
-    .padding({ left: 9, right: 8 })
+    .padding({ left: 9 + INDENT_STEP * indent, right: 8 })
     .borderRadius(Theme.radiusMd)
     .backgroundColor(row.sessionId === this.activeSessionId ? Theme.interactiveBgHover : Color.Transparent)
     .stateStyles({ pressed: { .backgroundColor(Theme.interactiveBgHover) } })
@@ -715,147 +759,72 @@ export struct WorkbenchDrawer {
     })
   }
 
-  // ---------------- 工作区视图 ----------------
-
+  /** 需要注意的会话（对齐安卓 `DrawerAttentionArea`）：有就露一条窄带，点开才铺开。 */
   @Builder
-  workspacesView() {
-    Column() {
-      this.groupHead('工作区')
-      if (this.workspaces.length === 0 && this.workspacesLoading) {
-        SkeletonRows({ count: 4 })
-      } else if (this.workspaces.length === 0) {
-        this.hint('还没有工作区')
-      } else {
-        List() {
-          ForEach(this.workspaces, (row: WorkspaceRow) => {
-            ListItem() {
-              this.workspaceRow(row)
-            }
-          }, (row: WorkspaceRow) => `w|${row.workspaceId}|${row.sessionCount}|${row.title}`)
-        }
-        .layoutWeight(1)
-        .width('100%')
-        .edgeEffect(EdgeEffect.Spring)
-        .scrollBar(BarState.Off)
-      }
-    }
-    .width('100%')
-    .height('100%')
-    .alignItems(HorizontalAlign.Start)
-  }
-
-  @Builder
-  workspaceRow(row: WorkspaceRow) {
+  attentionArea() {
     Column() {
       Row() {
-        SymbolGlyph(Icons.folder)
+        SymbolGlyph(Icons.warning)
           .fontSize(Theme.iconSizeSm)
-          .fontColor([Theme.menuIcon])
-          .margin({ right: Theme.gapSm })
-        Text(this.workspaceTitle(row))
-          .fontSize(Theme.fontBody)
-          .fontColor(Theme.labelPrimary)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .layoutWeight(1)
-      }
-      .width('100%')
-
-      Text(this.workspaceMeta(row))
-        .fontSize(Theme.fontTiny)
-        .fontColor(Theme.labelTertiary)
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .width('100%')
-        .padding({ left: Theme.iconSizeSm + Theme.gapSm })
-        .margin({ top: Theme.gapXs })
-    }
-    .width('100%')
-    .constraintSize({ minHeight: Theme.rowHeight })
-    .justifyContent(FlexAlign.Center)
-    .alignItems(HorizontalAlign.Start)
-    .padding({ left: 9, right: 8 })
-    .borderRadius(Theme.radiusMd)
-    .stateStyles({ pressed: { .backgroundColor(Theme.interactiveBgHover) } })
-    .onClick(() => {
-      this.nav.pushPathByName('workspaces', '');
-    })
-  }
-
-  // ---------------- 已归档视图 ----------------
-
-  @Builder
-  archivedView() {
-    Column() {
-      this.groupHead('已归档')
-      if (this.archived.length === 0 && this.archivedLoading) {
-        SkeletonRows({ count: 4 })
-      } else if (this.archived.length === 0) {
-        this.hint('没有归档的会话')
-      } else {
-        List() {
-          ForEach(this.archived, (row: SessionRow) => {
-            ListItem() {
-              this.archivedRow(row)
-            }
-          }, (row: SessionRow) => `a|${row.sessionId}|${row.updatedAt}|${row.title}`)
-        }
-        .layoutWeight(1)
-        .width('100%')
-        .edgeEffect(EdgeEffect.Spring)
-        .scrollBar(BarState.Off)
-      }
-    }
-    .width('100%')
-    .height('100%')
-    .alignItems(HorizontalAlign.Start)
-  }
-
-  @Builder
-  archivedRow(row: SessionRow) {
-    Column() {
-      Row() {
-        Text(row.title.length > 0 ? row.title : '未命名会话')
-          .fontSize(Theme.fontBody)
-          .fontColor(row.sessionId === this.activeSessionId ? Theme.brandPrimary : Theme.labelPrimary)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .layoutWeight(1)
-        Text('归档')
-          .fontSize(Theme.fontTiny)
-          .fontColor(Theme.labelTertiary)
-          .margin({ left: Theme.gapXs })
-        Text(this.stamp(row))
-          .fontSize(Theme.fontMicro)
-          .fontColor(Theme.labelTertiary)
-          .margin({ left: Theme.gapSm })
-      }
-      .width('100%')
-
-      if (row.previewText.length > 0) {
-        Text(row.previewText)
+          .fontColor([Theme.stateWarnPrimary])
+        Text('需要注意')
           .fontSize(Theme.fontSmall)
-          .fontColor(Theme.labelTertiary)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .fontWeight(FontWeight.Medium)
+          .fontColor(Theme.stateWarnPrimary)
+          .margin({ left: Theme.gapXs })
+        CountUpText({ target: this.attentionRows().length })
+        Blank()
+        SymbolGlyph(this.attentionOpen ? Icons.chevronUp : Icons.chevronDown)
+          .fontSize(Theme.iconSizeSm)
+          .fontColor([Theme.stateWarnPrimary])
+      }
+      .width('100%')
+      .constraintSize({ minHeight: Theme.touchTarget })
+      .alignItems(VerticalAlign.Center)
+      .padding({ left: 9, right: 8 })
+      .stateStyles({ pressed: { .opacity(0.6) } })
+      .onClick(() => {
+        this.toggleAttention();
+      })
+
+      if (this.attentionOpen) {
+        ForEach(this.attentionRows(), (row: SessionRow) => {
+          Row() {
+            Circle()
+              .width(6)
+              .height(6)
+              .fill(Theme.stateWarnPrimary)
+              .margin({ right: Theme.gapSm })
+            Column() {
+              Text(row.title.length > 0 ? row.title : '未命名会话')
+                .fontSize(Theme.fontSmall)
+                .fontColor(Theme.labelPrimary)
+                .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
+              Text(this.attentionReason(row))
+                .fontSize(Theme.fontMicro)
+                .fontColor(Theme.stateWarnPrimary)
+                .maxLines(1)
+            }
+            .alignItems(HorizontalAlign.Start)
+            .layoutWeight(1)
+          }
           .width('100%')
-          .margin({ top: Theme.gapXs })
+          .constraintSize({ minHeight: 44 })
+          .alignItems(VerticalAlign.Center)
+          .padding({ left: 9 + INDENT_STEP, right: 8 })
+          .stateStyles({ pressed: { .backgroundColor(Theme.interactiveBgHover) } })
+          .onClick(() => {
+            this.onPickSession(row.sessionId, row.title);
+          })
+        }, (row: SessionRow) => `a|${row.sessionId}|${row.pendingInteraction}|${row.lastError}`)
       }
     }
     .width('100%')
-    .constraintSize({ minHeight: Theme.rowHeight })
-    .justifyContent(FlexAlign.Center)
     .alignItems(HorizontalAlign.Start)
-    .padding({ left: 9, right: 8 })
-    .borderRadius(Theme.radiusMd)
-    .backgroundColor(row.sessionId === this.activeSessionId ? Theme.interactiveBgHover : Color.Transparent)
-    .stateStyles({ pressed: { .backgroundColor(Theme.interactiveBgHover) } })
-    .onClick(() => {
-      this.onPickSession(row.sessionId, row.title);
-    })
   }
 
-  // ---------------- 通用行 ----------------
+  // ------------------------------------------------------------ 通用行
 
   /** 侧栏动作行：照 DSH 的 .sessionRow / .projectRow（14 号字、深色文字、6px 图标间距、按下用 interactive-bg-hover）。 */
   @Builder
@@ -881,149 +850,58 @@ export struct WorkbenchDrawer {
     .onClick(action)
   }
 
-  /** 分组标题行：DSH 侧栏的分区头是 12/500 三级色，右侧挂图标按钮，行高 28。 */
-  @Builder
-  groupHead(label: string) {
-    Row() {
-      Text(label)
-        .fontSize(Theme.fontSmall)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(Theme.labelTertiary)
-        .layoutWeight(1)
-    }
-    .width('100%')
-    .height(28)
-    .padding({ left: 9, right: 8 })
-    .alignItems(VerticalAlign.Center)
-  }
-
-  /** 带图标按钮的分组头：会话区用它放「全部会话」「新建会话」。 */
-  @Builder
-  groupHeadActions(label: string, primaryIcon: Resource, primaryHint: string, onPrimary: () => void,
-                   secondaryIcon: Resource, secondaryHint: string, onSecondary: () => void) {
-    Row() {
-      Text(label)
-        .fontSize(Theme.fontSmall)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(Theme.labelTertiary)
-        .layoutWeight(1)
-      SymbolGlyph(secondaryIcon)
-        .fontSize(Theme.iconSizeSm)
-        .fontColor([Theme.labelSecondary])
-        .width(28)
-        .height(28)
-        .accessibilityText(secondaryHint)
-        .stateStyles({ pressed: { .opacity(0.6) } })
-        .onClick(() => {
-          onSecondary();
-        })
-      SymbolGlyph(primaryIcon)
-        .fontSize(Theme.iconSizeSm)
-        .fontColor([Theme.labelSecondary])
-        .width(28)
-        .height(28)
-        .accessibilityText(primaryHint)
-        .stateStyles({ pressed: { .opacity(0.6) } })
-        .onClick(() => {
-          onPrimary();
-        })
-    }
-    .width('100%')
-    .height(28)
-    .padding({ left: 9, right: 8 })
-    .alignItems(VerticalAlign.Center)
-  }
-
   @Builder
   hint(text: string) {
     Text(text)
       .fontSize(Theme.fontSmall)
       .fontColor(Theme.labelSecondary)
       .width('100%')
-      .padding({ top: Theme.gapLg, bottom: Theme.gapLg })
+      .padding({ left: 9 + INDENT_STEP, right: 8, top: Theme.gapSm, bottom: Theme.gapSm })
   }
 
+  /** 底部常驻入口：只留新建会话 / 定时任务 / 全部会话。 */
   @Builder
   toolsSection() {
     Column() {
-      this.toolRow(Icons.grid, '模型与渠道', () => {
-        this.openModels();
+      this.actionRow(Icons.add, '新建会话', () => {
+        this.onNewSession();
       })
-      this.toolRow(Icons.clock, '定时任务', () => {
+      this.actionRow(Icons.clock, '定时任务', () => {
         this.nav.pushPathByName('schedules', '');
       })
-      this.toolRow(Icons.git, 'Git', () => {
-        this.nav.pushPathByName('git', '');
-      })
-      this.toolRow(Icons.folder, '工作区文件', () => {
-        this.nav.pushPathByName('files', '');
-      })
-      this.toolRow(Icons.settings, '连接线路与设置', () => {
-        this.nav.pushPathByName('settings', '');
+      this.actionRow(Icons.list, '全部会话（重命名 / 分叉 / 归档）', () => {
+        this.onOpenAllSessions();
       })
     }
     .width('100%')
     .padding({ top: Theme.gapXs, bottom: Theme.gapSm })
   }
 
-  @Builder
-  toolRow(icon: Resource, label: string, action: () => void) {
-    Row() {
-      SymbolGlyph(icon)
-        .fontSize(Theme.iconSizeSm)
-        .fontColor([Theme.menuIcon])
-        .margin({ right: Theme.gap })
-      Text(label)
-        .fontSize(Theme.fontSmall)
-        .fontColor(Theme.labelPrimary)
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .layoutWeight(1)
-      SymbolGlyph(Icons.chevronRight)
-        .fontSize(Theme.iconSizeSm)
-        .fontColor([Theme.labelTertiary])
-    }
-    .width('100%')
-    .height(Theme.rowHeight)
-    .alignItems(VerticalAlign.Center)
-    .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
-    .onClick(action)
-  }
-
   build() {
     Column() {
       this.headerBar()
-      this.deviceSection()
 
       if (this.attentionRows().length > 0) {
         this.attentionArea()
         Divider().color(Theme.borderL2).strokeWidth(0.5)
       }
 
-      Tabs({ barPosition: BarPosition.Start, index: this.paneIndex }) {
-        TabContent() {
-          this.sessionsView()
+      Scroll() {
+        Column() {
+          if (this.hostStates.length === 0) {
+            this.hint(this.probing ? '正在探测已配对的电脑…' : '还没有配对任何电脑，点右上角「＋」扫码配对。')
+          }
+          ForEach(this.hostStates, (item: HostState) => {
+            this.deviceFolder(item)
+          }, (item: HostState) => `d|${item.instanceId}|${item.online}|${item.active}|${this.isDeviceOpen(item.instanceId)}`)
         }
-        .tabBar(new SubTabBarStyle('会话'))
-
-        TabContent() {
-          this.workspacesView()
-        }
-        .tabBar(new SubTabBarStyle('工作区'))
-
-        TabContent() {
-          this.archivedView()
-        }
-        .tabBar(new SubTabBarStyle('已归档'))
+        .width('100%')
+        .alignItems(HorizontalAlign.Start)
       }
-      .barMode(BarMode.Fixed)
-      .barHeight(48)
-      .animationDuration(Theme.motionBase)
       .width('100%')
       .layoutWeight(1)
-      .onChange((index: number) => {
-        this.onTabChange(index);
-      })
+      .scrollBar(BarState.Off)
+      .edgeEffect(EdgeEffect.Spring)
 
       Divider().color(Theme.borderL2).strokeWidth(0.5)
 

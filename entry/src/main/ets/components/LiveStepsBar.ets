@@ -44,6 +44,24 @@ export struct LiveStepsBar {
     return parts.join(' · ');
   }
 
+  /** 一步的状态词：安卓版是「正在思考中 / 已思考 / 正在调用 / 已调用 / 调用失败 / 已取消」。 */
+  private stepStateWord(step: StepInfo): string {
+    const think = !LiveStepsBar.isToolStatic(step);
+    if (step.state === 'running') {
+      return think ? '正在思考中' : '正在调用';
+    }
+    if (step.state === 'ok') {
+      return think ? '已思考' : '已调用';
+    }
+    if (step.state === 'error') {
+      return '调用失败';
+    }
+    if (step.state === 'stopped') {
+      return '已取消';
+    }
+    return '';
+  }
+
   private stepStateColor(step: StepInfo): ResourceColor {
     if (step.state === 'running') {
       return Theme.stateWarnPrimary;
@@ -57,13 +75,12 @@ export struct LiveStepsBar {
     return Theme.labelTertiary;
   }
 
-  /** 一步的一行描述：name（工具）+ summary（宿主给的摘要），都没有就退化成 kind。 */
+  /** 一步的一行描述：状态词 + name（工具）+ summary（宿主给的摘要）。 */
   private stepLine(step: StepInfo): string {
     const head = step.name.length > 0 ? step.name : step.kind;
-    if (step.summary.length === 0) {
-      return head;
-    }
-    return `${head} · ${step.summary}`;
+    const word = this.stepStateWord(step);
+    const body = step.summary.length === 0 ? head : `${head} · ${step.summary}`;
+    return word.length > 0 ? `${word} ${body}` : body;
   }
 
   build() {
