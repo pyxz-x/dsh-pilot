@@ -54,6 +54,12 @@ export interface RevokeResult {
   reason: string;
 }
 
+/** 会话搜索的一条命中：宿主只回会话 id 与正文片段。 */
+export interface SearchHit {
+  sessionId: string;
+  snippet: string;
+}
+
 /** 已读回执请求体。 */
 interface ReadPayload {
   sessionId: string;
@@ -186,6 +192,29 @@ export class ApiService {
       hasMore: Parse.bool(body['hasMore']),
       revision: Parse.str(body['revision'])
     };
+  }
+
+  // ------------------------------------------------------------ 会话搜索
+
+  /**
+   * 搜会话正文（`GET /session/search?query=`）。
+   *
+   * 宿主 `session.search` 的代理**只回 sessionId 与命中片段**，标题 / 时间 / 工作区
+   * 都要调用方自己用 `sessions()` 拼，所以这里只负责把 items 解析成强类型，
+   * 不做二次请求（页面按需先拉列表再配标题）。
+   */
+  async search(query: string): Promise<SearchHit[]> {
+    const body = await this.client.get(P + '/session/search', `?query=${encodeURIComponent(query)}`);
+    const out: SearchHit[] = [];
+    const raw = Parse.arr(body['items']);
+    for (let i = 0; i < raw.length; i++) {
+      const o = Parse.obj(raw[i]);
+      out.push({
+        sessionId: Parse.str(o['sessionId']),
+        snippet: Parse.str(o['snippet'])
+      });
+    }
+    return out;
   }
 
   /** 会话详情。 */

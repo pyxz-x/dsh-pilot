@@ -14,6 +14,8 @@ import { GitPage } from './GitPage';
 import { FilesPage } from './FilesPage';
 import { ModelsPage } from './ModelsPage';
 import { SchedulesPage } from './SchedulesPage';
+import { SearchPage } from './SearchPage';
+import { StatsPage } from './StatsPage';
 import { SubagentsPage } from './SubagentsPage';
 import { ToastStack } from '../components/ToastStack';
 
@@ -43,7 +45,7 @@ function slideTransition(): TransitionEffect {
  * 页面自己画标题栏（各页顶部栏），所以这里统一 hideTitleBar；
  * 根页面是**工作台**（ChatPage 不带 sessionId：左边抽屉里放会话/工作区/设备，
  * 中间是聊天区），其余路由：sessions(全部会话) / chat / pair / settings /
- * selftest / workspaces / git / files / models / schedules / subagents。
+ * selftest / workspaces / git / files / models / schedules / subagents / search / stats。
  * 传参：chat 传 { sessionId, title }，models/schedules/subagents 传 { sessionId }，
  * 其余传空串。
  */
@@ -113,6 +115,10 @@ struct Index {
         SchedulesPage({ nav: this.stack, sessionId: this.paramStr(param, 'sessionId') })
         } else if (name === 'subagents') {
           SubagentsPage({ nav: this.stack, sessionId: this.paramStr(param, 'sessionId') })
+        } else if (name === 'search') {
+          SearchPage({ nav: this.stack })
+        } else if (name === 'stats') {
+          StatsPage({ nav: this.stack })
         }
       }
       .width('100%')

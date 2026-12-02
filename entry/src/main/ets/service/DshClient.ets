@@ -107,7 +107,7 @@ export class DshClient {
         throw new RpcError(`无法连接宿主：${lastTransient}`, 0, 'network', 0);
       }
       if (response.status === 401 || response.status === 403) {
-        const body = this.parsePlain(response.body);
+        const body = this.readError(method, signedPath, ts, nonce, response.body);
         const code = Protocol.errorCode(body) || 'unauthorized';
         if (code === 'e2ee-required' && !skewRetried) {
           skewRetried = true;
@@ -116,7 +116,7 @@ export class DshClient {
         throw new RpcError(Protocol.errorText(body), response.status, code, 0, this.refusal(body));
       }
       if (response.status === 400) {
-        const body = this.parsePlain(response.body);
+        const body = this.readError(method, signedPath, ts, nonce, response.body);
         const code = Protocol.errorCode(body);
         const serverTime = Protocol.num(body['serverTime']);
         if (code === 'e2ee-clock-skew' && !skewRetried && serverTime > 0) {
@@ -135,7 +135,7 @@ export class DshClient {
         // 网关的错误与宿主「业务层 5xx」要分开：宿主有时用 502 回一条业务错误
         // （例：子代理会话走 /session/messages 会得到 session/agent-busy），
         // 这种换地址重试没有意义，得把原文交给调用方。
-        const errBody = this.parsePlain(response.body);
+        const errBody = this.readError(method, signedPath, ts, nonce, response.body);
         const errObject = errBody['error'];
         if (errObject !== undefined && errObject !== null && errObject instanceof Object) {
           throw new RpcError(Protocol.errorText(errBody), response.status, Protocol.errorCode(errBody),
@@ -149,7 +149,7 @@ export class DshClient {
         throw new RpcError(`宿主暂时不可用（${response.status}）`, response.status, 'unavailable', 0);
       }
       if (response.status !== 200) {
-        const body = this.parsePlain(response.body);
+        const body = this.readError(method, signedPath, ts, nonce, response.body);
         throw new RpcError(Protocol.errorText(body), response.status, `http-${response.status}`, 0, this.refusal(body));
       }
       return this.openPayload(method, signedPath, ts, nonce, response.body);
@@ -192,6 +192,25 @@ export class DshClient {
       return '';
     }
     return JSON.stringify(raw);
+  }
+
+  /**
+   * 读错误回包：宿主连 4xx/5xx 也走 v2 信封（实测 400 是 `{v:2,n,c}`），
+   * 只按明文解析会得到空对象、界面就只剩一句「请求失败」。这里先解信封再回落明文。
+   */
+  private readError(method: string, path: string, ts: number, nonce: string,
+    bodyText: string): Record<string, Object> {
+    const plain = this.parsePlain(bodyText);
+    if (plain['c'] === undefined || plain['n'] === undefined) {
+      return plain;
+    }
+    try {
+      const opened = Protocol.openResponse(this.keys, method, path, ts, nonce, bodyText);
+      return this.parsePlain(opened);
+    } catch (err) {
+      Logger.warn(TAG, `错误信封解不开：${err instanceof Error ? err.message : String(err)}`);
+      return plain;
+    }
   }
 
   private parsePlain(text: string): Record<string, Object> {

@@ -18,7 +18,7 @@
 | --- | --- |
 | 全部会话 `pages/HomePage` | 工作台抽屉里的「全部会话」入口：会话列表（标题、最后发言预览、相对时间、运行中/待审批徽标、置顶、错误提示）、下拉刷新、归档切换、新建会话（填绝对路径）、长按操作面板（改名 / 分叉 / 置顶 / 归档）、左上角返回工作台 |
 | 配对 `pages/PairingPage` | 扫二维码（ScanKit）或粘贴 `dshpair://` 链接、多入口自动尝试（局域网直连 → 直连地址 → 中转）、配对进度日志、失败原因归类 |
-| 工作台（会话页）`pages/ChatPage` | **根页面**，形态对齐 DSH Harness：左侧抽屉是**文件夹树**——一台电脑一个文件夹（含 `当前` 芯片 / 线路延迟 / 平台，点别的设备即切换），下面每个工作区一个文件夹（行尾 Git 图标直接进那个目录的仓库页），再下面才是会话；底部只有 `新建会话 / 定时任务 / 全部会话`。主区是消息流（历史分页、SSE 实时流式增量、工具调用卡片、审批卡、提问卡、自动滚底、断线重连与缺口重同步、**「上次看到这儿 · 点一下跳过去」断点续读**）；底部是对话框，**模型选择就在对话框里**（模型 chip → 模型清单、当前模型打勾、只对本会话生效），运行中发送自动改用 `mode=queue` 排队；**点开工具卡或轨迹条里的某一步会按需拉 `/session/step` 取回参数 / 输出 / diff**（宿主的 wire-cut 不把过程正文发到手机线路上，安卓版同样按需取）；右上角「⋯」是 停止本轮 / 刷新历史 / 分叉 / 置顶 / 会话归档 / 子代理 / 该会话的定时任务 / **当前工作目录的 Git** |
+| 工作台（会话页）`pages/ChatPage` | **根页面**，形态对齐 DSH Harness：左侧抽屉是**文件夹树**——一台电脑一个文件夹（含 `当前` 芯片 / 线路延迟 / 平台，点别的设备即切换），下面每个工作区一个文件夹（行尾 Git 图标直接进那个目录的仓库页），再下面才是会话；底部只有 `新建会话 / 定时任务 / 全部会话`。主区是消息流（历史分页、SSE 实时流式增量、工具调用卡片、审批卡、提问卡、自动滚底、断线重连与缺口重同步、**「上次看到这儿 · 点一下跳过去」断点续读**）；底部是对话框，**模型选择就在对话框里**（模型 chip → 模型清单、当前模型打勾、只对本会话生效），左侧「＋」展开对齐安卓的六项（发图片 / 上传文件并引用 / 插入 `@` 引用 / `/` 命令与技能 / 计划模式 `/plan` / 权限档位三选一），运行中发送自动改用 `mode=queue` 排队；**点开工具卡或轨迹条里的某一步会按需拉 `/session/step` 取回参数 / 输出 / diff**（宿主的 wire-cut 不把过程正文发到手机线路上，安卓版同样按需取）；右上角「⋯」是 停止本轮 / 刷新历史 / 分叉 / 置顶 / 会话归档 / 子代理 / 该会话的定时任务 / **当前工作目录的 Git** |
 | 设置 `pages/SettingsPage` | 宿主信息与凭据有效期、**连接线路探测**（局域网 / 直连 / IPv6 / 中转逐条测速并标出当前在用的一条）、连接测试、宿主切换/解绑、**外观（跟随系统 / 浅色 / 深色）**、清除数据、关于 |
 | 工作区 `pages/WorkspacesPage` | 宿主侧工作区列表与文件树、目录下新建会话、工作区级 Git 状态入口 |
 | 文件 `pages/FilesPage` | 工作区文件浏览、读取预览（`path`/`refs` 走 `X-Dsh-Params` 信封，不进 URL） |
@@ -26,6 +26,8 @@
 | 模型与渠道 `pages/ModelsPage` | 模型目录分组、当前模型、渠道（provider）列表与失败原因、思考档位（effort）选择、增删渠道 |
 | 定时任务 `pages/SchedulesPage` | 七种触发方式（`at` 绝对时刻 / `after` 相对延时 / `every` 固定间隔 / `daily` / `weekly` / `cron` / `rrule`）、启停、改期（CAS 带 `expectedUpdatedAt`）、立即执行、删除、运行历史（最近 50 次） |
 | 子代理 `pages/SubagentsPage` | 子代理树（名字、状态、进度）、`steer` 补话（宿主不支持时自动降级为 `queue`）、打断；父会话由路由参数传入 |
+| 搜索 `pages/SearchPage` | 抽屉头部的放大镜：按关键词搜会话正文（宿主 `/session/search`），结果按会话去重并带命中片段；这台电脑没开正文检索时如实说明原因 |
+| 统计 `pages/StatsPage` | `GET /stats/overview` 六档范围（今天 / 昨天 / 3 天 / 7 天 / 30 天 / 全部）：会话数 / 计费 token / 轮数 / 步数 / 缓存命中率 / 活跃时长、8 周热力、7 天柱、模型用量 top5、最近会话 |
 | 自检 `pages/SelfTestPage` | 用宿主同款测试向量逐字节校验 HKDF/GCM/HMAC/base64url/二维码解析，**不连电脑**也能证明加密层正确 |
 
 
@@ -117,7 +119,7 @@ entry/src/main/ets/
 在鸿蒙这边的状态、落点与缺口，附已知宿主缺陷）**、`验证记录.md`（六轮验证的原始输出与结论，含真机与模拟器联调）、
 以及四个页面级端点手册：`api-workspace.md`、`api-files.md`、`api-git.md`、`api-connection.md`
 （每个文件记录该页真正用到的端点、入参出参、权限位与错误码，字段名与宿主源码对齐）；
-模拟器实测截图 15 张在 `docs/screenshots/`（见第 7 节末）；安卓原型的 UI 手法取证在 [`docs/android-ui-forensics.md`](docs/android-ui-forensics.md)；
+模拟器实测截图 18 张在 `docs/screenshots/`（见第 7 节末）；安卓原型的 UI 手法取证在 [`docs/android-ui-forensics.md`](docs/android-ui-forensics.md)；
 界面规范两份：`harmony-ui-conventions.md`（本仓库的落地写法与自查清单）、`harmony-design-checklist.md`
 （官方条文、数值与抓取来源，附本工程的「不符合项」清单）。
 
@@ -263,6 +265,9 @@ grep -rc 'app\.color\.dsw_' entry/src/main/ets/common/Theme.ets --include=*.ets 
 | [13-推理档位-已切到High](docs/screenshots/13-推理档位-已切到High.jpeg) | 点 `High` 后档位落库（`POST /session/select-model` 带 `reasoningEffort`），chip 与档位标签同步 |
 | [14-扇形快捷菜单](docs/screenshots/14-扇形快捷菜单.jpeg) | 长按导轨凸耳摊开的五个圆钮：新会话 / 全部会话 / 模型 / 定时 / 设置 |
 | [15-步骤详情-参数与输出](docs/screenshots/15-步骤详情-参数与输出.jpeg) | 点开一张工具卡后按需取回的正文：参数与输出（宿主的 wire-cut 不上线路，点开才打 `/session/step`） |
+| [16-统计](docs/screenshots/16-统计.jpeg) | `GET /stats/overview` 的六档范围：KPI 六格、8 周热力、7 天柱、模型用量、最近会话 |
+| [17-输入器更多](docs/screenshots/17-输入器更多.jpeg) | 对话框左侧「＋」展开的六项：图片 / 文件 / 引用文件 / 命令 / 计划模式 / 权限模式（对齐安卓的输入器） |
+| [18-目录选择器](docs/screenshots/18-目录选择器.jpeg) | 新建会话时挑工作目录：盘符与子目录都从宿主 `/directory/*` 来，不用手打绝对路径 |
 
 复现：`hdc -t 127.0.0.1:10005 install -r entry/build/default/outputs/default/entry-default-signed.hap`，
 首页「扫描二维码配对」→「手动粘贴配对链接」→ 贴 `dshpair://` 串 →「解析链接」→「开始配对」。

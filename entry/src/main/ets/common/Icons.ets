@@ -100,4 +100,8 @@ export class Icons {
   static readonly tools: Resource = $r('sys.symbol.wrench_and_screwdriver');
   /** Git / 版本 */
   static readonly git: Resource = $r('sys.symbol.arrow_clockwise_clock');
+  /** 图片 / 相册 */
+  static readonly photo: Resource = $r('sys.symbol.picture');
+  /** 命令 / 斜杠指令：SDK 的 symbol 表里没有终端图标，用 code_slash 顶替 */
+  static readonly terminal: Resource = $r('sys.symbol.code_slash');
 }

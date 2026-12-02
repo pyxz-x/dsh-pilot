@@ -49,6 +49,7 @@ import { ChatComposer } from '../components/ChatComposer';
 import { SkeletonBubbles, ShimmerLine } from '../components/Skeleton';
 import { LiveStepsBar } from '../components/LiveStepsBar';
 import { WorkbenchDrawer } from '../components/WorkbenchDrawer';
+import { DirectoryPicker } from '../components/DirectoryPicker';
 import { LastSession } from '../common/LastSession';
 
 const TAG = 'ChatPage';
@@ -195,6 +196,7 @@ export struct ChatPage {
   // 新建会话（半模态）
   @State newOpen: boolean = false;
   @State newCwd: string = '';
+  @State pickerOpen: boolean = false;
   @State creating: boolean = false;
 
   // ---- 非渲染态
@@ -766,6 +768,20 @@ export struct ChatPage {
     });
   }
 
+  /** 发一条带图片的消息：不加乐观条目，等宿主回显（图片块渲染目前只到占位）。 */
+  private sendImage(text: string, mediaType: string, base64: string, clientMessageId: string): void {
+    const api = appState.api;
+    if (api === undefined) {
+      toast('还没配对宿主机');
+      return;
+    }
+    this.running = true;
+    api.sendWithImage(this.activeId, text, mediaType, base64, clientMessageId).catch((err: Error) => {
+      this.running = false;
+      toast(`图片发送失败：${errorText(err)}`);
+    });
+  }
+
   private stopTurn(): void {
     const api = appState.api;
     if (api === undefined) {
@@ -1247,6 +1263,26 @@ export struct ChatPage {
           this.newCwd = value;
         })
       Row() {
+        SymbolGlyph(Icons.folder)
+          .fontSize(Theme.iconSizeSm)
+          .fontColor([Theme.brandPrimary])
+        Text('浏览电脑上的目录')
+          .fontSize(Theme.fontBody)
+          .fontColor(Theme.brandPrimary)
+          .layoutWeight(1)
+          .margin({ left: Theme.gapSm })
+        SymbolGlyph(Icons.chevronRight)
+          .fontSize(Theme.fontSmall)
+          .fontColor([Theme.labelTertiary])
+      }
+      .width('100%')
+      .constraintSize({ minHeight: Theme.touchTarget })
+      .stateStyles({ pressed: { .opacity(0.6) } })
+      .accessibilityText('浏览电脑上的目录')
+      .onClick(() => {
+        this.pickerOpen = true;
+      })
+      Row() {
         Button('取消')
           .type(ButtonType.Capsule)
           .layoutWeight(1)
@@ -1553,7 +1589,7 @@ export struct ChatPage {
    * 模型选择面板：从对话框的模型 chip 打开。
    *
    * 会话语义上只影响本会话（POST /session/select-model 带 sessionId）；
-   * 渠道与密钥仍在左侧抽屉的「模型与渠道」里配置。
+   * 渠道与密钥仍在左侧抽屉的「全部会话」页右上角「模型与渠道」里配置。
    */
   /** 在已加载的消息与直播步骤里按 callId 找回这一步的位置（seq / resultSeq 只有清单里带）。 */
   private findToolStep(callId: string): StepInfo | undefined {
@@ -1773,7 +1809,7 @@ export struct ChatPage {
         .fontWeight(FontWeight.Medium)
         .width('100%')
         .padding({ left: Theme.gutter, right: Theme.gutter, top: Theme.gapLg, bottom: Theme.gapSm })
-      Text('只对本会话生效；渠道与密钥在左侧抽屉的「模型与渠道」里配置。')
+      Text('只对本会话生效；渠道与密钥在「全部会话」页的「模型与渠道」里配置。')
         .fontSize(Theme.fontTiny)
         .fontColor(Theme.labelTertiary)
         .width('100%')
@@ -2304,8 +2340,12 @@ export struct ChatPage {
               queueCount: this.queueCount,
               disabled: this.linkState === 'stale',
               modelLabel: this.currentModel,
+              sessionId: this.activeId,
               onSend: (text: string, clientMessageId: string) => {
                 this.send(text, clientMessageId);
+              },
+              onSendImage: (text: string, mediaType: string, base64: string, clientMessageId: string) => {
+                this.sendImage(text, mediaType, base64, clientMessageId);
               },
               onStop: () => {
                 this.stopTurn();
@@ -2382,6 +2422,10 @@ export struct ChatPage {
         },
         onClose: () => {
           this.closeDrawer();
+        },
+        onOpenSearch: () => {
+          this.snapDrawer(false);
+          this.nav.pushPathByName('search', '');
         },
         onOpenAllSessions: () => {
           this.closeDrawer();
@@ -2465,6 +2509,37 @@ export struct ChatPage {
       // 扇形快捷菜单：长按导轨凸耳展开（安卓 FanLauncherMenu）
       if (this.fanProgress > 0.002) {
         this.fanMenu()
+      }
+
+      // 目录选择器：新建会话时从电脑上挑工作目录，不用手打路径
+      if (this.pickerOpen) {
+        Stack() {
+          Column()
+            .width('100%')
+            .height('100%')
+            .backgroundColor(Theme.bgMask3)
+            .onClick(() => {
+              this.pickerOpen = false;
+            })
+          DirectoryPicker({
+            title: '选择工作目录',
+            startPath: this.newCwd,
+            rootOnly: false,
+            onPick: (path: string) => {
+              this.newCwd = path;
+              this.pickerOpen = false;
+              // 选完目录把「新建会话」面板重新拉起来，路径已经在输入框里
+              setTimeout(() => {
+                this.newOpen = true;
+              }, 240);
+            },
+            onClose: () => {
+              this.pickerOpen = false;
+            }
+          })
+        }
+        .width('100%')
+        .height('100%')
       }
 
       // 新手引导：第一次进工作台，且在欢迎页（还没有选中会话）时提示一次

@@ -107,6 +107,8 @@ export struct WorkbenchDrawer {
   onOpenAllSessions: () => void = (): void => {};
   /** 「添加设备」→ 配对向导。 */
   onAddDevice: () => void = (): void => {};
+  /** 打开会话搜索页。 */
+  onOpenSearch: () => void = (): void => {};
   /** 切换设备后通知父组件。 */
   onHostChanged: () => void = (): void => {};
 
@@ -407,6 +409,16 @@ export struct WorkbenchDrawer {
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .layoutWeight(1)
+      SymbolGlyph(Icons.search)
+        .fontSize(Theme.iconSizeSm)
+        .fontColor([Theme.labelSecondary])
+        .width(32)
+        .height(Theme.touchTarget)
+        .accessibilityText('搜索会话')
+        .stateStyles({ pressed: { .opacity(0.6) } })
+        .onClick(() => {
+          this.onOpenSearch();
+        })
       SymbolGlyph(Icons.add)
         .fontSize(Theme.iconSizeSm)
         .fontColor([Theme.labelSecondary])
@@ -868,6 +880,9 @@ export struct WorkbenchDrawer {
       })
       this.actionRow(Icons.clock, '定时任务', () => {
         this.nav.pushPathByName('schedules', '');
+      })
+      this.actionRow(Icons.grid, '统计（token 用量）', () => {
+        this.nav.pushPathByName('stats', '');
       })
       this.actionRow(Icons.list, '全部会话（重命名 / 分叉 / 归档）', () => {
         this.onOpenAllSessions();
