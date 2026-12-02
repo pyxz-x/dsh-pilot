@@ -2211,41 +2211,6 @@ export struct ChatPage {
     })
   }
 
-  /**
-   * 导轨凸耳上的环形进度（安卓 `EdgeRailRing` 的等价物）：
-   * 有待审批 / 待回答 / 排队消息时环是满的，否则是空环——一眼看出「有没有事找我」。
-   */
-  private railRatio(): number {
-    return this.approvals.length + this.questions.length + this.queueCount > 0 ? 100 : 0;
-  }
-
-  /** 导轨上那颗凸耳：齿轮图标 + 环形进度。 */
-  @Builder
-  edgeRailLobe() {
-    Stack() {
-      // 环形进度用 Circle 描边画：SDK 的 Progress(Ring) 会把数值当文字画在环中间（dump 里
-      // 能看到 '0.000000'），本 SDK 又没有 showText 可关。导轨的比值本来就是 0/100 两态，
-      // 一条描边圆环足够表达「有待处理 = 告警色实环 / 没有 = 灰色空环」。
-      Circle()
-        .width(RAIL_LOBE)
-        .height(RAIL_LOBE)
-        .fill(Color.Transparent)
-        .stroke(this.railRatio() > 0 ? Theme.stateWarnPrimary : Theme.borderL2)
-        .strokeWidth(2)
-      Circle()
-        .width(RAIL_LOBE - 6)
-        .height(RAIL_LOBE - 6)
-        .fill(Theme.bgLayer1)
-        .shadow({ radius: 8, color: '#1F000000', offsetX: 1 })
-      SymbolGlyph(Icons.settings)
-        .fontSize(Theme.iconSizeSm - 4)
-        .fontColor([Theme.labelSecondary])
-    }
-    .width(RAIL_LOBE)
-    .height(RAIL_LOBE)
-    .accessibilityText('打开侧边栏')
-  }
-
   @Builder
   swipeHint() {
     // 安卓版 SwipeHintOverlay 的鸿蒙版：一张贴左边的提示卡，箭头来回呼吸
@@ -2456,23 +2421,6 @@ export struct ChatPage {
       // 所以自动化测试请从 x≈50px 起拖。
       if (this.drawerProgress < 0.002) {
         Stack({ alignContent: Alignment.TopStart }) {
-          // 导轨本体：贴边 3vp 细条，上下圆头（安卓 edgeRailPath 那条贴边导轨的简化版）
-          Column()
-            .width(3)
-            .height('100%')
-            .borderRadius(Theme.radiusPill)
-            .backgroundColor(Theme.borderL2)
-            .margin({ left: RAIL_CENTER - 1.5 })
-
-          // 凸耳：齿轮 + 环形进度，与导轨同心，挂在 RAIL_LOBE_TOP 处
-          Column() {
-            this.edgeRailLobe()
-          }
-          .width(RAIL_LOBE)
-          .height('100%')
-          .padding({ top: RAIL_LOBE_TOP })
-          .alignItems(HorizontalAlign.Center)
-
           // 感应带：只有这 20vp 宽的透明层接管手势，其余区域点击照常穿透
           Column()
             .width(EDGE_RAIL)

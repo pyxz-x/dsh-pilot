@@ -142,6 +142,8 @@ export class Theme {
   static readonly iconSize: number = 24;
   /** 小图标：列表内联、角标 */
   static readonly iconSizeSm: number = 20;
+  /** 抽屉里的文件夹图标：比 iconSizeSm 再小一号，配合缩小的字号。 */
+  static readonly iconSizeXs: number = 16;
   /** 大图标：空态 / 欢迎页的装饰图形（官方 48vp 档） */
   static readonly iconSizeLg: number = 48;
   /** 正文行高倍数 */
