@@ -43,17 +43,17 @@ export struct ApprovalCardView {
       Row() {
         SymbolGlyph(Icons.warning)
           .fontSize(Theme.iconSizeSm)
-          .fontColor([this.card.resolved ? Theme.textFaint : Theme.warn])
+          .fontColor([this.card.resolved ? Theme.labelTertiary : Theme.stateWarnPrimary])
         Text('需要审批')
           .fontSize(Theme.fontSmall)
-          .fontColor(this.card.resolved ? Theme.textFaint : Theme.warn)
+          .fontColor(this.card.resolved ? Theme.labelTertiary : Theme.stateWarnPrimary)
           .fontWeight(FontWeight.Medium)
           .margin({ left: 6 })
         Blank()
         if (this.card.resolved) {
           Text(this.resolvedLabel())
             .fontSize(Theme.fontTiny)
-            .fontColor(Theme.textFaint)
+            .fontColor(Theme.labelTertiary)
         }
       }
       .width('100%')
@@ -61,7 +61,7 @@ export struct ApprovalCardView {
       if (this.card.toolName.length > 0) {
         Text(this.card.toolName)
           .fontSize(Theme.fontBody)
-          .fontColor(this.card.resolved ? Theme.textDim : Theme.text)
+          .fontColor(this.card.resolved ? Theme.labelSecondary : Theme.labelPrimary)
           .fontWeight(FontWeight.Medium)
           .width('100%')
           .margin({ top: 6 })
@@ -70,7 +70,7 @@ export struct ApprovalCardView {
       if (this.card.reason.length > 0) {
         Text(this.card.reason)
           .fontSize(Theme.fontSmall)
-          .fontColor(Theme.textDim)
+          .fontColor(Theme.labelSecondary)
           .width('100%')
           .margin({ top: 4 })
       }
@@ -78,12 +78,12 @@ export struct ApprovalCardView {
       if (this.card.command.length > 0) {
         Text(this.card.command)
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.codeText)
+          .fontColor(Theme.labelPrimary)
           .fontFamily('monospace')
           .width('100%')
           .padding(8)
-          .backgroundColor(Theme.codeBg)
-          .borderRadius(Theme.radiusSm)
+          .backgroundColor(Theme.markdownCodeBlock)
+          .borderRadius(Theme.radiusMd)
           .margin({ top: 8 })
           .maxLines(8)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -93,8 +93,8 @@ export struct ApprovalCardView {
         Row() {
           Button('允许一次')
             .fontSize(Theme.fontSmall)
-            .fontColor(Theme.accentText)
-            .backgroundColor(Theme.accent)
+            .fontColor(Theme.labelOnColor)
+            .backgroundColor(Theme.brandPrimary)
             .height(Theme.touchTarget)
             .layoutWeight(1)
             .onClick(() => {
@@ -102,8 +102,8 @@ export struct ApprovalCardView {
             })
           Button('拒绝')
             .fontSize(Theme.fontSmall)
-            .fontColor(Theme.text)
-            .backgroundColor(Theme.surfaceHi)
+            .fontColor(Theme.labelPrimary)
+            .backgroundColor(Theme.bgLayer3)
             .height(Theme.touchTarget)
             .layoutWeight(1)
             .margin({ left: Theme.gapSm })
@@ -117,9 +117,9 @@ export struct ApprovalCardView {
     }
     .width('100%')
     .padding(Theme.gap)
-    .backgroundColor(this.card.resolved ? Theme.surfaceAlt : Theme.surface)
-    .borderRadius(Theme.radius)
-    .border({ width: 1, color: this.card.resolved ? Theme.divider : Theme.warn })
+    .backgroundColor(this.card.resolved ? Theme.bgLayer2 : Theme.bgLayer1)
+    .borderRadius(Theme.radiusLg)
+    .border({ width: 1, color: this.card.resolved ? Theme.borderL2 : Theme.stateWarnPrimary })
     .margin({ left: Theme.gutter, right: Theme.gutter, top: 4, bottom: 4 })
     .opacity(this.card.resolved ? 0.7 : 1)
   }

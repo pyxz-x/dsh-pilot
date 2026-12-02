@@ -64,23 +64,23 @@ export struct ChatComposer {
     Row() {
       SymbolGlyph(Icons.grid)
         .fontSize(Theme.fontSmall)
-        .fontColor([Theme.textFaint])
+        .fontColor([Theme.labelTertiary])
       Text(this.modelLabel.length > 0 ? this.modelLabel : '选择模型')
         .fontSize(Theme.fontSmall)
-        .fontColor(Theme.textDim)
+        .fontColor(Theme.labelSecondary)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .margin({ left: Theme.gapXs, right: Theme.gapXs })
       SymbolGlyph(Icons.chevronDown)
         .fontSize(Theme.fontTiny)
-        .fontColor([Theme.textFaint])
+        .fontColor([Theme.labelTertiary])
     }
     .constraintSize({ maxWidth: 200 })
     .height(Theme.controlSm)
     .padding({ left: Theme.gapSm, right: Theme.gapSm })
-    .borderRadius(Theme.radiusXs)
+    .borderRadius(Theme.radiusSm)
     .enabled(!this.disabled)
-    .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+    .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
     .onClick(() => {
       this.onPickModel();
     })
@@ -91,11 +91,11 @@ export struct ChatComposer {
   queueChip() {
     Text('排队')
       .fontSize(Theme.fontSmall)
-      .fontColor(Theme.textDim)
+      .fontColor(Theme.labelSecondary)
       .height(Theme.controlSm)
       .padding({ left: Theme.gap, right: Theme.gap })
-      .borderRadius(Theme.radiusXs)
-      .backgroundColor(Theme.surfaceHi)
+      .borderRadius(Theme.radiusSm)
+      .backgroundColor(Theme.bgLayer3)
       .enabled(this.canSend())
       .stateStyles({ pressed: { .opacity(0.6) } })
       .onClick(() => {
@@ -109,12 +109,12 @@ export struct ChatComposer {
     Stack() {
       SymbolGlyph(this.running ? Icons.stop : Icons.send)
         .fontSize(Theme.iconSizeSm)
-        .fontColor([this.running ? Theme.text : Theme.accentText])
+        .fontColor([this.running ? Theme.labelPrimary : Theme.labelOnColor])
     }
     .width(Theme.controlLg)
     .height(Theme.controlLg)
     .borderRadius(Theme.radiusPill)
-    .backgroundColor(this.running ? Theme.danger : (this.canSend() ? Theme.accent : Theme.surfaceHi))
+    .backgroundColor(this.running ? Theme.stateErrorPrimary : (this.canSend() ? Theme.brandPrimary : Theme.bgLayer3))
     .enabled(this.running || this.canSend())
     .accessibilityText(this.running ? '停止本轮' : '发送')
     .stateStyles({ pressed: { .opacity(0.6) } })
@@ -132,7 +132,7 @@ export struct ChatComposer {
       if (this.queueCount > 0) {
         Text(`排队中 ${this.queueCount} 条`)
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.warn)
+          .fontColor(Theme.stateWarnPrimary)
           .width('100%')
           .padding({ left: Theme.gapXs, bottom: Theme.gapXs })
       }
@@ -141,8 +141,8 @@ export struct ChatComposer {
       Column() {
         TextArea({ placeholder: this.disabled ? '未连接宿主机' : '发消息…', text: this.text })
           .fontSize(Theme.fontBody)
-          .fontColor(Theme.text)
-          .placeholderColor(Theme.textFaint)
+          .fontColor(Theme.labelPrimary)
+          .placeholderColor(Theme.labelTertiary)
           .backgroundColor(Color.Transparent)
           .borderRadius(0)
           .padding({ left: 14, right: Theme.gapSm, top: Theme.gapXs })
@@ -173,9 +173,9 @@ export struct ChatComposer {
       .width('100%')
       .padding({ top: Theme.gapSm })
       .borderRadius(Theme.radiusPanel)
-      .backgroundColor(Theme.surface)
-      .border({ width: 0.5, color: Theme.stroke })
-      .shadow({ radius: 8, color: Theme.divider, offsetX: 0, offsetY: 2 })
+      .backgroundColor(Theme.bgLayer1)
+      .border({ width: 0.5, color: Theme.borderL4 })
+      .shadow({ radius: 8, color: Theme.borderL2, offsetX: 0, offsetY: 2 })
     }
     .width('100%')
     .padding({ left: Theme.gutter, right: Theme.gutter, bottom: 4 })

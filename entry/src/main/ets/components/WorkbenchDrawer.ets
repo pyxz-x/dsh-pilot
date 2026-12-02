@@ -9,7 +9,7 @@
  * 对外只暴露一组回调（onPickSession / onNewSession / ...），数据自己从 appState 取；
  * 换设备后三个视图的数据全部作废重拉（api 是绑在 HostProfile 上的，换了电脑就换了一套数据）。
  */
-import { Theme } from '../common/Theme';
+import { Specific, Theme } from '../common/Theme';
 import { Icons } from '../common/Icons';
 import { Logger } from '../common/Logger';
 import { appState } from '../common/AppState';
@@ -236,7 +236,7 @@ export struct WorkbenchDrawer {
 
   private activeDotColor(): ResourceColor {
     const state: HostState | undefined = this.activeState();
-    return state !== undefined && state.online ? Theme.success : Theme.textFaint;
+    return state !== undefined && state.online ? Theme.stateSuccessPrimary : Theme.labelTertiary;
   }
 
   private activeName(): string {
@@ -336,10 +336,10 @@ export struct WorkbenchDrawer {
       Row() {
         SymbolGlyph(Icons.warning)
           .fontSize(Theme.iconSizeSm)
-          .fontColor([Theme.warn])
+          .fontColor([Theme.stateWarnPrimary])
         Text('需要注意')
           .fontSize(Theme.fontSmall)
-          .fontColor(Theme.text)
+          .fontColor(Theme.labelPrimary)
           .fontWeight(FontWeight.Medium)
           .margin({ left: Theme.gapSm })
         CountUpText({ target: this.attentionRows().length })
@@ -347,7 +347,7 @@ export struct WorkbenchDrawer {
         Blank()
         SymbolGlyph(this.attentionOpen ? Icons.chevronUp : Icons.chevronDown)
           .fontSize(Theme.iconSizeSm)
-          .fontColor([Theme.textDim])
+          .fontColor([Theme.labelSecondary])
       }
       .width('100%')
       .constraintSize({ minHeight: Theme.touchTarget })
@@ -364,17 +364,17 @@ export struct WorkbenchDrawer {
               Circle()
                 .width(6)
                 .height(6)
-                .fill(Theme.warn)
+                .fill(Theme.stateWarnPrimary)
               Column() {
                 Text(row.title.length > 0 ? row.title : '未命名会话')
                   .fontSize(Theme.fontSmall)
-                  .fontColor(Theme.text)
+                  .fontColor(Theme.labelPrimary)
                   .maxLines(1)
                   .textOverflow({ overflow: TextOverflow.Ellipsis })
                   .width('100%')
                 Text(this.attentionReason(row))
                   .fontSize(Theme.fontMicro)
-                  .fontColor(Theme.textFaint)
+                  .fontColor(Theme.labelTertiary)
                   .maxLines(1)
                   .margin({ top: 2 })
               }
@@ -386,8 +386,8 @@ export struct WorkbenchDrawer {
             .constraintSize({ minHeight: Theme.touchTarget })
             .alignItems(VerticalAlign.Center)
             .padding({ left: Theme.gapSm, right: Theme.gapSm })
-            .borderRadius(Theme.radiusSm)
-            .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+            .borderRadius(Theme.radiusMd)
+            .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
             .onClick(() => {
               this.onPickSession(row.sessionId, row.title);
             })
@@ -410,14 +410,14 @@ export struct WorkbenchDrawer {
     Row() {
       Text('工作台')
         .fontSize(Theme.fontTitle)
-        .fontColor(Theme.text)
+        .fontColor(Theme.labelPrimary)
         .fontWeight(FontWeight.Medium)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .layoutWeight(1)
       SymbolGlyph(Icons.close)
         .fontSize(Theme.iconSize)
-        .fontColor([Theme.textDim])
+        .fontColor([Theme.labelSecondary])
         .width(Theme.touchTarget)
         .height(Theme.touchTarget)
         .accessibilityText('收起侧边栏')
@@ -443,19 +443,19 @@ export struct WorkbenchDrawer {
         Column() {
           Text(this.activeName())
             .fontSize(Theme.fontTitle)
-            .fontColor(Theme.text)
+            .fontColor(Theme.labelPrimary)
             .fontWeight(FontWeight.Medium)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
           Text(HostStatus.describe(this.activeState()))
             .fontSize(Theme.fontTiny)
-            .fontColor(Theme.textDim)
+            .fontColor(Theme.labelSecondary)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .margin({ top: Theme.gapXs })
           Text(this.activeMeta())
             .fontSize(Theme.fontTiny)
-            .fontColor(Theme.textFaint)
+            .fontColor(Theme.labelTertiary)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .margin({ top: Theme.gapXs })
@@ -466,7 +466,7 @@ export struct WorkbenchDrawer {
 
         SymbolGlyph(this.deviceExpanded ? Icons.chevronUp : Icons.chevronDown)
           .fontSize(Theme.iconSizeSm)
-          .fontColor([Theme.textDim])
+          .fontColor([Theme.labelSecondary])
           .width(Theme.touchTarget)
           .height(Theme.touchTarget)
       }
@@ -484,7 +484,7 @@ export struct WorkbenchDrawer {
         if (this.hostStates.length === 0) {
           Text('还没有配对任何电脑，先用「添加设备」扫码配对。')
             .fontSize(Theme.fontSmall)
-            .fontColor(Theme.textDim)
+            .fontColor(Theme.labelSecondary)
             .width('100%')
             .padding({ top: Theme.gapSm, bottom: Theme.gapSm })
         } else {
@@ -499,7 +499,7 @@ export struct WorkbenchDrawer {
           .height(this.hostListHeight())
           .edgeEffect(EdgeEffect.Spring)
           .scrollBar(BarState.Off)
-          .divider({ strokeWidth: 0.5, color: Theme.divider })
+          .divider({ strokeWidth: 0.5, color: Theme.borderL2 })
         }
       }
 
@@ -523,10 +523,10 @@ export struct WorkbenchDrawer {
     Row() {
       SymbolGlyph(icon)
         .fontSize(Theme.iconSizeSm)
-        .fontColor([Theme.accent])
+        .fontColor([Theme.brandPrimary])
       Text(label)
         .fontSize(Theme.fontSmall)
-        .fontColor(Theme.accent)
+        .fontColor(Theme.brandPrimary)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .margin({ left: Theme.gapXs })
@@ -534,7 +534,7 @@ export struct WorkbenchDrawer {
     .layoutWeight(1)
     .constraintSize({ minHeight: Theme.touchTarget })
     .alignItems(VerticalAlign.Center)
-    .borderRadius(Theme.radiusXs)
+    .borderRadius(Theme.radiusSm)
     .stateStyles({ pressed: { .opacity(0.6) } })
     .onClick(action)
   }
@@ -547,17 +547,17 @@ export struct WorkbenchDrawer {
         Circle()
           .width(8)
           .height(8)
-          .fill(item.online ? Theme.success : Theme.textFaint)
+          .fill(item.online ? Theme.stateSuccessPrimary : Theme.labelTertiary)
         Column() {
           Text(item.name.length > 0 ? item.name : '未命名电脑')
             .fontSize(Theme.fontBody)
-            .fontColor(item.active ? Theme.accent : Theme.text)
+            .fontColor(item.active ? Theme.brandPrimary : Theme.labelPrimary)
             .fontWeight(item.active ? FontWeight.Medium : FontWeight.Normal)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
           Text(HostStatus.describe(item))
             .fontSize(Theme.fontTiny)
-            .fontColor(item.online ? Theme.textDim : Theme.textFaint)
+            .fontColor(item.online ? Theme.labelSecondary : Theme.labelTertiary)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .margin({ top: Theme.gapXs })
@@ -569,10 +569,10 @@ export struct WorkbenchDrawer {
         if (item.active) {
           Text('当前')
             .fontSize(Theme.fontTiny)
-            .fontColor(Theme.accent)
+            .fontColor(Theme.brandPrimary)
             .padding({ left: Theme.gapSm, right: Theme.gapSm, top: Theme.gapXs, bottom: Theme.gapXs })
-            .borderRadius(Theme.radiusSm)
-            .backgroundColor(Theme.accentDim)
+            .borderRadius(Theme.radiusMd)
+            .backgroundColor(Theme.stateBusinessTertiary)
             .margin({ left: Theme.gapXs })
         }
       }
@@ -586,7 +586,7 @@ export struct WorkbenchDrawer {
 
       SymbolGlyph(Icons.refresh)
         .fontSize(Theme.iconSizeSm)
-        .fontColor([Theme.textFaint])
+        .fontColor([Theme.labelTertiary])
         .width(Theme.touchTarget)
         .height(Theme.touchTarget)
         .accessibilityText('重新探测设备')
@@ -667,12 +667,12 @@ export struct WorkbenchDrawer {
           Circle()
             .width(8)
             .height(8)
-            .fill(Theme.accent)
+            .fill(Theme.brandPrimary)
             .margin({ right: Theme.gapXs + 2 })
         }
         Text(row.title.length > 0 ? row.title : '未命名会话')
           .fontSize(Theme.fontBody)
-          .fontColor(row.sessionId === this.activeSessionId ? Theme.accent : Theme.text)
+          .fontColor(row.sessionId === this.activeSessionId ? Theme.brandPrimary : Theme.labelPrimary)
           .fontWeight(row.sessionId === this.activeSessionId ? FontWeight.Medium : FontWeight.Normal)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -680,15 +680,15 @@ export struct WorkbenchDrawer {
         if (row.pendingInteraction.length > 0) {
           Text('待处理')
             .fontSize(Theme.fontTiny)
-            .fontColor(Theme.warn)
+            .fontColor(Theme.stateWarnPrimary)
             .padding({ left: Theme.gapSm, right: Theme.gapSm, top: Theme.gapXs, bottom: Theme.gapXs })
-            .borderRadius(Theme.radiusSm)
-            .backgroundColor(Theme.warnDim)
+            .borderRadius(Theme.radiusMd)
+            .backgroundColor(Theme.stateWarnTertiary)
             .margin({ left: Theme.gapXs })
         }
         Text(this.stamp(row))
           .fontSize(Theme.fontMicro)
-          .fontColor(Theme.textFaint)
+          .fontColor(Theme.labelTertiary)
           .margin({ left: Theme.gapSm })
       }
       .width('100%')
@@ -696,7 +696,7 @@ export struct WorkbenchDrawer {
       if (row.previewText.length > 0) {
         Text(row.previewText)
           .fontSize(Theme.fontSmall)
-          .fontColor(Theme.textFaint)
+          .fontColor(Theme.labelTertiary)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .width('100%')
@@ -708,7 +708,7 @@ export struct WorkbenchDrawer {
     .justifyContent(FlexAlign.Center)
     .alignItems(HorizontalAlign.Start)
     .padding({ left: Theme.gap, right: Theme.gapSm })
-    .borderRadius(Theme.radiusSm)
+    .borderRadius(Theme.radiusMd)
     .stateStyles({ pressed: { .opacity(0.6) } })
     .onClick(() => {
       this.onPickSession(row.sessionId, row.title);
@@ -749,11 +749,11 @@ export struct WorkbenchDrawer {
       Row() {
         SymbolGlyph(Icons.folder)
           .fontSize(Theme.iconSizeSm)
-          .fontColor([Theme.iconDim])
+          .fontColor([Theme.menuIcon])
           .margin({ right: Theme.gapSm })
         Text(this.workspaceTitle(row))
           .fontSize(Theme.fontBody)
-          .fontColor(Theme.text)
+          .fontColor(Theme.labelPrimary)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .layoutWeight(1)
@@ -762,7 +762,7 @@ export struct WorkbenchDrawer {
 
       Text(this.workspaceMeta(row))
         .fontSize(Theme.fontTiny)
-        .fontColor(Theme.textFaint)
+        .fontColor(Theme.labelTertiary)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .width('100%')
@@ -813,17 +813,17 @@ export struct WorkbenchDrawer {
       Row() {
         Text(row.title.length > 0 ? row.title : '未命名会话')
           .fontSize(Theme.fontBody)
-          .fontColor(row.sessionId === this.activeSessionId ? Theme.accent : Theme.text)
+          .fontColor(row.sessionId === this.activeSessionId ? Theme.brandPrimary : Theme.labelPrimary)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .layoutWeight(1)
         Text('归档')
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.textFaint)
+          .fontColor(Theme.labelTertiary)
           .margin({ left: Theme.gapXs })
         Text(this.stamp(row))
           .fontSize(Theme.fontMicro)
-          .fontColor(Theme.textFaint)
+          .fontColor(Theme.labelTertiary)
           .margin({ left: Theme.gapSm })
       }
       .width('100%')
@@ -831,7 +831,7 @@ export struct WorkbenchDrawer {
       if (row.previewText.length > 0) {
         Text(row.previewText)
           .fontSize(Theme.fontSmall)
-          .fontColor(Theme.textFaint)
+          .fontColor(Theme.labelTertiary)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .width('100%')
@@ -843,7 +843,7 @@ export struct WorkbenchDrawer {
     .justifyContent(FlexAlign.Center)
     .alignItems(HorizontalAlign.Start)
     .padding({ left: Theme.gap, right: Theme.gapSm })
-    .borderRadius(Theme.radiusSm)
+    .borderRadius(Theme.radiusMd)
     .stateStyles({ pressed: { .opacity(0.6) } })
     .onClick(() => {
       this.onPickSession(row.sessionId, row.title);
@@ -857,10 +857,10 @@ export struct WorkbenchDrawer {
     Row() {
       SymbolGlyph(icon)
         .fontSize(Theme.iconSizeSm)
-        .fontColor([Theme.accent])
+        .fontColor([Theme.brandPrimary])
       Text(label)
         .fontSize(Theme.fontSmall)
-        .fontColor(Theme.accent)
+        .fontColor(Theme.brandPrimary)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .layoutWeight(1)
@@ -877,7 +877,7 @@ export struct WorkbenchDrawer {
   hint(text: string) {
     Text(text)
       .fontSize(Theme.fontSmall)
-      .fontColor(Theme.textDim)
+      .fontColor(Theme.labelSecondary)
       .width('100%')
       .padding({ top: Theme.gapLg, bottom: Theme.gapLg })
   }
@@ -910,22 +910,22 @@ export struct WorkbenchDrawer {
     Row() {
       SymbolGlyph(icon)
         .fontSize(Theme.iconSizeSm)
-        .fontColor([Theme.iconDim])
+        .fontColor([Theme.menuIcon])
         .margin({ right: Theme.gap })
       Text(label)
         .fontSize(Theme.fontSmall)
-        .fontColor(Theme.text)
+        .fontColor(Theme.labelPrimary)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .layoutWeight(1)
       SymbolGlyph(Icons.chevronRight)
         .fontSize(Theme.iconSizeSm)
-        .fontColor([Theme.textFaint])
+        .fontColor([Theme.labelTertiary])
     }
     .width('100%')
     .height(Theme.rowHeight)
     .alignItems(VerticalAlign.Center)
-    .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+    .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
     .onClick(action)
   }
 
@@ -936,7 +936,7 @@ export struct WorkbenchDrawer {
 
       if (this.attentionRows().length > 0) {
         this.attentionArea()
-        Divider().color(Theme.divider).strokeWidth(0.5)
+        Divider().color(Theme.borderL2).strokeWidth(0.5)
       }
 
       Tabs({ barPosition: BarPosition.Start, index: this.paneIndex }) {
@@ -964,13 +964,13 @@ export struct WorkbenchDrawer {
         this.onTabChange(index);
       })
 
-      Divider().color(Theme.divider).strokeWidth(0.5)
+      Divider().color(Theme.borderL2).strokeWidth(0.5)
 
       this.toolsSection()
     }
     .width(DRAWER_WIDTH)
     .height('100%')
-    .backgroundColor(Theme.sidebar)
+    .backgroundColor(Specific.sidebarFill)
     .padding({ left: Theme.gutter, right: Theme.gutter })
     .opacity(this.reveal)
   }

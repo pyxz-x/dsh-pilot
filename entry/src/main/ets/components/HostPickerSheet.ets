@@ -57,7 +57,7 @@ export struct HostPickerSheet {
       height: SheetSize.FIT_CONTENT,
       dragBar: true,
       showClose: false,
-      backgroundColor: Theme.surface,
+      backgroundColor: Theme.bgLayer1,
       onDisappear: () => {
         this.sheetShown = false;
         this.onClose();
@@ -72,14 +72,14 @@ export struct HostPickerSheet {
       Row() {
         Text('切换宿主')
           .fontSize(Theme.fontTitle)
-          .fontColor(Theme.text)
+          .fontColor(Theme.labelPrimary)
           .fontWeight(FontWeight.Medium)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .layoutWeight(1)
         SymbolGlyph(Icons.close)
           .fontSize(Theme.iconSize)
-          .fontColor([Theme.textDim])
+          .fontColor([Theme.labelSecondary])
           .width(Theme.touchTarget)
           .height(Theme.touchTarget)
           .accessibilityText('关闭')
@@ -96,11 +96,11 @@ export struct HostPickerSheet {
       if (this.ids.length === 0) {
         Text('还没有配对任何电脑')
           .fontSize(Theme.fontSmall)
-          .fontColor(Theme.textDim)
+          .fontColor(Theme.labelSecondary)
           .padding({ top: Theme.gap, bottom: Theme.gapXs })
         Text('先在这台手机的设置里扫码配对，配好之后就能在这里切换宿主。')
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.textFaint)
+          .fontColor(Theme.labelTertiary)
           .padding({ bottom: Theme.gap })
       } else {
         ForEach(this.ids, (id: string, index: number) => {
@@ -108,12 +108,12 @@ export struct HostPickerSheet {
             Column() {
               Text(this.titleAt(index))
                 .fontSize(Theme.fontBody)
-                .fontColor(Theme.text)
+                .fontColor(Theme.labelPrimary)
                 .maxLines(1)
                 .textOverflow({ overflow: TextOverflow.Ellipsis })
               Text(this.shortId(id))
                 .fontSize(Theme.fontTiny)
-                .fontColor(Theme.textFaint)
+                .fontColor(Theme.labelTertiary)
                 .margin({ top: Theme.gapXs })
             }
             .alignItems(HorizontalAlign.Start)
@@ -122,17 +122,17 @@ export struct HostPickerSheet {
             if (id === this.activeId) {
               Text('当前')
                 .fontSize(Theme.fontTiny)
-                .fontColor(Theme.accent)
+                .fontColor(Theme.brandPrimary)
                 .padding({ left: Theme.gapSm, right: Theme.gapSm, top: Theme.gapXs, bottom: Theme.gapXs })
-                .borderRadius(Theme.radiusSm)
-                .backgroundColor(Theme.accentDim)
+                .borderRadius(Theme.radiusMd)
+                .backgroundColor(Theme.stateBusinessTertiary)
             }
           }
           .width('100%')
           .constraintSize({ minHeight: Theme.rowHeight })
           .alignItems(VerticalAlign.Center)
           .padding({ top: Theme.gapSm, bottom: Theme.gapSm })
-          .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+          .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
           .onClick(() => {
             this.onPick(id);
           })

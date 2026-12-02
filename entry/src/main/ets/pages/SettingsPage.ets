@@ -249,7 +249,7 @@ export struct SettingsPage {
       },
       secondaryButton: {
         value: '解绑',
-        fontColor: Theme.danger,
+        fontColor: Theme.stateErrorPrimary,
         action: () => {
           this.unbind(instanceId);
         }
@@ -299,7 +299,7 @@ export struct SettingsPage {
       },
       secondaryButton: {
         value: '全部清除',
-        fontColor: Theme.danger,
+        fontColor: Theme.stateErrorPrimary,
         action: () => {
           this.clearAll();
         }
@@ -331,7 +331,7 @@ export struct SettingsPage {
     Row() {
       SymbolGlyph(Icons.back)
         .fontSize(Theme.iconSize)
-        .fontColor([Theme.textDim])
+        .fontColor([Theme.labelSecondary])
         .width(Theme.touchTarget)
         .height(Theme.touchTarget)
         .accessibilityText('返回')
@@ -341,7 +341,7 @@ export struct SettingsPage {
         })
       Text('设置')
         .fontSize(Theme.fontTitle)
-        .fontColor(Theme.text)
+        .fontColor(Theme.labelPrimary)
         .fontWeight(FontWeight.Medium)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -358,7 +358,7 @@ export struct SettingsPage {
   sectionTitle(title: string) {
     Text(title)
       .fontSize(Theme.fontSmall)
-      .fontColor(Theme.textFaint)
+      .fontColor(Theme.labelTertiary)
       .width('100%')
       .margin({ top: Theme.gapLg, bottom: Theme.gapSm })
   }
@@ -368,11 +368,11 @@ export struct SettingsPage {
     Row() {
       Text(label)
         .fontSize(Theme.fontTiny)
-        .fontColor(Theme.textDim)
+        .fontColor(Theme.labelSecondary)
         .width(76)
       Text(value.length > 0 ? value : '—')
         .fontSize(Theme.fontSmall)
-        .fontColor(Theme.text)
+        .fontColor(Theme.labelPrimary)
         .layoutWeight(1)
         .maxLines(2)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -387,11 +387,11 @@ export struct SettingsPage {
     Row() {
       Text(label)
         .fontSize(Theme.fontTiny)
-        .fontColor(Theme.textDim)
+        .fontColor(Theme.labelSecondary)
         .width(76)
       Text(value.length > 0 ? value : '—')
         .fontSize(Theme.fontTiny)
-        .fontColor(Theme.textDim)
+        .fontColor(Theme.labelSecondary)
         .fontFamily('monospace')
         .layoutWeight(1)
         .maxLines(2)
@@ -408,19 +408,19 @@ export struct SettingsPage {
       if (this.instanceId.length === 0) {
         Text('还没有配对电脑')
           .fontSize(Theme.fontSmall)
-          .fontColor(Theme.textDim)
+          .fontColor(Theme.labelSecondary)
           .width('100%')
         Text('配对后这里会显示宿主名称、instanceId 与凭据剩余时间。')
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.textFaint)
+          .fontColor(Theme.labelTertiary)
           .width('100%')
           .margin({ top: 4 })
         Button('扫描二维码配对')
           .type(ButtonType.Capsule)
           .width('100%')
           .height(42)
-          .backgroundColor(Theme.accent)
-          .fontColor(Theme.accentText)
+          .backgroundColor(Theme.brandPrimary)
+          .fontColor(Theme.labelOnColor)
           .margin({ top: 12 })
           .onClick(() => {
             this.nav.pushPathByName('pair', '');
@@ -428,7 +428,7 @@ export struct SettingsPage {
       } else {
         Text(this.hostName.length > 0 ? this.hostName : '未命名宿主')
           .fontSize(Theme.fontBody)
-          .fontColor(Theme.text)
+          .fontColor(Theme.labelPrimary)
           .fontWeight(FontWeight.Medium)
           .width('100%')
         this.monoRow('instanceId', this.instanceId)
@@ -438,11 +438,11 @@ export struct SettingsPage {
         Row() {
           Text('凭据')
             .fontSize(Theme.fontTiny)
-            .fontColor(Theme.textDim)
+            .fontColor(Theme.labelSecondary)
             .width(76)
           Text(remainText(this.expiresAt, this.nowMs))
             .fontSize(Theme.fontSmall)
-            .fontColor(this.expiresAt > 0 && this.nowMs > this.expiresAt ? Theme.danger : Theme.success)
+            .fontColor(this.expiresAt > 0 && this.nowMs > this.expiresAt ? Theme.stateErrorPrimary : Theme.stateSuccessPrimary)
             .layoutWeight(1)
         }
         .width('100%')
@@ -452,20 +452,20 @@ export struct SettingsPage {
         // 连接地址（可能有多条候选）
         Text('连接地址')
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.textDim)
+          .fontColor(Theme.labelSecondary)
           .width('100%')
           .margin({ top: 10 })
         if (this.urls.length === 0) {
           Text('—')
             .fontSize(Theme.fontTiny)
-            .fontColor(Theme.textFaint)
+            .fontColor(Theme.labelTertiary)
             .width('100%')
             .margin({ top: 4 })
         } else {
           ForEach(this.urls, (url: string) => {
             Text(url)
               .fontSize(Theme.fontTiny)
-              .fontColor(Theme.textDim)
+              .fontColor(Theme.labelSecondary)
               .fontFamily('monospace')
               .width('100%')
               .maxLines(1)
@@ -478,8 +478,8 @@ export struct SettingsPage {
           Button(this.busy === 'health' ? '测试中…' : '测试连接')
             .layoutWeight(1)
             .type(ButtonType.Capsule)
-            .backgroundColor(Theme.surfaceHi)
-            .fontColor(Theme.text)
+            .backgroundColor(Theme.bgLayer3)
+            .fontColor(Theme.labelPrimary)
             .enabled(this.busy.length === 0)
             .onClick(() => {
               this.testHealth();
@@ -487,8 +487,8 @@ export struct SettingsPage {
           Button(this.busy === 'status' ? '刷新中…' : '刷新状态')
             .layoutWeight(1)
             .type(ButtonType.Capsule)
-            .backgroundColor(Theme.surfaceHi)
-            .fontColor(Theme.text)
+            .backgroundColor(Theme.bgLayer3)
+            .fontColor(Theme.labelPrimary)
             .enabled(this.busy.length === 0)
             .margin({ left: 10 })
             .onClick(() => {
@@ -503,7 +503,7 @@ export struct SettingsPage {
             ForEach(this.statusLines, (line: string) => {
               Text(line)
                 .fontSize(Theme.fontTiny)
-                .fontColor(Theme.textDim)
+                .fontColor(Theme.labelSecondary)
                 .width('100%')
                 .margin({ top: 3 })
             }, (line: string) => line)
@@ -512,16 +512,16 @@ export struct SettingsPage {
           .alignItems(HorizontalAlign.Start)
           .padding(10)
           .margin({ top: 10 })
-          .backgroundColor(Theme.codeBg)
-          .borderRadius(Theme.radiusSm)
+          .backgroundColor(Theme.markdownCodeBlock)
+          .borderRadius(Theme.radiusMd)
         }
       }
     }
     .width('100%')
     .alignItems(HorizontalAlign.Start)
     .padding(14)
-    .backgroundColor(Theme.surface)
-    .borderRadius(Theme.radius)
+    .backgroundColor(Theme.bgLayer1)
+    .borderRadius(Theme.radiusLg)
   }
 
   @Builder
@@ -530,11 +530,11 @@ export struct SettingsPage {
       if (this.hostIds.length === 0) {
         Text('还没有配对任何电脑')
           .fontSize(Theme.fontSmall)
-          .fontColor(Theme.textDim)
+          .fontColor(Theme.labelSecondary)
           .width('100%')
         Text('在上面的「当前宿主」里点「扫描二维码配对」，配对成功的电脑会列在这里。')
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.textFaint)
+          .fontColor(Theme.labelTertiary)
           .width('100%')
           .margin({ top: 4 })
       } else {
@@ -543,12 +543,12 @@ export struct SettingsPage {
             Column() {
               Text(index < this.hostTitles.length ? this.hostTitles[index] : '未命名宿主')
                 .fontSize(Theme.fontBody)
-                .fontColor(Theme.text)
+                .fontColor(Theme.labelPrimary)
                 .maxLines(1)
                 .textOverflow({ overflow: TextOverflow.Ellipsis })
               Text(`…${id.length > 6 ? id.substring(id.length - 6) : id}`)
                 .fontSize(Theme.fontTiny)
-                .fontColor(Theme.textFaint)
+                .fontColor(Theme.labelTertiary)
                 .fontFamily('monospace')
                 .maxLines(1)
                 .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -560,16 +560,16 @@ export struct SettingsPage {
             if (id === this.activeId) {
               Text('当前')
                 .fontSize(Theme.fontTiny)
-                .fontColor(Theme.accent)
+                .fontColor(Theme.brandPrimary)
                 .padding({ left: 8, right: 8, top: 2, bottom: 2 })
-                .borderRadius(Theme.radiusSm)
-                .backgroundColor(Theme.accentDim)
+                .borderRadius(Theme.radiusMd)
+                .backgroundColor(Theme.stateBusinessTertiary)
                 .margin({ right: 8 })
             }
             Row() {
               Text('解绑')
                 .fontSize(Theme.fontTiny)
-                .fontColor(Theme.danger)
+                .fontColor(Theme.stateErrorPrimary)
             }
             .height(Theme.touchTarget)
             .padding({ left: Theme.gapSm, right: Theme.gapSm })
@@ -579,7 +579,7 @@ export struct SettingsPage {
               const name: string = index < this.hostTitles.length ? this.hostTitles[index] : '未命名宿主';
               this.confirmUnbind(id, name);
             })
-            .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+            .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
           }
           .width('100%')
           .constraintSize({ minHeight: Theme.rowHeight })
@@ -588,7 +588,7 @@ export struct SettingsPage {
           .onClick(() => {
             this.switchHost(id);
           })
-          .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+          .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
         }, (id: string) => id)
       }
 
@@ -596,10 +596,10 @@ export struct SettingsPage {
         Row() {
           SymbolGlyph(Icons.add)
             .fontSize(Theme.iconSizeSm)
-            .fontColor([Theme.text])
+            .fontColor([Theme.labelPrimary])
           Text('再配一台电脑')
             .fontSize(Theme.fontBody)
-            .fontColor(Theme.text)
+            .fontColor(Theme.labelPrimary)
             .margin({ left: Theme.gapXs })
         }
         .alignItems(VerticalAlign.Center)
@@ -608,7 +608,7 @@ export struct SettingsPage {
       .type(ButtonType.Capsule)
       .width('100%')
       .height(40)
-      .backgroundColor(Theme.surfaceHi)
+      .backgroundColor(Theme.bgLayer3)
       .margin({ top: 12 })
         .onClick(() => {
           this.nav.pushPathByName('pair', '');
@@ -617,8 +617,8 @@ export struct SettingsPage {
     .width('100%')
     .alignItems(HorizontalAlign.Start)
     .padding(14)
-    .backgroundColor(Theme.surface)
-    .borderRadius(Theme.radius)
+    .backgroundColor(Theme.bgLayer1)
+    .borderRadius(Theme.radiusLg)
   }
 
   /**
@@ -632,14 +632,14 @@ export struct SettingsPage {
     Row() {
       Text(label)
         .fontSize(Theme.fontBody)
-        .fontColor(Theme.text)
+        .fontColor(Theme.labelPrimary)
         .layoutWeight(1)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
       if (this.appearance === mode) {
         SymbolGlyph(Icons.check)
           .fontSize(Theme.iconSizeSm)
-          .fontColor([Theme.accent])
+          .fontColor([Theme.brandPrimary])
           .accessibilityText('已选中')
       }
     }
@@ -650,28 +650,28 @@ export struct SettingsPage {
       Appearance.set(mode);
       this.appearance = mode;
     })
-    .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+    .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
   }
 
   @Builder
   appearanceCard() {
     Column() {
       this.appearanceRow(MODE_SYSTEM, '跟随系统')
-      Divider().color(Theme.divider)
+      Divider().color(Theme.borderL2)
       this.appearanceRow(MODE_LIGHT, '浅色')
-      Divider().color(Theme.divider)
+      Divider().color(Theme.borderL2)
       this.appearanceRow(MODE_DARK, '深色')
       Text('跟随系统时，深浅色由系统设置决定；界面颜色全部走资源，切换即时生效。')
         .fontSize(Theme.fontTiny)
-        .fontColor(Theme.textFaint)
+        .fontColor(Theme.labelTertiary)
         .width('100%')
         .margin({ top: Theme.gapSm })
     }
     .width('100%')
     .alignItems(HorizontalAlign.Start)
     .padding(Theme.gapLg)
-    .backgroundColor(Theme.surface)
-    .borderRadius(Theme.radius)
+    .backgroundColor(Theme.bgLayer1)
+    .borderRadius(Theme.radiusLg)
   }
 
   /** 探测全部候选线路（局域网 → 直连 → IPv6 → 中转），并顺手拉一次 /connection-info。 */
@@ -710,19 +710,19 @@ export struct SettingsPage {
       Circle()
         .width(8)
         .height(8)
-        .fill(route.ok ? Theme.success : Theme.textFaint)
+        .fill(route.ok ? Theme.stateSuccessPrimary : Theme.labelTertiary)
         .margin({ right: 14 })
       Column() {
         Text(route.url)
           .fontSize(Theme.fontSmall)
-          .fontColor(Theme.text)
+          .fontColor(Theme.labelPrimary)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
         Text(route.ok
           ? `${route.transport} · ${route.latencyMs} ms · ${route.source}`
           : `${route.transport} · ${route.error.length > 0 ? route.error : '不可达'}`)
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.textFaint)
+          .fontColor(Theme.labelTertiary)
           .margin({ top: 2 })
       }
       .alignItems(HorizontalAlign.Start)
@@ -738,17 +738,17 @@ export struct SettingsPage {
       Row() {
         Text('连接线路')
           .fontSize(Theme.fontBody)
-          .fontColor(Theme.text)
+          .fontColor(Theme.labelPrimary)
           .layoutWeight(1)
         if (this.probing) {
           LoadingProgress()
             .width(18)
             .height(18)
-            .color(Theme.accent)
+            .color(Theme.brandPrimary)
         } else {
           Text('重新探测')
             .fontSize(Theme.fontSmall)
-            .fontColor(Theme.accent)
+            .fontColor(Theme.brandPrimary)
             .height(Theme.touchTarget)
             .padding({ left: Theme.gapSm, right: Theme.gapSm })
             .textAlign(TextAlign.Center)
@@ -764,13 +764,13 @@ export struct SettingsPage {
 
       Text('按「局域网 → 直连 → IPv6 → 中转」的顺序并发探测 /health，取最快的一条。')
         .fontSize(Theme.fontTiny)
-        .fontColor(Theme.textFaint)
+        .fontColor(Theme.labelTertiary)
         .margin({ top: 4 })
 
       if (this.bestRoute.length > 0) {
         Text(`当前最快：${this.bestRoute}`)
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.success)
+          .fontColor(Theme.stateSuccessPrimary)
           .margin({ top: 6 })
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -778,14 +778,14 @@ export struct SettingsPage {
       if (this.routeNote.length > 0) {
         Text(this.routeNote)
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.warn)
+          .fontColor(Theme.stateWarnPrimary)
           .margin({ top: 6 })
       }
 
       if (this.routes.length === 0 && !this.probing) {
         Text('点右上角「重新探测」看看手机能拨通哪条线。')
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.textFaint)
+          .fontColor(Theme.labelTertiary)
           .margin({ top: 8 })
       } else {
         ForEach(this.routes, (route: RouteCandidate) => {
@@ -796,8 +796,8 @@ export struct SettingsPage {
     .width('100%')
     .alignItems(HorizontalAlign.Start)
     .padding(14)
-    .backgroundColor(Theme.surface)
-    .borderRadius(Theme.radius)
+    .backgroundColor(Theme.bgLayer1)
+    .borderRadius(Theme.radiusLg)
   }
 
   @Builder
@@ -806,32 +806,32 @@ export struct SettingsPage {
       Row() {
         Text('协议自检')
           .fontSize(Theme.fontBody)
-          .fontColor(Theme.text)
+          .fontColor(Theme.labelPrimary)
           .layoutWeight(1)
         SymbolGlyph(Icons.chevronRight)
           .fontSize(Theme.iconSizeSm)
-          .fontColor([Theme.textFaint])
+          .fontColor([Theme.labelTertiary])
       }
       .width('100%')
       .constraintSize({ minHeight: Theme.rowHeight })
       .alignItems(VerticalAlign.Center)
-      .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+      .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
       .onClick(() => {
         this.nav.pushPathByName('selftest', '');
       })
 
       Divider()
-        .color(Theme.divider)
+        .color(Theme.borderL2)
         .margin({ top: 2, bottom: 2 })
 
       Row() {
         Column() {
           Text('清除所有数据')
             .fontSize(Theme.fontBody)
-            .fontColor(Theme.danger)
+            .fontColor(Theme.stateErrorPrimary)
           Text('删除已保存的宿主、密钥与凭据')
             .fontSize(Theme.fontTiny)
-            .fontColor(Theme.textFaint)
+            .fontColor(Theme.labelTertiary)
             .margin({ top: 2 })
         }
         .alignItems(HorizontalAlign.Start)
@@ -840,7 +840,7 @@ export struct SettingsPage {
       .width('100%')
       .constraintSize({ minHeight: Theme.rowHeight })
       .alignItems(VerticalAlign.Center)
-      .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+      .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
       .onClick(() => {
         this.confirmClearAll();
       })
@@ -848,8 +848,8 @@ export struct SettingsPage {
     .width('100%')
     .alignItems(HorizontalAlign.Start)
     .padding(14)
-    .backgroundColor(Theme.surface)
-    .borderRadius(Theme.radius)
+    .backgroundColor(Theme.bgLayer1)
+    .borderRadius(Theme.radiusLg)
   }
 
   @Builder
@@ -858,30 +858,30 @@ export struct SettingsPage {
       Row() {
         Text('DSH Pilot')
           .fontSize(Theme.fontBody)
-          .fontColor(Theme.text)
+          .fontColor(Theme.labelPrimary)
           .fontWeight(FontWeight.Medium)
         Blank()
         Text(`v${this.version}`)
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.textFaint)
+          .fontColor(Theme.labelTertiary)
       }
       .width('100%')
       Text('把电脑上的 DSH 智能体会话搬到手机上。')
         .fontSize(Theme.fontTiny)
-        .fontColor(Theme.textDim)
+        .fontColor(Theme.labelSecondary)
         .width('100%')
         .margin({ top: 6 })
       Text('配对走局域网直连或中转，消息端到端加密（协议 v2）。')
         .fontSize(Theme.fontTiny)
-        .fontColor(Theme.textFaint)
+        .fontColor(Theme.labelTertiary)
         .width('100%')
         .margin({ top: 4 })
     }
     .width('100%')
     .alignItems(HorizontalAlign.Start)
     .padding(14)
-    .backgroundColor(Theme.surface)
-    .borderRadius(Theme.radius)
+    .backgroundColor(Theme.bgLayer1)
+    .borderRadius(Theme.radiusLg)
   }
 
   build() {
@@ -889,7 +889,7 @@ export struct SettingsPage {
       Column()
         .width('100%')
         .height('100%')
-        .backgroundColor(Theme.bg)
+        .backgroundColor(Theme.bgBase)
         .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
       Column() {
       this.topBar()

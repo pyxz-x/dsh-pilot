@@ -30,20 +30,31 @@ const ratio = (a, b) => {
 };
 
 // 会落在正文位置的前景色
-const FG = ['dsh_text', 'dsh_text_dim', 'dsh_text_faint', 'dsh_accent', 'dsh_success', 'dsh_warn', 'dsh_danger', 'dsh_icon', 'dsh_icon_dim'];
+const FG = ['dsw_alias_label_primary', 'dsw_alias_label_secondary', 'dsw_alias_label_tertiary', 'dsw_alias_brand_primary', 'dsw_alias_state_success_primary', 'dsw_alias_state_warn_primary', 'dsw_alias_state_error_primary', 'dsw_alias_menu_icon'];
 // 会当背景的表面色
-const BG = ['dsh_bg', 'dsh_sidebar', 'dsh_surface', 'dsh_surface_alt', 'dsh_surface_hi', 'dsh_surface_sunken'];
+const BG = [
+  'dsw_alias_bg_base',
+  'dsw_alias_bg_layer_1',
+  'dsw_alias_bg_layer_2',
+  'dsw_alias_bg_layer_3',
+  'dsw_specific_sidebar_fill',
+  'dsw_specific_bubble',
+  'dsw_alias_markdown_code_block',
+  'dsw_alias_markdown_inline_code',
+  'dsw_alias_state_business_tertiary',
+  'dsw_alias_state_success_tertiary',
+  'dsw_alias_state_warn_tertiary',
+  'dsw_alias_state_error_tertiary',
+];
 // 成对使用的（前景 / 背景）
 const PAIRS = [
-  ['dsh_accent_text', 'dsh_accent'],
-  ['dsh_text', 'dsh_bubble_user'],
-  ['dsh_text', 'dsh_bubble_assistant'],
-  ['dsh_text', 'dsh_bubble_tool'],
-  ['dsh_code_text', 'dsh_code_bg'],
-  ['dsh_success', 'dsh_success_dim'],
-  ['dsh_warn', 'dsh_warn_dim'],
-  ['dsh_danger', 'dsh_danger_dim'],
-  ['dsh_accent', 'dsh_accent_dim'],
+  ['dsw_alias_label_on_color', 'dsw_alias_brand_primary'],
+  ['dsw_alias_label_primary', 'dsw_specific_bubble'],
+  ['dsw_alias_label_primary', 'dsw_alias_markdown_code_block'],
+  ['dsw_alias_brand_primary', 'dsw_alias_state_business_tertiary'],
+  ['dsw_alias_state_success_primary', 'dsw_alias_state_success_tertiary'],
+  ['dsw_alias_state_warn_primary', 'dsw_alias_state_warn_tertiary'],
+  ['dsw_alias_state_error_primary', 'dsw_alias_state_error_tertiary'],
 ];
 
 const miss = Object.keys(base).filter((k) => !(k in dark));

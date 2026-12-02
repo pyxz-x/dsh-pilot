@@ -164,7 +164,7 @@ export struct PairingPage {
     Row() {
       SymbolGlyph(Icons.back)
         .fontSize(Theme.iconSize)
-        .fontColor([Theme.textDim])
+        .fontColor([Theme.labelSecondary])
         .width(Theme.touchTarget)
         .height(Theme.touchTarget)
         .accessibilityText('返回')
@@ -174,7 +174,7 @@ export struct PairingPage {
         })
       Text('扫码配对')
         .fontSize(Theme.fontTitle)
-        .fontColor(Theme.text)
+        .fontColor(Theme.labelPrimary)
         .fontWeight(FontWeight.Medium)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -192,27 +192,27 @@ export struct PairingPage {
     Column() {
       Text(this.qrName.length > 0 ? this.qrName : '未命名电脑')
         .fontSize(Theme.fontBody)
-        .fontColor(Theme.text)
+        .fontColor(Theme.labelPrimary)
         .fontWeight(FontWeight.Medium)
         .width('100%')
       Text(`instanceId：${this.qrInstanceId}`)
         .fontSize(Theme.fontTiny)
-        .fontColor(Theme.textDim)
+        .fontColor(Theme.labelSecondary)
         .width('100%')
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .margin({ top: 4 })
       Text(`可用连接入口：${this.entryCount} 个`)
         .fontSize(Theme.fontTiny)
-        .fontColor(Theme.textDim)
+        .fontColor(Theme.labelSecondary)
         .width('100%')
         .margin({ top: 2 })
     }
     .width('100%')
     .alignItems(HorizontalAlign.Start)
     .padding(14)
-    .backgroundColor(Theme.surface)
-    .borderRadius(Theme.radius)
+    .backgroundColor(Theme.bgLayer1)
+    .borderRadius(Theme.radiusLg)
   }
 
   @Builder
@@ -220,18 +220,18 @@ export struct PairingPage {
     Column() {
       Text('配对进度')
         .fontSize(Theme.fontSmall)
-        .fontColor(Theme.textDim)
+        .fontColor(Theme.labelSecondary)
         .width('100%')
       if (this.log.length === 0) {
         Text(this.pairing ? '正在准备…' : '还没有进度')
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.textFaint)
+          .fontColor(Theme.labelTertiary)
           .width('100%')
           .margin({ top: 6 })
         if (!this.pairing) {
           Text('点上面的「扫描二维码」，或往下展开「手动粘贴配对链接」，握手过程会逐条显示在这里。')
             .fontSize(Theme.fontTiny)
-            .fontColor(Theme.textFaint)
+            .fontColor(Theme.labelTertiary)
             .width('100%')
             .margin({ top: 4 })
         }
@@ -239,7 +239,7 @@ export struct PairingPage {
         ForEach(this.log, (line: string, index: number) => {
           Text(line)
             .fontSize(Theme.fontTiny)
-            .fontColor(index === this.log.length - 1 ? Theme.text : Theme.textFaint)
+            .fontColor(index === this.log.length - 1 ? Theme.labelPrimary : Theme.labelTertiary)
             .width('100%')
             .margin({ top: 4 })
         }, (line: string, index: number) => `${index}|${line}`)
@@ -248,8 +248,8 @@ export struct PairingPage {
     .width('100%')
     .alignItems(HorizontalAlign.Start)
     .padding(14)
-    .backgroundColor(Theme.codeBg)
-    .borderRadius(Theme.radius)
+    .backgroundColor(Theme.markdownCodeBlock)
+    .borderRadius(Theme.radiusLg)
   }
 
   @Builder
@@ -258,33 +258,33 @@ export struct PairingPage {
       Row() {
         SymbolGlyph(Icons.warning)
           .fontSize(Theme.iconSizeSm)
-          .fontColor([Theme.danger])
+          .fontColor([Theme.stateErrorPrimary])
         Text('配对失败')
           .fontSize(Theme.fontSmall)
-          .fontColor(Theme.danger)
+          .fontColor(Theme.stateErrorPrimary)
           .fontWeight(FontWeight.Medium)
           .margin({ left: 6 })
       }
       .width('100%')
       Text(this.error)
         .fontSize(Theme.fontTiny)
-        .fontColor(Theme.danger)
+        .fontColor(Theme.stateErrorPrimary)
         .width('100%')
         .maxLines(3)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .margin({ top: 6 })
       Text('常见原因：二维码已过期或被用过、手机和电脑不在同一局域网、中转服务器不可达。可以重新在电脑端生成二维码再试。')
         .fontSize(Theme.fontTiny)
-        .fontColor(Theme.textFaint)
+        .fontColor(Theme.labelTertiary)
         .width('100%')
         .margin({ top: 6 })
     }
     .width('100%')
     .alignItems(HorizontalAlign.Start)
     .padding(14)
-    .backgroundColor(Theme.surface)
-    .borderRadius(Theme.radius)
-    .border({ width: 1, color: Theme.danger })
+    .backgroundColor(Theme.bgLayer1)
+    .borderRadius(Theme.radiusLg)
+    .border({ width: 1, color: Theme.stateErrorPrimary })
   }
 
   build() {
@@ -292,7 +292,7 @@ export struct PairingPage {
       Column()
         .width('100%')
         .height('100%')
-        .backgroundColor(Theme.bg)
+        .backgroundColor(Theme.bgBase)
         .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
       Column() {
       this.topBar()
@@ -301,7 +301,7 @@ export struct PairingPage {
         Column() {
           Text('用手机里的「扫一扫」对准电脑上 DSH Pilot 的配对二维码。配对成功后，电脑上的会话会出现在首页。')
             .fontSize(Theme.fontSmall)
-            .fontColor(Theme.textDim)
+            .fontColor(Theme.labelSecondary)
             .width('100%')
             .margin({ bottom: 14 })
 
@@ -309,8 +309,8 @@ export struct PairingPage {
             .type(ButtonType.Capsule)
             .width('100%')
             .height(46)
-            .backgroundColor(Theme.accent)
-            .fontColor(Theme.accentText)
+            .backgroundColor(Theme.brandPrimary)
+            .fontColor(Theme.labelOnColor)
             .enabled(!this.scanning && !this.pairing)
             .onClick(() => {
               this.scan();
@@ -319,15 +319,15 @@ export struct PairingPage {
           // 设备名：可改，写进宿主侧的设备列表
           Text('设备名称')
             .fontSize(Theme.fontSmall)
-            .fontColor(Theme.textDim)
+            .fontColor(Theme.labelSecondary)
             .width('100%')
             .margin({ top: 16, bottom: 6 })
           TextInput({ text: this.deviceName, placeholder: FALLBACK_DEVICE_NAME })
             .height(44)
-            .backgroundColor(Theme.surfaceHi)
-            .fontColor(Theme.text)
-            .placeholderColor(Theme.textFaint)
-            .borderRadius(Theme.radiusSm)
+            .backgroundColor(Theme.bgLayer3)
+            .fontColor(Theme.labelPrimary)
+            .placeholderColor(Theme.labelTertiary)
+            .borderRadius(Theme.radiusMd)
             .onChange((value: string) => {
               this.deviceName = value;
             })
@@ -343,8 +343,8 @@ export struct PairingPage {
               .type(ButtonType.Capsule)
               .width('100%')
               .height(46)
-              .backgroundColor(Theme.success)
-              .fontColor(Theme.accentText)
+              .backgroundColor(Theme.stateSuccessPrimary)
+              .fontColor(Theme.labelOnColor)
               .enabled(!this.pairing)
               .margin({ top: 12 })
               .onClick(() => {
@@ -357,10 +357,10 @@ export struct PairingPage {
               LoadingProgress()
                 .width(18)
                 .height(18)
-                .color(Theme.accent)
+                .color(Theme.brandPrimary)
               Text('正在与电脑握手，请不要退出…')
                 .fontSize(Theme.fontTiny)
-                .fontColor(Theme.textDim)
+                .fontColor(Theme.labelSecondary)
                 .margin({ left: 8 })
             }
             .width('100%')
@@ -387,7 +387,7 @@ export struct PairingPage {
           Row() {
             Text(this.manualOpen ? '收起手动粘贴' : '手动粘贴配对链接')
               .fontSize(Theme.fontSmall)
-              .fontColor(Theme.accent)
+              .fontColor(Theme.brandPrimary)
           }
           .width('100%')
           .constraintSize({ minHeight: Theme.touchTarget })
@@ -401,16 +401,16 @@ export struct PairingPage {
           if (this.manualOpen) {
             Text('模拟器或相机不可用时，把电脑上的 dshpair:// 链接整段复制进来。')
               .fontSize(Theme.fontTiny)
-              .fontColor(Theme.textFaint)
+              .fontColor(Theme.labelTertiary)
               .width('100%')
               .margin({ bottom: 6 })
             TextArea({ text: this.manualText, placeholder: 'dshpair://...' })
               .height(110)
               .width('100%')
-              .backgroundColor(Theme.surfaceHi)
-              .fontColor(Theme.text)
-              .placeholderColor(Theme.textFaint)
-              .borderRadius(Theme.radiusSm)
+              .backgroundColor(Theme.bgLayer3)
+              .fontColor(Theme.labelPrimary)
+              .placeholderColor(Theme.labelTertiary)
+              .borderRadius(Theme.radiusMd)
               .onChange((value: string) => {
                 this.manualText = value;
               })
@@ -418,8 +418,8 @@ export struct PairingPage {
               .type(ButtonType.Capsule)
               .width('100%')
               .height(42)
-              .backgroundColor(Theme.surfaceHi)
-              .fontColor(Theme.text)
+              .backgroundColor(Theme.bgLayer3)
+              .fontColor(Theme.labelPrimary)
               .margin({ top: 10 })
               .onClick(() => {
                 this.acceptRaw(this.manualText);

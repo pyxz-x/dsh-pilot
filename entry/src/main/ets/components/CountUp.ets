@@ -22,7 +22,7 @@ export struct CountUpText {
   @Prop @Watch('onTarget') target: number = 0;
   /** 字号 / 颜色由调用方决定，组件只管数字。 */
   @Prop fontSize: number = Theme.fontMicro;
-  @Prop fontColor: ResourceColor = Theme.warn;
+  @Prop fontColor: ResourceColor = Theme.stateWarnPrimary;
   @State shown: number = 0;
   private timer: number = -1;
   private from: number = 0;

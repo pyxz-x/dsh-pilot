@@ -170,34 +170,34 @@ export struct ModelsPage {
 
   private badgeColor(tone: string): ResourceColor {
     if (tone === 'success') {
-      return Theme.success;
+      return Theme.stateSuccessPrimary;
     }
     if (tone === 'warn') {
-      return Theme.warn;
+      return Theme.stateWarnPrimary;
     }
     if (tone === 'danger') {
-      return Theme.danger;
+      return Theme.stateErrorPrimary;
     }
     if (tone === 'accent' || tone === 'info') {
-      return Theme.accent;
+      return Theme.brandPrimary;
     }
-    return Theme.textDim;
+    return Theme.labelSecondary;
   }
 
   private badgeBg(tone: string): ResourceColor {
     if (tone === 'success') {
-      return Theme.successDim;
+      return Theme.stateSuccessTertiary;
     }
     if (tone === 'warn') {
-      return Theme.warnDim;
+      return Theme.stateWarnTertiary;
     }
     if (tone === 'danger') {
-      return Theme.dangerDim;
+      return Theme.stateErrorTertiary;
     }
     if (tone === 'accent' || tone === 'info') {
-      return Theme.accentDim;
+      return Theme.stateBusinessTertiary;
     }
-    return Theme.surfaceHi;
+    return Theme.bgLayer3;
   }
 
   // ================================================================ 切换模型
@@ -331,7 +331,7 @@ header() {
     Row() {
       SymbolGlyph(Icons.back)
         .fontSize(Theme.iconSize)
-        .fontColor([Theme.text])
+        .fontColor([Theme.labelPrimary])
         .width(Theme.touchTarget)
         .height(Theme.touchTarget)
         .accessibilityText('返回')
@@ -343,22 +343,22 @@ header() {
         Text('模型')
           .fontSize(Theme.fontTitle)
           .fontWeight(FontWeight.Medium)
-          .fontColor(Theme.text)
+          .fontColor(Theme.labelPrimary)
         Text(this.sessionScoped ? '会话级选择' : '全局目录')
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.textFaint)
+          .fontColor(Theme.labelTertiary)
           .margin({ top: 1 })
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
       Text('刷新')
         .fontSize(Theme.fontSmall)
-        .fontColor(Theme.accent)
+        .fontColor(Theme.brandPrimary)
         .height(Theme.touchTarget)
         .textAlign(TextAlign.Center)
         .padding({ left: 10, right: 10 })
         .accessibilityText('刷新')
-        .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+        .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
         .onClick(() => {
           this.reloadCurrent();
         })
@@ -367,7 +367,7 @@ header() {
     .height(Theme.topBarHeight)
     .padding({ left: 6, right: 12 })
     .alignItems(VerticalAlign.Center)
-    .border({ width: { bottom: 1 }, color: Theme.divider })
+    .border({ width: { bottom: 1 }, color: Theme.borderL2 })
   }
 
   @Builder
@@ -444,13 +444,13 @@ groupBlock(group: ModelGroup) {
         Text(group.providerName.length > 0 ? group.providerName : group.provider)
           .fontSize(Theme.fontSmall)
           .fontWeight(FontWeight.Medium)
-          .fontColor(Theme.textDim)
+          .fontColor(Theme.labelSecondary)
           .layoutWeight(1)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
         Text(`${group.rows.length}`)
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.textFaint)
+          .fontColor(Theme.labelTertiary)
       }
       .width('100%')
       .margin({ top: 14, bottom: 2 })
@@ -470,7 +470,7 @@ modelCard(row: ModelRow) {
         Row() {
           Text(row.name.length > 0 ? row.name : row.id)
             .fontSize(Theme.fontBody)
-            .fontColor(this.isCurrent(row) ? Theme.accent : Theme.text)
+            .fontColor(this.isCurrent(row) ? Theme.brandPrimary : Theme.labelPrimary)
             .fontWeight(FontWeight.Medium)
             .layoutWeight(1)
             .maxLines(1)
@@ -487,7 +487,7 @@ modelCard(row: ModelRow) {
           if (this.isCurrent(row)) {
             SymbolGlyph(Icons.check)
               .fontSize(Theme.iconSizeSm)
-              .fontColor([Theme.accent])
+              .fontColor([Theme.brandPrimary])
               .margin({ left: 6 })
               .accessibilityText('当前选中')
           }
@@ -497,7 +497,7 @@ modelCard(row: ModelRow) {
         if (row.description.length > 0) {
           Text(row.description)
             .fontSize(Theme.fontTiny)
-            .fontColor(Theme.textFaint)
+            .fontColor(Theme.labelTertiary)
             .maxLines(2)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .width('100%')
@@ -506,7 +506,7 @@ modelCard(row: ModelRow) {
         Row() {
           Text(row.id)
             .fontSize(Theme.fontTiny)
-            .fontColor(Theme.textDim)
+            .fontColor(Theme.labelSecondary)
             .fontFamily('monospace')
             .layoutWeight(1)
             .maxLines(1)
@@ -514,13 +514,13 @@ modelCard(row: ModelRow) {
           if (row.effortIds.length > 0) {
             Text(`${row.effortIds.length} 档推理`)
               .fontSize(Theme.fontTiny)
-              .fontColor(Theme.textFaint)
+              .fontColor(Theme.labelTertiary)
               .margin({ left: 6 })
           }
           if (this.isCurrent(row) && this.currentEffort.length > 0) {
             Text(this.currentEffort)
               .fontSize(Theme.fontTiny)
-              .fontColor(Theme.accent)
+              .fontColor(Theme.brandPrimary)
               .margin({ left: 6 })
           }
         }
@@ -533,12 +533,12 @@ modelCard(row: ModelRow) {
     }
     .width('100%')
     .padding({ left: 12, right: 12, top: 10, bottom: 10 })
-    .backgroundColor(this.isCurrent(row) ? Theme.surfaceAlt : Theme.surface)
-    .borderRadius(Theme.radiusSm)
-    .border({ width: { left: 3 }, color: this.isCurrent(row) ? Theme.accent : Theme.surfaceAlt })
+    .backgroundColor(this.isCurrent(row) ? Theme.bgLayer2 : Theme.bgLayer1)
+    .borderRadius(Theme.radiusMd)
+    .border({ width: { left: 3 }, color: this.isCurrent(row) ? Theme.brandPrimary : Theme.bgLayer2 })
     .margin({ top: 6 })
     .constraintSize({ minHeight: Theme.rowHeight })
-    .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+    .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
     .onClick(() => {
       this.tapModel(row);
     })
@@ -550,15 +550,15 @@ failureBlock() {
       ForEach(this.failures, (f: string) => {
         Text(f)
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.warn)
+          .fontColor(Theme.stateWarnPrimary)
           .width('100%')
           .margin({ top: 2 })
       }, (f: string) => f)
     }
     .width('100%')
     .padding(10)
-    .backgroundColor(Theme.surface)
-    .borderRadius(Theme.radiusSm)
+    .backgroundColor(Theme.bgLayer1)
+    .borderRadius(Theme.radiusMd)
     .margin({ top: 10 })
     .alignItems(HorizontalAlign.Start)
   }
@@ -623,7 +623,7 @@ sectionTitle(title: string) {
     Text(title)
       .fontSize(Theme.fontSmall)
       .fontWeight(FontWeight.Medium)
-      .fontColor(Theme.textDim)
+      .fontColor(Theme.labelSecondary)
       .width('100%')
       .margin({ top: 14, bottom: 2 })
   }
@@ -634,18 +634,18 @@ providerCard(p: ProviderRow) {
       Circle()
         .width(8)
         .height(8)
-        .fill(p.active ? Theme.success : Theme.textFaint)
+        .fill(p.active ? Theme.stateSuccessPrimary : Theme.labelTertiary)
         .margin({ right: 8 })
       Column() {
         Text(p.displayName.length > 0 ? p.displayName : p.provider)
           .fontSize(Theme.fontBody)
-          .fontColor(Theme.text)
+          .fontColor(Theme.labelPrimary)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .layoutWeight(1)
         Text(p.provider)
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.textFaint)
+          .fontColor(Theme.labelTertiary)
           .fontFamily('monospace')
           .margin({ top: 2 })
       }
@@ -653,12 +653,12 @@ providerCard(p: ProviderRow) {
       .layoutWeight(1)
       Text(p.active ? '启用' : '停用')
         .fontSize(Theme.fontTiny)
-        .fontColor(p.active ? Theme.success : Theme.textFaint)
+        .fontColor(p.active ? Theme.stateSuccessPrimary : Theme.labelTertiary)
     }
     .width('100%')
     .padding({ left: 12, right: 12, top: 10, bottom: 10 })
-    .backgroundColor(Theme.surface)
-    .borderRadius(Theme.radiusSm)
+    .backgroundColor(Theme.bgLayer1)
+    .borderRadius(Theme.radiusMd)
     .margin({ top: 6 })
     .constraintSize({ minHeight: Theme.rowHeight })
     .alignItems(VerticalAlign.Center)
@@ -671,24 +671,24 @@ channelCard(c: ChannelRow) {
         Text(c.name.length > 0 ? c.name : c.id)
           .fontSize(Theme.fontBody)
           .fontWeight(FontWeight.Medium)
-          .fontColor(Theme.text)
+          .fontColor(Theme.labelPrimary)
           .layoutWeight(1)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
         Text(c.active ? '启用' : '停用')
           .fontSize(Theme.fontTiny)
-          .fontColor(c.active ? Theme.success : Theme.textFaint)
+          .fontColor(c.active ? Theme.stateSuccessPrimary : Theme.labelTertiary)
       }
       .width('100%')
       .alignItems(VerticalAlign.Center)
       Text(`${c.source.length > 0 ? c.source : '未知来源'} · ${c.protocol.length > 0 ? c.protocol : '未知协议'}`)
         .fontSize(Theme.fontTiny)
-        .fontColor(Theme.textDim)
+        .fontColor(Theme.labelSecondary)
         .width('100%')
         .margin({ top: 3 })
       Text(c.baseUrl.length > 0 ? c.baseUrl : '（没有 baseUrl）')
         .fontSize(Theme.fontTiny)
-        .fontColor(Theme.textFaint)
+        .fontColor(Theme.labelTertiary)
         .width('100%')
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -696,12 +696,12 @@ channelCard(c: ChannelRow) {
       Row() {
         Text(`${c.models.length} 个模型`)
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.textDim)
+          .fontColor(Theme.labelSecondary)
           .layoutWeight(1)
         if (c.importable) {
           Text('可导入')
             .fontSize(Theme.fontTiny)
-            .fontColor(Theme.accent)
+            .fontColor(Theme.brandPrimary)
             .margin({ left: 6 })
         }
       }
@@ -711,23 +711,23 @@ channelCard(c: ChannelRow) {
       Row() {
         Text(this.discoverId === c.id && this.discoverLoading ? '探测中…' : '探测模型')
           .fontSize(Theme.fontSmall)
-          .fontColor(this.discoverLoading ? Theme.textFaint : Theme.accent)
+          .fontColor(this.discoverLoading ? Theme.labelTertiary : Theme.brandPrimary)
           .height(Theme.touchTarget)
           .textAlign(TextAlign.Center)
           .padding({ right: 16 })
           .accessibilityText('探测模型')
-          .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+          .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
           .onClick(() => {
             this.runDiscover(c);
           })
         Text('删除')
           .fontSize(Theme.fontSmall)
-          .fontColor(Theme.danger)
+          .fontColor(Theme.stateErrorPrimary)
           .height(Theme.touchTarget)
           .textAlign(TextAlign.Center)
           .padding({ left: 4, right: 4 })
           .accessibilityText('删除渠道')
-          .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+          .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
           .onClick(() => {
             this.askDelete(c);
           })
@@ -739,19 +739,19 @@ channelCard(c: ChannelRow) {
         if (this.discoverLoading) {
           Text('正在向宿主探测…')
             .fontSize(Theme.fontTiny)
-            .fontColor(Theme.textDim)
+            .fontColor(Theme.labelSecondary)
             .width('100%')
             .margin({ top: 4 })
         } else if (this.discoverError.length > 0) {
           Text(this.discoverError)
             .fontSize(Theme.fontTiny)
-            .fontColor(Theme.danger)
+            .fontColor(Theme.stateErrorPrimary)
             .width('100%')
             .margin({ top: 4 })
         } else if (this.discoverRows.length === 0) {
           Text('没有探测到模型')
             .fontSize(Theme.fontTiny)
-            .fontColor(Theme.textFaint)
+            .fontColor(Theme.labelTertiary)
             .width('100%')
             .margin({ top: 4 })
         } else {
@@ -759,7 +759,7 @@ channelCard(c: ChannelRow) {
             ForEach(this.discoverRows, (m: ChannelModelRow) => {
               Text(m.name.length > 0 ? m.name : m.id)
                 .fontSize(Theme.fontTiny)
-                .fontColor(Theme.textDim)
+                .fontColor(Theme.labelSecondary)
                 .fontFamily('monospace')
                 .width('100%')
                 .maxLines(1)
@@ -775,8 +775,8 @@ channelCard(c: ChannelRow) {
     }
     .width('100%')
     .padding({ left: 12, right: 12, top: 10, bottom: 10 })
-    .backgroundColor(Theme.surface)
-    .borderRadius(Theme.radiusSm)
+    .backgroundColor(Theme.bgLayer1)
+    .borderRadius(Theme.radiusMd)
     .margin({ top: 6 })
     .constraintSize({ minHeight: Theme.rowHeight })
     .alignItems(HorizontalAlign.Start)
@@ -790,24 +790,24 @@ emptyBlock(title: string, desc: string, actionLabel: string, action: () => void)
     Column() {
       Text(title)
         .fontSize(Theme.fontBody)
-        .fontColor(Theme.text)
+        .fontColor(Theme.labelPrimary)
         .width('100%')
         .textAlign(TextAlign.Center)
       Text(desc)
         .fontSize(Theme.fontSmall)
-        .fontColor(Theme.textDim)
+        .fontColor(Theme.labelSecondary)
         .width('100%')
         .textAlign(TextAlign.Center)
         .margin({ top: 6 })
       Text(actionLabel)
         .fontSize(Theme.fontSmall)
-        .fontColor(Theme.accent)
+        .fontColor(Theme.brandPrimary)
         .height(Theme.touchTarget)
         .textAlign(TextAlign.Center)
         .padding({ left: 12, right: 12 })
         .margin({ top: 6 })
         .accessibilityText(actionLabel)
-        .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+        .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
         .onClick(() => {
           action();
         })
@@ -821,7 +821,7 @@ emptyBlock(title: string, desc: string, actionLabel: string, action: () => void)
 hint(text: string) {
     Text(text)
       .fontSize(Theme.fontSmall)
-      .fontColor(Theme.textDim)
+      .fontColor(Theme.labelSecondary)
       .width('100%')
       .textAlign(TextAlign.Center)
       .padding({ top: 36, bottom: 20 })
@@ -832,17 +832,17 @@ errorBlock(message: string, isModelTab: boolean) {
     Column() {
       Text(message)
         .fontSize(Theme.fontSmall)
-        .fontColor(Theme.danger)
+        .fontColor(Theme.stateErrorPrimary)
         .width('100%')
       Text('重试')
         .fontSize(Theme.fontSmall)
-        .fontColor(Theme.accent)
+        .fontColor(Theme.brandPrimary)
         .margin({ top: 12 })
         .height(Theme.touchTarget)
         .textAlign(TextAlign.Center)
         .padding({ left: 12, right: 12 })
         .accessibilityText('重试')
-        .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+        .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
         .onClick(() => {
           if (isModelTab) {
             this.loadCatalog();
@@ -860,7 +860,7 @@ errorBlock(message: string, isModelTab: boolean) {
 noteBlock(text: string) {
     Text(text)
       .fontSize(Theme.fontTiny)
-      .fontColor(Theme.textFaint)
+      .fontColor(Theme.labelTertiary)
       .width('100%')
       .margin({ top: 16, bottom: 24 })
   }
@@ -873,10 +873,10 @@ effortSheet() {
         Text('选择推理档位')
           .fontSize(Theme.fontTitle)
           .fontWeight(FontWeight.Medium)
-          .fontColor(Theme.text)
+          .fontColor(Theme.labelPrimary)
         Text(this.pickLabel)
           .fontSize(Theme.fontSmall)
-          .fontColor(Theme.textDim)
+          .fontColor(Theme.labelSecondary)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .width('100%')
@@ -887,19 +887,19 @@ effortSheet() {
               Row() {
                 Text(e.name.length > 0 ? e.name : e.id)
                   .fontSize(Theme.fontBody)
-                  .fontColor(Theme.text)
+                  .fontColor(Theme.labelPrimary)
                   .layoutWeight(1)
                 if (this.currentEffort === e.id) {
                   Text('当前')
                     .fontSize(Theme.fontTiny)
-                    .fontColor(Theme.accent)
+                    .fontColor(Theme.brandPrimary)
                 }
               }
               .width('100%')
               .padding({ left: 4, right: 4, top: 11, bottom: 11 })
               .constraintSize({ minHeight: 48 })
               .alignItems(VerticalAlign.Center)
-              .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+              .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
               .onClick(() => {
                 this.applySelect(this.pickProvider, this.pickModel, e.id);
               })
@@ -913,30 +913,30 @@ effortSheet() {
         if (this.selectError.length > 0) {
           Text(this.selectError)
             .fontSize(Theme.fontSmall)
-            .fontColor(Theme.danger)
+            .fontColor(Theme.stateErrorPrimary)
             .width('100%')
             .margin({ top: 8 })
         }
         Row() {
           Text('取消')
             .fontSize(Theme.fontSmall)
-            .fontColor(Theme.textDim)
+            .fontColor(Theme.labelSecondary)
             .height(Theme.touchTarget)
             .textAlign(TextAlign.Center)
             .padding({ left: 12, right: 12 })
             .accessibilityText('取消')
-            .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+            .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
             .onClick(() => {
               this.closeEffort();
             })
           Text(this.selecting ? '切换中…' : '直接切换（默认档）')
             .fontSize(Theme.fontSmall)
-            .fontColor(this.selecting ? Theme.textFaint : Theme.accent)
+            .fontColor(this.selecting ? Theme.labelTertiary : Theme.brandPrimary)
             .height(Theme.touchTarget)
             .textAlign(TextAlign.Center)
             .padding({ left: 12, right: 12 })
             .accessibilityText('直接切换（默认档）')
-            .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+            .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
             .onClick(() => {
               this.applySelect(this.pickProvider, this.pickModel, '');
             })
@@ -956,39 +956,39 @@ deleteSheet() {
         Text('删除渠道')
           .fontSize(Theme.fontTitle)
           .fontWeight(FontWeight.Medium)
-          .fontColor(Theme.text)
+          .fontColor(Theme.labelPrimary)
         Text(`确定删除「${this.deleteName.length > 0 ? this.deleteName : this.deleteId}」？删除后要在电脑端重新配置。`)
           .fontSize(Theme.fontSmall)
-          .fontColor(Theme.textDim)
+          .fontColor(Theme.labelSecondary)
           .width('100%')
           .margin({ top: 8 })
         if (this.deleteError.length > 0) {
           Text(this.deleteError)
             .fontSize(Theme.fontSmall)
-            .fontColor(Theme.danger)
+            .fontColor(Theme.stateErrorPrimary)
             .width('100%')
             .margin({ top: 8 })
         }
         Row() {
           Text('取消')
             .fontSize(Theme.fontSmall)
-            .fontColor(Theme.textDim)
+            .fontColor(Theme.labelSecondary)
             .height(Theme.touchTarget)
             .textAlign(TextAlign.Center)
             .padding({ left: 12, right: 12 })
             .accessibilityText('取消')
-            .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+            .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
             .onClick(() => {
               this.cancelDelete();
             })
           Text(this.deleting ? '删除中…' : '删除')
             .fontSize(Theme.fontSmall)
-            .fontColor(this.deleting ? Theme.textFaint : Theme.danger)
+            .fontColor(this.deleting ? Theme.labelTertiary : Theme.stateErrorPrimary)
             .height(Theme.touchTarget)
             .textAlign(TextAlign.Center)
             .padding({ left: 12, right: 12 })
             .accessibilityText('删除渠道')
-            .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+            .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
             .onClick(() => {
               this.doDelete();
             })
@@ -1019,7 +1019,7 @@ sheetBody() {
       Column()
         .width('100%')
         .height('100%')
-        .backgroundColor(Theme.bg)
+        .backgroundColor(Theme.bgBase)
         .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
 
       Column() {
@@ -1028,16 +1028,16 @@ sheetBody() {
       }
       .width('100%')
       .height('100%')
-      .backgroundColor(Theme.bg)
+      .backgroundColor(Theme.bgBase)
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(Theme.bg)
+    .backgroundColor(Theme.bgBase)
     .bindSheet($$this.sheetOpen, this.sheetBody(), {
       height: SheetSize.FIT_CONTENT,
       dragBar: true,
       showClose: false,
-      backgroundColor: Theme.surface,
+      backgroundColor: Theme.bgLayer1,
       onDisappear: () => {
         this.closeSheet();
       }

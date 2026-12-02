@@ -227,7 +227,7 @@ export struct SelfTestPage {
   }
 
   private runColor(ok: boolean): ResourceColor {
-    return ok ? Theme.success : Theme.danger;
+    return ok ? Theme.stateSuccessPrimary : Theme.stateErrorPrimary;
   }
 
   @Builder
@@ -235,7 +235,7 @@ export struct SelfTestPage {
     Row() {
       SymbolGlyph(Icons.back)
         .fontSize(Theme.iconSize)
-        .fontColor([Theme.text])
+        .fontColor([Theme.labelPrimary])
         .width(Theme.touchTarget)
         .height(Theme.touchTarget)
         .accessibilityText('返回')
@@ -246,7 +246,7 @@ export struct SelfTestPage {
       Text('协议自检')
         .fontSize(Theme.fontTitle)
         .fontWeight(FontWeight.Medium)
-        .fontColor(Theme.text)
+        .fontColor(Theme.labelPrimary)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .layoutWeight(1)
@@ -254,7 +254,7 @@ export struct SelfTestPage {
       Row() {
         Text(this.running ? '…' : '重跑')
           .fontSize(Theme.fontSmall)
-          .fontColor(Theme.accent)
+          .fontColor(Theme.brandPrimary)
       }
       .height(Theme.touchTarget)
       .padding({ left: Theme.gap, right: Theme.gap })
@@ -269,7 +269,7 @@ export struct SelfTestPage {
     .height(Theme.topBarHeight)
     .padding({ left: Theme.gapSm, right: Theme.gutter })
     .alignItems(VerticalAlign.Center)
-    .border({ width: { bottom: 1 }, color: Theme.divider })
+    .border({ width: { bottom: 1 }, color: Theme.borderL2 })
   }
 
   @Builder
@@ -282,7 +282,7 @@ export struct SelfTestPage {
           .width(Theme.iconSizeSm)
         Text(row.name)
           .fontSize(Theme.fontSmall)
-          .fontColor(Theme.text)
+          .fontColor(Theme.labelPrimary)
           .layoutWeight(1)
       }
       .width('100%')
@@ -291,7 +291,7 @@ export struct SelfTestPage {
         Text('期望 ' + row.expected)
           .fontSize(Theme.fontTiny)
           .fontFamily('monospace')
-          .fontColor(Theme.textDim)
+          .fontColor(Theme.labelSecondary)
           .width('100%')
           .maxLines(3)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -300,7 +300,7 @@ export struct SelfTestPage {
         Text('实际 ' + row.actual)
           .fontSize(Theme.fontTiny)
           .fontFamily('monospace')
-          .fontColor(Theme.danger)
+          .fontColor(Theme.stateErrorPrimary)
           .width('100%')
           .maxLines(3)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -319,14 +319,14 @@ export struct SelfTestPage {
       Column()
         .width('100%')
         .height('100%')
-        .backgroundColor(Theme.bg)
+        .backgroundColor(Theme.bgBase)
         .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
       Column() {
       this.header()
       Row() {
         Text(this.summary.length > 0 ? this.summary : '正在运行…')
           .fontSize(Theme.fontSmall)
-          .fontColor(this.allPassed ? Theme.success : Theme.warn)
+          .fontColor(this.allPassed ? Theme.stateSuccessPrimary : Theme.stateWarnPrimary)
           .padding({ top: 10, bottom: 10 })
       }
       .width('100%')
@@ -342,7 +342,7 @@ export struct SelfTestPage {
           Text('自检使用 rawfile/e2ee-vectors.json（与宿主仓库同一份向量）。向量里的 nonce 是 hex 表示，' +
             '线上协议中传输的 nonce 是 base64url；本页把两者都算了一遍。')
             .fontSize(Theme.fontTiny)
-            .fontColor(Theme.textFaint)
+            .fontColor(Theme.labelTertiary)
             .padding({ top: 14, bottom: 20 })
             .width('100%')
         }
@@ -350,7 +350,7 @@ export struct SelfTestPage {
       .layoutWeight(1)
       .width('100%')
       .padding({ left: Theme.gutter, right: Theme.gutter })
-      .divider({ strokeWidth: 1, color: Theme.divider })
+      .divider({ strokeWidth: 1, color: Theme.borderL2 })
     }
     .width('100%')
     .height('100%')

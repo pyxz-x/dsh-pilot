@@ -1,15 +1,15 @@
 /**
  * 一条普通消息气泡。
  *
- * - role==='user'：右侧、Theme.bubbleUser、气泡内只显示 text，图片一律占位（手机线路不带
+ * - role==='user'：右侧、Specific.bubble、气泡内只显示 text，图片一律占位（手机线路不带
  *   base64 图片数据，拿不到就不画，绝不因为图片字段缺失崩）。
- * - role==='assistant'：左侧、Theme.bubbleAssistant，按 blocks 逐块渲染：text 用 Text，
+ * - role==='assistant'：左侧、Theme.bgLayer1，按 blocks 逐块渲染：text 用 Text，
  *   tool-call 用 ToolCallCard，image 用占位框。
  * - 气泡下方：开启该轮的 user 消息挂 LiveStepsBar（思考/工具轨迹）；assistant 消息底部
  *   小字显示 actualModel / timingText / usageText / streaming 光标。
  */
 import { HistoryItem, Block } from '../model/Session';
-import { Theme } from '../common/Theme';
+import { Specific, Theme } from '../common/Theme';
 import { ChatReducer } from '../viewmodel/ChatReducer';
 import { ToolCallCard } from './ToolCallCard';
 import { LiveStepsBar } from './LiveStepsBar';
@@ -26,17 +26,17 @@ export struct MessageBubble {
       Row()
         .width(Theme.iconSizeSm)
         .height(Theme.iconSizeSm)
-        .borderRadius(Theme.radiusXs)
-        .border({ width: 1, color: Theme.textDim })
-        .backgroundColor(Theme.surface)
+        .borderRadius(Theme.radiusSm)
+        .border({ width: 1, color: Theme.labelSecondary })
+        .backgroundColor(Theme.bgLayer1)
       Text(MessageBubble.imageLabel(block))
         .fontSize(Theme.fontTiny)
-        .fontColor(Theme.textDim)
+        .fontColor(Theme.labelSecondary)
         .margin({ left: 8 })
     }
     .padding({ left: 10, right: 10, top: 8, bottom: 8 })
-    .backgroundColor(Theme.surfaceHi)
-    .borderRadius(Theme.radiusSm)
+    .backgroundColor(Theme.bgLayer3)
+    .borderRadius(Theme.radiusMd)
     .margin({ top: 6 })
   }
 
@@ -48,17 +48,17 @@ export struct MessageBubble {
       Row()
         .width(Theme.iconSizeSm)
         .height(Theme.iconSizeSm)
-        .borderRadius(Theme.radiusXs)
-        .border({ width: 1, color: Theme.textDim })
-        .backgroundColor(Theme.surface)
+        .borderRadius(Theme.radiusSm)
+        .border({ width: 1, color: Theme.labelSecondary })
+        .backgroundColor(Theme.bgLayer1)
       Text('图片')
         .fontSize(Theme.fontTiny)
-        .fontColor(Theme.textDim)
+        .fontColor(Theme.labelSecondary)
         .margin({ left: 8 })
     }
     .padding({ left: 10, right: 10, top: 8, bottom: 8 })
-    .backgroundColor(Theme.surfaceHi)
-    .borderRadius(Theme.radiusSm)
+    .backgroundColor(Theme.bgLayer3)
+    .borderRadius(Theme.radiusMd)
     .margin({ top: 6 })
   }
 
@@ -67,7 +67,7 @@ export struct MessageBubble {
   plainText(text: string) {
     Text(text)
       .fontSize(Theme.fontBody)
-      .fontColor(Theme.text)
+      .fontColor(Theme.labelPrimary)
       .lineHeight(Theme.fontBody * Theme.lineHeightBody)
       .width('100%')
   }
@@ -79,14 +79,14 @@ export struct MessageBubble {
       if (this.item.actualModel.length > 0) {
         Text(this.item.actualModel)
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.textFaint)
+          .fontColor(Theme.labelTertiary)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
       }
       if (this.item.timingText.length > 0) {
         Text(this.item.timingText)
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.textFaint)
+          .fontColor(Theme.labelTertiary)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .margin({ left: this.item.actualModel.length > 0 ? Theme.gapSm : 0 })
@@ -94,7 +94,7 @@ export struct MessageBubble {
       if (this.item.usageText.length > 0) {
         Text(this.item.usageText)
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.textFaint)
+          .fontColor(Theme.labelTertiary)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .layoutWeight(1)
@@ -124,7 +124,7 @@ export struct MessageBubble {
           if (this.item.text.length > 0) {
             Text(this.item.text)
               .fontSize(Theme.fontBody)
-              .fontColor(Theme.text)
+              .fontColor(Theme.labelPrimary)
               .lineHeight(Theme.fontBody * Theme.lineHeightBody)
               .width('100%')
           }
@@ -134,14 +134,14 @@ export struct MessageBubble {
           if (this.item.state === 'failed') {
             Text('发送失败')
               .fontSize(Theme.fontTiny)
-              .fontColor(Theme.danger)
+              .fontColor(Theme.stateErrorPrimary)
               .margin({ top: 4 })
           }
         }
         .alignItems(HorizontalAlign.Start)
         .padding({ left: 12, right: 12, top: 10, bottom: 10 })
-        .backgroundColor(Theme.bubbleUser)
-        .borderRadius(Theme.radius)
+        .backgroundColor(Specific.bubble)
+        .borderRadius(Theme.radiusLg)
         .constraintSize({ maxWidth: MessageBubble.bubbleWidth() })
       } else {
         Column() {
@@ -150,7 +150,7 @@ export struct MessageBubble {
               if (block.type === 'text') {
                 Text(block.text)
                   .fontSize(Theme.fontBody)
-                  .fontColor(Theme.text)
+                  .fontColor(Theme.labelPrimary)
                   .lineHeight(Theme.fontBody * Theme.lineHeightBody)
                   .width('100%')
                   .margin({ top: index === 0 ? 0 : 6 })
@@ -168,7 +168,7 @@ export struct MessageBubble {
             Row()
               .width(2)
               .height(Theme.fontBody)
-              .backgroundColor(Theme.accent)
+              .backgroundColor(Theme.brandPrimary)
               .borderRadius(1)
               .margin({ top: 2 })
           }
@@ -176,8 +176,8 @@ export struct MessageBubble {
         }
         .alignItems(HorizontalAlign.Start)
         .padding({ left: 12, right: 12, top: 10, bottom: 10 })
-        .backgroundColor(Theme.bubbleAssistant)
-        .borderRadius(Theme.radius)
+        .backgroundColor(Theme.bgLayer1)
+        .borderRadius(Theme.radiusLg)
         .constraintSize({ maxWidth: MessageBubble.bubbleWidth() })
       }
 

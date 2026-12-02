@@ -830,12 +830,12 @@ export struct ChatPage {
 
   private dotColor(): ResourceColor {
     if (this.linkState === 'live') {
-      return Theme.success;
+      return Theme.stateSuccessPrimary;
     }
     if (this.linkState === 'connecting' || this.linkState === 'reconnecting') {
-      return Theme.warn;
+      return Theme.stateWarnPrimary;
     }
-    return Theme.textFaint;
+    return Theme.labelTertiary;
   }
 
   private linkLabel(): string {
@@ -1062,19 +1062,19 @@ export struct ChatPage {
     Column() {
       SymbolGlyph(Icons.message)
         .fontSize(56)
-        .fontColor([Theme.accentDim])
+        .fontColor([Theme.stateBusinessTertiary])
       Text('DSH Pilot')
         .fontSize(Theme.fontH2)
-        .fontColor(Theme.text)
+        .fontColor(Theme.labelPrimary)
         .fontWeight(FontWeight.Medium)
         .margin({ top: Theme.gapLg })
       Text(this.hostLabel())
         .fontSize(Theme.fontSmall)
-        .fontColor(Theme.textDim)
+        .fontColor(Theme.labelSecondary)
         .margin({ top: Theme.gapSm })
       Text('左边 ☰ 里是所有会话、工作区和已归档；挑一条接着聊，或者在这里直接开一条新的。')
         .fontSize(Theme.fontSmall)
-        .fontColor(Theme.textFaint)
+        .fontColor(Theme.labelTertiary)
         .textAlign(TextAlign.Center)
         .maxLines(3)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -1087,8 +1087,8 @@ export struct ChatPage {
           .width(220)
           .height(44)
           .fontSize(Theme.fontBody)
-          .fontColor(Theme.accentText)
-          .backgroundColor(Theme.accent)
+          .fontColor(Theme.labelOnColor)
+          .backgroundColor(Theme.brandPrimary)
           .stateStyles({ pressed: { .opacity(0.7) } })
           .margin({ top: Theme.gapLg })
           .onClick(() => {
@@ -1099,8 +1099,8 @@ export struct ChatPage {
           .width(220)
           .height(44)
           .fontSize(Theme.fontBody)
-          .fontColor(Theme.text)
-          .backgroundColor(Theme.surfaceHi)
+          .fontColor(Theme.labelPrimary)
+          .backgroundColor(Theme.bgLayer3)
           .stateStyles({ pressed: { .opacity(0.7) } })
           .margin({ top: Theme.gap })
           .onClick(() => {
@@ -1112,8 +1112,8 @@ export struct ChatPage {
           .width(220)
           .height(44)
           .fontSize(Theme.fontBody)
-          .fontColor(Theme.accentText)
-          .backgroundColor(Theme.accent)
+          .fontColor(Theme.labelOnColor)
+          .backgroundColor(Theme.brandPrimary)
           .stateStyles({ pressed: { .opacity(0.7) } })
           .margin({ top: Theme.gapLg })
           .onClick(() => {
@@ -1133,19 +1133,19 @@ export struct ChatPage {
     Column() {
       Text('新建会话')
         .fontSize(Theme.fontTitle)
-        .fontColor(Theme.text)
+        .fontColor(Theme.labelPrimary)
         .fontWeight(FontWeight.Medium)
         .width('100%')
       Text('填一个电脑上的绝对路径，宿主会在那里开一条新会话。')
         .fontSize(Theme.fontSmall)
-        .fontColor(Theme.textDim)
+        .fontColor(Theme.labelSecondary)
         .width('100%')
         .margin({ top: Theme.gapSm })
       TextInput({ text: this.newCwd, placeholder: 'G:\\repo' })
         .height(Theme.rowHeight)
         .fontSize(Theme.fontBody)
-        .backgroundColor(Theme.surfaceAlt)
-        .borderRadius(Theme.radiusSm)
+        .backgroundColor(Theme.bgLayer2)
+        .borderRadius(Theme.radiusMd)
         .margin({ top: Theme.gap })
         .onChange((value: string) => {
           this.newCwd = value;
@@ -1156,8 +1156,8 @@ export struct ChatPage {
           .layoutWeight(1)
           .height(42)
           .fontSize(Theme.fontBody)
-          .fontColor(Theme.text)
-          .backgroundColor(Theme.surfaceHi)
+          .fontColor(Theme.labelPrimary)
+          .backgroundColor(Theme.bgLayer3)
           .onClick(() => {
             this.newOpen = false;
           })
@@ -1166,8 +1166,8 @@ export struct ChatPage {
           .layoutWeight(1)
           .height(42)
           .fontSize(Theme.fontBody)
-          .fontColor(Theme.accentText)
-          .backgroundColor(Theme.accent)
+          .fontColor(Theme.labelOnColor)
+          .backgroundColor(Theme.brandPrimary)
           .margin({ left: Theme.gap })
           .enabled(!this.creating)
           .onClick(() => {
@@ -1187,7 +1187,7 @@ export struct ChatPage {
       if (this.nav.size() > 1) {
         SymbolGlyph(Icons.back)
           .fontSize(Theme.iconSize)
-          .fontColor([Theme.text])
+          .fontColor([Theme.labelPrimary])
           .width(Theme.touchTarget)
           .height(Theme.touchTarget)
           .accessibilityText('返回')
@@ -1198,7 +1198,7 @@ export struct ChatPage {
       }
       SymbolGlyph(Icons.menu)
         .fontSize(Theme.iconSize)
-        .fontColor([this.drawerOpen ? Theme.accent : Theme.text])
+        .fontColor([this.drawerOpen ? Theme.brandPrimary : Theme.labelPrimary])
         .width(Theme.touchTarget)
         .height(Theme.touchTarget)
         .accessibilityText(this.drawerOpen ? '收起会话列表' : '打开会话列表')
@@ -1209,7 +1209,7 @@ export struct ChatPage {
       Column() {
         Text(this.activeTitle.length > 0 ? this.activeTitle : (this.activeId.length > 0 ? '会话' : 'DSH Pilot'))
           .fontSize(Theme.fontTitle)
-          .fontColor(Theme.text)
+          .fontColor(Theme.labelPrimary)
           .fontWeight(FontWeight.Medium)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -1221,12 +1221,12 @@ export struct ChatPage {
             .fill(this.dotColor())
           Text(this.linkLabel())
             .fontSize(Theme.fontTiny)
-            .fontColor(Theme.textFaint)
+            .fontColor(Theme.labelTertiary)
             .margin({ left: 4 })
           if (this.running) {
             Text('· 运行中')
               .fontSize(Theme.fontTiny)
-              .fontColor(Theme.accent)
+              .fontColor(Theme.brandPrimary)
           }
         }
         .margin({ top: 2 })
@@ -1238,7 +1238,7 @@ export struct ChatPage {
       if (this.activeId.length > 0) {
         SymbolGlyph(Icons.more)
           .fontSize(Theme.iconSize)
-          .fontColor([Theme.text])
+          .fontColor([Theme.labelPrimary])
           .width(Theme.touchTarget)
           .height(Theme.touchTarget)
           .accessibilityText('更多操作')
@@ -1255,8 +1255,8 @@ export struct ChatPage {
     .height(Theme.topBarHeight)
     .alignItems(VerticalAlign.Center)
     .padding({ left: Theme.gutter, right: Theme.gutter })
-    .backgroundColor(Theme.surface)
-    .border({ width: { bottom: 0.5 }, color: Theme.divider })
+    .backgroundColor(Theme.bgLayer1)
+    .border({ width: { bottom: 0.5 }, color: Theme.borderL2 })
   }
 
   @Builder
@@ -1264,11 +1264,11 @@ export struct ChatPage {
     Row() {
       SymbolGlyph(icon)
         .fontSize(Theme.iconSizeSm)
-        .fontColor([hot ? Theme.danger : Theme.iconDim])
+        .fontColor([hot ? Theme.stateErrorPrimary : Theme.menuIcon])
         .margin({ right: Theme.gap })
       Text(label)
         .fontSize(Theme.fontSmall)
-        .fontColor(hot ? Theme.danger : Theme.text)
+        .fontColor(hot ? Theme.stateErrorPrimary : Theme.labelPrimary)
         .layoutWeight(1)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -1285,7 +1285,7 @@ export struct ChatPage {
       Column() {
         Text('会话操作')
           .fontSize(Theme.fontTitle)
-          .fontColor(Theme.text)
+          .fontColor(Theme.labelPrimary)
           .width('100%')
           .padding({ top: Theme.gapLg, bottom: Theme.gapSm })
           .textAlign(TextAlign.Start)
@@ -1294,7 +1294,7 @@ export struct ChatPage {
       }
       .width('100%')
       .constraintSize({ minHeight: 48 })
-      .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+      .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
       .onClick(() => {
         this.menuOpen = false;
         this.stopTurn();
@@ -1304,7 +1304,7 @@ export struct ChatPage {
       }
       .width('100%')
       .constraintSize({ minHeight: 48 })
-      .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+      .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
       .onClick(() => {
         this.menuOpen = false;
         this.resync();
@@ -1314,7 +1314,7 @@ export struct ChatPage {
       }
       .width('100%')
       .constraintSize({ minHeight: 48 })
-      .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+      .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
       .onClick(() => {
         this.forkHere();
       })
@@ -1323,7 +1323,7 @@ export struct ChatPage {
       }
       .width('100%')
       .constraintSize({ minHeight: 48 })
-      .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+      .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
       .onClick(() => {
         this.pinHere(true);
       })
@@ -1332,7 +1332,7 @@ export struct ChatPage {
       }
       .width('100%')
       .constraintSize({ minHeight: 48 })
-      .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+      .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
       .onClick(() => {
         this.pinHere(false);
       })
@@ -1341,19 +1341,19 @@ export struct ChatPage {
       }
       .width('100%')
       .constraintSize({ minHeight: 48 })
-      .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+      .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
       .onClick(() => {
         this.archiveHere();
       })
       Divider()
-        .color(Theme.divider)
+        .color(Theme.borderL2)
         .margin({ top: 4, bottom: 4 })
       Row() {
         this.menuRow(Icons.person, '子代理（看进度 / 打断 / 补话）', false)
       }
       .width('100%')
       .constraintSize({ minHeight: 48 })
-      .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+      .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
       .onClick(() => {
         this.menuOpen = false;
         const sub: Record<string, string> = { 'sessionId': this.activeId };
@@ -1364,7 +1364,7 @@ export struct ChatPage {
       }
       .width('100%')
       .constraintSize({ minHeight: 48 })
-      .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+      .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
       .onClick(() => {
         this.menuOpen = false;
         const sch: Record<string, string> = { 'sessionId': this.activeId };
@@ -1375,7 +1375,7 @@ export struct ChatPage {
       }
       .width('100%')
       .constraintSize({ minHeight: 48 })
-      .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+      .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
       .onClick(() => {
         this.menuOpen = false;
         this.nav.pushPathByName('files', '');
@@ -1385,20 +1385,20 @@ export struct ChatPage {
       }
       .width('100%')
       .constraintSize({ minHeight: 48 })
-      .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+      .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
       .onClick(() => {
         this.menuOpen = false;
         this.nav.pushPathByName('git', '');
       })
       Divider()
-        .color(Theme.divider)
+        .color(Theme.borderL2)
         .margin({ top: 4, bottom: 4 })
       Row() {
         this.menuRow(Icons.close, '关闭会话', false)
       }
       .width('100%')
       .constraintSize({ minHeight: 48 })
-      .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+      .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
       .onClick(() => {
         this.menuOpen = false;
         this.nav.pop();
@@ -1429,13 +1429,13 @@ export struct ChatPage {
     Column() {
       Text('选择模型')
         .fontSize(Theme.fontTitle)
-        .fontColor(Theme.text)
+        .fontColor(Theme.labelPrimary)
         .fontWeight(FontWeight.Medium)
         .width('100%')
         .padding({ left: Theme.gutter, right: Theme.gutter, top: Theme.gapLg, bottom: Theme.gapSm })
       Text('只对本会话生效；渠道与密钥在左侧抽屉的「模型与渠道」里配置。')
         .fontSize(Theme.fontTiny)
-        .fontColor(Theme.textFaint)
+        .fontColor(Theme.labelTertiary)
         .width('100%')
         .padding({ left: Theme.gutter, right: Theme.gutter, bottom: Theme.gapSm })
 
@@ -1445,11 +1445,11 @@ export struct ChatPage {
           Row() {
             Text('推理档位')
               .fontSize(Theme.fontTiny)
-              .fontColor(Theme.textFaint)
+              .fontColor(Theme.labelTertiary)
             Blank()
             Text(this.currentEffort.length > 0 ? this.effortLabel(this.currentEffort) : '默认')
               .fontSize(Theme.fontTiny)
-              .fontColor(Theme.textDim)
+              .fontColor(Theme.labelSecondary)
           }
           .width('100%')
           .padding({ left: Theme.gutter, right: Theme.gutter, top: Theme.gap, bottom: Theme.gapSm })
@@ -1458,14 +1458,14 @@ export struct ChatPage {
             ForEach(this.currentEfforts, (effort: string, index: number) => {
               Text(this.currentEffortNames.length > index ? this.currentEffortNames[index] : effort)
                 .fontSize(Theme.fontSmall)
-                .fontColor(this.currentEffort === effort ? Theme.accentText : Theme.textDim)
+                .fontColor(this.currentEffort === effort ? Theme.labelOnColor : Theme.labelSecondary)
                 .textAlign(TextAlign.Center)
                 .maxLines(1)
                 .textOverflow({ overflow: TextOverflow.Ellipsis })
                 .layoutWeight(1)
                 .height(Theme.controlSm)
-                .borderRadius(Theme.radiusXs)
-                .backgroundColor(this.currentEffort === effort ? Theme.accent : Theme.surfaceHi)
+                .borderRadius(Theme.radiusSm)
+                .backgroundColor(this.currentEffort === effort ? Theme.brandPrimary : Theme.bgLayer3)
                 .margin({ left: index === 0 ? 0 : Theme.gapXs })
                 .stateStyles({ pressed: { .opacity(0.7) } })
                 .onClick(() => {
@@ -1482,7 +1482,7 @@ export struct ChatPage {
       if (this.models.length === 0) {
         Text('还没有拿到模型清单，连上电脑后再试。')
           .fontSize(Theme.fontSmall)
-          .fontColor(Theme.textDim)
+          .fontColor(Theme.labelSecondary)
           .width('100%')
           .padding({ left: Theme.gutter, right: Theme.gutter, top: Theme.gap, bottom: Theme.gapLg })
       } else {
@@ -1493,13 +1493,13 @@ export struct ChatPage {
                 Column() {
                   Text(model.name.length > 0 ? model.name : model.model)
                     .fontSize(Theme.fontBody)
-                    .fontColor(Theme.text)
+                    .fontColor(Theme.labelPrimary)
                     .maxLines(1)
                     .textOverflow({ overflow: TextOverflow.Ellipsis })
                     .width('100%')
                   Text(`${model.provider}/${model.model}`)
                     .fontSize(Theme.fontTiny)
-                    .fontColor(Theme.textFaint)
+                    .fontColor(Theme.labelTertiary)
                     .maxLines(1)
                     .textOverflow({ overflow: TextOverflow.Ellipsis })
                     .width('100%')
@@ -1511,14 +1511,14 @@ export struct ChatPage {
                 if (this.isCurrentModel(model)) {
                   SymbolGlyph(Icons.check)
                     .fontSize(Theme.iconSizeSm)
-                    .fontColor([Theme.accent])
+                    .fontColor([Theme.brandPrimary])
                     .accessibilityText('当前模型')
                 }
               }
               .width('100%')
               .constraintSize({ minHeight: Theme.rowHeight })
               .padding({ left: Theme.gutter, right: Theme.gutter })
-              .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+              .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
               .onClick(() => {
                 this.pickModel(model);
               })
@@ -1555,14 +1555,14 @@ export struct ChatPage {
     Column() {
       Text(item.errorMessage.length > 0 ? item.errorMessage : '本轮出错了')
         .fontSize(Theme.fontSmall)
-        .fontColor(Theme.danger)
+        .fontColor(Theme.stateErrorPrimary)
         .width('100%')
         .maxLines(4)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
       if (item.errorCode.length > 0) {
         Text(item.errorCode)
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.textFaint)
+          .fontColor(Theme.labelTertiary)
           .width('100%')
           .maxLines(2)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -1571,9 +1571,9 @@ export struct ChatPage {
     }
     .width('100%')
     .padding(10)
-    .backgroundColor(Theme.surfaceAlt)
-    .borderRadius(Theme.radiusSm)
-    .border({ width: 1, color: Theme.danger })
+    .backgroundColor(Theme.bgLayer2)
+    .borderRadius(Theme.radiusMd)
+    .border({ width: 1, color: Theme.stateErrorPrimary })
     .margin({ left: Theme.gutter, right: Theme.gutter, top: 6, bottom: 6 })
   }
 
@@ -1582,17 +1582,17 @@ export struct ChatPage {
     if (item.kind === ITEM_MESSAGE) {
       MessageBubble({ item: item })
     } else if (item.kind === ITEM_COMPACTION) {
-      this.noticeLine(item.summary.length > 0 ? `上下文已压缩 · ${item.summary}` : '上下文已压缩，更早的细节被收起', Theme.textFaint)
+      this.noticeLine(item.summary.length > 0 ? `上下文已压缩 · ${item.summary}` : '上下文已压缩，更早的细节被收起', Theme.labelTertiary)
     } else if (item.kind === ITEM_COMMAND) {
-      this.noticeLine(item.state === 'running' ? '命令 执行中…' : '命令 已完成', Theme.textDim)
+      this.noticeLine(item.state === 'running' ? '命令 执行中…' : '命令 已完成', Theme.labelSecondary)
     } else if (item.kind === ITEM_TURN_ERROR) {
       this.errorLine(item)
     } else if (item.kind === ITEM_MAX_TOKENS) {
-      this.noticeLine('本轮输出达到上限，被截断了', Theme.warn)
+      this.noticeLine('本轮输出达到上限，被截断了', Theme.stateWarnPrimary)
     } else if (item.kind === ITEM_TURN_ABORTED) {
-      this.noticeLine('本轮已中止', Theme.textFaint)
+      this.noticeLine('本轮已中止', Theme.labelTertiary)
     } else if (item.kind === ITEM_QUESTION_REPLY) {
-      this.noticeLine(item.text.length > 0 ? item.text : '已提交回答', Theme.textDim)
+      this.noticeLine(item.text.length > 0 ? item.text : '已提交回答', Theme.labelSecondary)
     }
   }
 
@@ -1604,12 +1604,12 @@ export struct ChatPage {
           Row() {
             Text(this.loadingMore ? '加载中…' : '加载更早')
               .fontSize(Theme.fontTiny)
-              .fontColor(Theme.accent)
+              .fontColor(Theme.brandPrimary)
           }
           .width('100%')
           .constraintSize({ minHeight: Theme.rowHeight })
           .justifyContent(FlexAlign.Center)
-          .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+          .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
           .onClick(() => {
             this.loadEarlier();
           })
@@ -1651,10 +1651,10 @@ export struct ChatPage {
           Column() {
             Text('还没有消息')
               .fontSize(Theme.fontSmall)
-              .fontColor(Theme.textDim)
+              .fontColor(Theme.labelSecondary)
             Text('在下面输入框里跟电脑上的 dsh 说点什么')
               .fontSize(Theme.fontTiny)
-              .fontColor(Theme.textFaint)
+              .fontColor(Theme.labelTertiary)
               .margin({ top: 6 })
           }
           .width('100%')
@@ -1695,18 +1695,18 @@ export struct ChatPage {
         Circle()
           .width(44)
           .height(44)
-          .fill(Theme.surface)
+          .fill(Theme.bgLayer1)
           .shadow({ radius: 12, color: '#29000000', offsetY: 3 })
         SymbolGlyph(icon)
           .fontSize(Theme.iconSizeSm)
-          .fontColor([Theme.text])
+          .fontColor([Theme.labelPrimary])
       }
       .width(44)
       .height(44)
 
       Text(label)
         .fontSize(Theme.fontMicro)
-        .fontColor(Theme.textDim)
+        .fontColor(Theme.labelSecondary)
         .maxLines(1)
         .margin({ top: 2 })
     }
@@ -1746,7 +1746,7 @@ export struct ChatPage {
       Column()
         .width('100%')
         .height('100%')
-        .backgroundColor(Theme.scrim)
+        .backgroundColor(Theme.bgMask1)
         .opacity(this.fanProgress * 0.7)
 
       this.fanItem(0, Icons.add, '新会话', () => {
@@ -1786,20 +1786,23 @@ export struct ChatPage {
   @Builder
   edgeRailLobe() {
     Stack() {
-      Progress({ value: this.railRatio(), total: 100, type: ProgressType.Ring })
+      // 环形进度用 Circle 描边画：SDK 的 Progress(Ring) 会把数值当文字画在环中间（dump 里
+      // 能看到 '0.000000'），本 SDK 又没有 showText 可关。导轨的比值本来就是 0/100 两态，
+      // 一条描边圆环足够表达「有待处理 = 告警色实环 / 没有 = 灰色空环」。
+      Circle()
         .width(RAIL_LOBE)
         .height(RAIL_LOBE)
-        .color(this.railRatio() > 0 ? Theme.warn : Theme.accent)
-        .backgroundColor(Theme.divider)
-        .style({ strokeWidth: 2 })
+        .fill(Color.Transparent)
+        .stroke(this.railRatio() > 0 ? Theme.stateWarnPrimary : Theme.borderL2)
+        .strokeWidth(2)
       Circle()
         .width(RAIL_LOBE - 6)
         .height(RAIL_LOBE - 6)
-        .fill(Theme.surface)
+        .fill(Theme.bgLayer1)
         .shadow({ radius: 8, color: '#1F000000', offsetX: 1 })
       SymbolGlyph(Icons.settings)
         .fontSize(Theme.iconSizeSm - 4)
-        .fontColor([Theme.textDim])
+        .fontColor([Theme.labelSecondary])
     }
     .width(RAIL_LOBE)
     .height(RAIL_LOBE)
@@ -1814,24 +1817,24 @@ export struct ChatPage {
         Row() {
           SymbolGlyph(Icons.chevronRight)
             .fontSize(Theme.iconSizeSm)
-            .fontColor([Theme.accent])
+            .fontColor([Theme.brandPrimary])
             .translate({ x: this.hintPulse ? 10 : 0 })
             .animation({ duration: 700, curve: Curve.EaseInOut })
           Text('从左边缘往右滑')
             .fontSize(Theme.fontSmall)
-            .fontColor(Theme.text)
+            .fontColor(Theme.labelPrimary)
             .margin({ left: Theme.gapSm })
         }
         .alignItems(VerticalAlign.Center)
 
         Text('拉出会话列表、工作区与设备切换')
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.textDim)
+          .fontColor(Theme.labelSecondary)
           .margin({ top: 4 })
 
         Text('知道了')
           .fontSize(Theme.fontSmall)
-          .fontColor(Theme.accent)
+          .fontColor(Theme.brandPrimary)
           .constraintSize({ minHeight: Theme.touchTarget })
           .onClick(() => {
             this.dismissHint(true);
@@ -1839,8 +1842,8 @@ export struct ChatPage {
       }
       .alignItems(HorizontalAlign.Start)
       .padding({ left: Theme.gap, right: Theme.gap, top: Theme.gapSm, bottom: Theme.gapSm })
-      .backgroundColor(Theme.surfaceHi)
-      .borderRadius(Theme.radius)
+      .backgroundColor(Theme.bgLayer3)
+      .borderRadius(Theme.radiusLg)
       .shadow({ radius: 16, color: '#1F000000', offsetY: 4 })
       .width(248)
       .margin({ left: Theme.gutter, top: 150 })
@@ -1858,7 +1861,7 @@ export struct ChatPage {
       Column()
         .width('100%')
         .height('100%')
-        .backgroundColor(Theme.surface)
+        .backgroundColor(Theme.bgLayer1)
         .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
 
       Column() {
@@ -1894,7 +1897,7 @@ export struct ChatPage {
             height: SheetSize.MEDIUM,
             dragBar: true,
             showClose: false,
-            backgroundColor: Theme.surface,
+            backgroundColor: Theme.bgLayer1,
             onDisappear: () => {
               this.modelOpen = false;
             }
@@ -1909,7 +1912,7 @@ export struct ChatPage {
         height: SheetSize.FIT_CONTENT,
         dragBar: true,
         showClose: false,
-        backgroundColor: Theme.surface,
+        backgroundColor: Theme.bgLayer1,
         onDisappear: () => {
           this.newOpen = false;
         }
@@ -1918,12 +1921,12 @@ export struct ChatPage {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(Theme.bg)
+    .backgroundColor(Theme.bgBase)
     .bindSheet($$this.menuOpen, this.menuSheet(), {
       height: SheetSize.MEDIUM,
       dragBar: true,
       showClose: false,
-      backgroundColor: Theme.surface,
+      backgroundColor: Theme.bgLayer1,
       onDisappear: () => {
         this.menuOpen = false;
       }
@@ -1933,7 +1936,7 @@ export struct ChatPage {
         Column()
           .width('100%')
           .height('100%')
-          .backgroundColor(Theme.scrimStrong)
+          .backgroundColor(Theme.bgMask3)
           .opacity(this.drawerProgress)
           .onClick(() => {
             this.closeDrawer();
@@ -1990,7 +1993,7 @@ export struct ChatPage {
             .width(3)
             .height('100%')
             .borderRadius(Theme.radiusPill)
-            .backgroundColor(Theme.divider)
+            .backgroundColor(Theme.borderL2)
             .margin({ left: RAIL_CENTER - 1.5 })
 
           // 凸耳：齿轮 + 环形进度，与导轨同心，挂在 RAIL_LOBE_TOP 处

@@ -57,12 +57,12 @@ export struct SessionTile {
         if (this.pinned) {
           SymbolGlyph(Icons.pin)
             .fontSize(Theme.iconSizeSm)
-            .fontColor([Theme.textDim])
+            .fontColor([Theme.labelSecondary])
             .margin({ right: Theme.gapXs })
         }
         Text(this.title.length > 0 ? this.title : '未命名会话')
           .fontSize(Theme.fontBody)
-          .fontColor(Theme.text)
+          .fontColor(Theme.labelPrimary)
           .fontWeight(FontWeight.Medium)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -71,7 +71,7 @@ export struct SessionTile {
           LoadingProgress()
             .width(14)
             .height(14)
-            .color(Theme.accent)
+            .color(Theme.brandPrimary)
             .margin({ left: Theme.gapSm })
         }
       }
@@ -81,7 +81,7 @@ export struct SessionTile {
       // 第二行：最后一条消息预览
       Text(this.previewLine())
         .fontSize(Theme.fontTiny)
-        .fontColor(Theme.textDim)
+        .fontColor(Theme.labelSecondary)
         .maxLines(2)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .width('100%')
@@ -93,10 +93,10 @@ export struct SessionTile {
         Row() {
           SymbolGlyph(Icons.warning)
             .fontSize(Theme.iconSizeSm)
-            .fontColor([Theme.danger])
+            .fontColor([Theme.stateErrorPrimary])
           Text(this.lastError)
             .fontSize(Theme.fontTiny)
-            .fontColor(Theme.danger)
+            .fontColor(Theme.stateErrorPrimary)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .layoutWeight(1)
@@ -114,21 +114,21 @@ export struct SessionTile {
             Circle()
               .width(8)
               .height(8)
-              .fill(Theme.danger)
+              .fill(Theme.stateErrorPrimary)
             Text('待处理')
               .fontSize(Theme.fontTiny)
-              .fontColor(Theme.danger)
+              .fontColor(Theme.stateErrorPrimary)
               .margin({ left: Theme.gapXs })
           }
         } else if (this.running) {
           Text('运行中')
             .fontSize(Theme.fontTiny)
-            .fontColor(Theme.accent)
+            .fontColor(Theme.brandPrimary)
         }
         Blank()
         Text(this.timeText)
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.textFaint)
+          .fontColor(Theme.labelTertiary)
       }
       .width('100%')
       .alignItems(VerticalAlign.Center)
@@ -137,9 +137,9 @@ export struct SessionTile {
     .width('100%')
     .constraintSize({ minHeight: Theme.rowHeight })
     .padding({ left: Theme.gutter, right: Theme.gutter, top: Theme.gap, bottom: Theme.gap })
-    .backgroundColor(Theme.surface)
-    .borderRadius(Theme.radius)
-    .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+    .backgroundColor(Theme.bgLayer1)
+    .borderRadius(Theme.radiusLg)
+    .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
     .onClick(() => {
       this.onSelect(this.sessionId);
     })

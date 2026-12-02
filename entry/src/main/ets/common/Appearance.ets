@@ -126,8 +126,8 @@ export class Appearance {
    * 页面不要自己去改窗口，统一在这里做。
    */
   static applySystemBars(win: window.Window, ctx: common.Context): void {
-    const bg: string = Appearance.hex(ctx, Theme.bg);
-    const fg: string = Appearance.hex(ctx, Theme.text);
+    const bg: string = Appearance.hex(ctx, Theme.bgBase);
+    const fg: string = Appearance.hex(ctx, Theme.labelPrimary);
     if (bg.length === 0 || fg.length === 0) {
       return;
     }

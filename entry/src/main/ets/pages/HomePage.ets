@@ -88,7 +88,7 @@ function relativeTime(at: number, now: number): string {
 /**
  * 首页：会话列表。
  *
- * 由主控的 NavDestination 包裹（隐藏标题栏、背景 Theme.bg），所以这里自己画顶部栏。
+ * 由主控的 NavDestination 包裹（隐藏标题栏、背景 Theme.bgBase），所以这里自己画顶部栏。
  * 路由：'chat'（{sessionId, title}）、'pair'、'settings'。
  */
 @Component
@@ -516,7 +516,7 @@ export struct HomePage {
       // 现在首页是「全部会话」页（工作台是根页面），所以左上角有返回。
       SymbolGlyph(Icons.back)
         .fontSize(Theme.iconSize)
-        .fontColor([Theme.text])
+        .fontColor([Theme.labelPrimary])
         .width(Theme.touchTarget)
         .height(Theme.touchTarget)
         .accessibilityText('返回')
@@ -527,7 +527,7 @@ export struct HomePage {
       Column() {
         Text('DSH Pilot')
           .fontSize(Theme.fontTitle)
-          .fontColor(Theme.text)
+          .fontColor(Theme.labelPrimary)
           .fontWeight(FontWeight.Medium)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -536,10 +536,10 @@ export struct HomePage {
             Circle()
               .width(8)
               .height(8)
-              .fill(Theme.success)
+              .fill(Theme.stateSuccessPrimary)
             Text(this.hostName.length > 0 ? this.hostName : '未命名宿主')
               .fontSize(Theme.fontTiny)
-              .fontColor(Theme.textDim)
+              .fontColor(Theme.labelSecondary)
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
               .layoutWeight(1)
@@ -547,7 +547,7 @@ export struct HomePage {
             if (this.hostCount > 1) {
               SymbolGlyph(Icons.chevronDown)
                 .fontSize(Theme.iconSizeSm)
-                .fontColor([Theme.textFaint])
+                .fontColor([Theme.labelTertiary])
                 .margin({ left: Theme.gapXs })
             }
           }
@@ -572,7 +572,7 @@ export struct HomePage {
 
       SymbolGlyph(Icons.menu)
         .fontSize(Theme.iconSize)
-        .fontColor([Theme.textDim])
+        .fontColor([Theme.labelSecondary])
         .width(Theme.touchTarget)
         .height(Theme.touchTarget)
         .accessibilityText(this.drawerOpen ? '收起侧边栏' : '打开侧边栏')
@@ -582,7 +582,7 @@ export struct HomePage {
         })
       SymbolGlyph(Icons.settings)
         .fontSize(Theme.iconSize)
-        .fontColor([Theme.textDim])
+        .fontColor([Theme.labelSecondary])
         .width(Theme.touchTarget)
         .height(Theme.touchTarget)
         .accessibilityText('设置')
@@ -607,11 +607,11 @@ export struct HomePage {
     Row() {
       Text(this.archived ? `${this.rows.length} 个归档会话` : `${this.rows.length} 个会话`)
         .fontSize(Theme.fontSmall)
-        .fontColor(Theme.textDim)
+        .fontColor(Theme.labelSecondary)
       Blank()
       Text(this.archived ? '返回会话' : '归档')
         .fontSize(Theme.fontSmall)
-        .fontColor(Theme.accent)
+        .fontColor(Theme.brandPrimary)
         .constraintSize({ minHeight: Theme.touchTarget })
         .textAlign(TextAlign.Center)
         .padding({ left: Theme.gapSm, right: Theme.gapSm })
@@ -621,7 +621,7 @@ export struct HomePage {
         })
       SymbolGlyph(Icons.add)
         .fontSize(Theme.iconSize)
-        .fontColor([Theme.accent])
+        .fontColor([Theme.brandPrimary])
         .width(Theme.touchTarget)
         .height(Theme.touchTarget)
         .accessibilityText('新建会话')
@@ -631,7 +631,7 @@ export struct HomePage {
         })
       SymbolGlyph(Icons.refresh)
         .fontSize(Theme.iconSize)
-        .fontColor([Theme.textDim])
+        .fontColor([Theme.labelSecondary])
         .width(Theme.touchTarget)
         .height(Theme.touchTarget)
         .accessibilityText('刷新会话列表')
@@ -652,10 +652,10 @@ export struct HomePage {
       LoadingProgress()
         .width(30)
         .height(30)
-        .color(Theme.accent)
+        .color(Theme.brandPrimary)
       Text('正在加载…')
         .fontSize(Theme.fontSmall)
-        .fontColor(Theme.textDim)
+        .fontColor(Theme.labelSecondary)
         .margin({ top: 10 })
     }
     .width('100%')
@@ -669,36 +669,36 @@ export struct HomePage {
       Column() {
         SymbolGlyph(Icons.tools)
           .fontSize(Theme.iconSize * 2)
-          .fontColor([Theme.textFaint])
+          .fontColor([Theme.labelTertiary])
         Text('还没有配对电脑')
           .fontSize(Theme.fontTitle)
-          .fontColor(Theme.text)
+          .fontColor(Theme.labelPrimary)
           .fontWeight(FontWeight.Medium)
           .margin({ top: Theme.gap })
         Text('在电脑上打开 DSH Pilot 的配对二维码，然后用手机扫一扫，就能把电脑上的会话搬到手机上。')
           .fontSize(Theme.fontSmall)
-          .fontColor(Theme.textDim)
+          .fontColor(Theme.labelSecondary)
           .textAlign(TextAlign.Center)
           .margin({ top: 8 })
         Button('扫描二维码配对')
           .type(ButtonType.Capsule)
           .width('100%')
           .height(44)
-          .backgroundColor(Theme.accent)
-          .fontColor(Theme.accentText)
+          .backgroundColor(Theme.brandPrimary)
+          .fontColor(Theme.labelOnColor)
           .margin({ top: 18 })
           .onClick(() => {
             this.openPair();
           })
         Text('已经配对过？点右上角齿轮可以查看设置')
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.textFaint)
+          .fontColor(Theme.labelTertiary)
           .margin({ top: 10 })
       }
       .width('100%')
       .padding(20)
-      .backgroundColor(Theme.surface)
-      .borderRadius(Theme.radius)
+      .backgroundColor(Theme.bgLayer1)
+      .borderRadius(Theme.radiusLg)
     }
     .width('100%')
     .layoutWeight(1)
@@ -711,23 +711,23 @@ export struct HomePage {
     Column() {
       SymbolGlyph(Icons.message)
         .fontSize(Theme.iconSize * 2)
-        .fontColor([Theme.textFaint])
+        .fontColor([Theme.labelTertiary])
       Text(this.archived ? '还没有归档的会话' : '还没有会话，去电脑上开一个吧')
         .fontSize(Theme.fontSmall)
-        .fontColor(Theme.textDim)
+        .fontColor(Theme.labelSecondary)
         .margin({ top: 10 })
       Text(this.archived ? '归档的会话会收在这里，随时可以返回会话列表。'
         : '可以在电脑上开一个会话，也可以直接在这里新建。')
         .fontSize(Theme.fontTiny)
-        .fontColor(Theme.textFaint)
+        .fontColor(Theme.labelTertiary)
         .textAlign(TextAlign.Center)
         .margin({ top: Theme.gapXs })
       if (!this.archived) {
         Button('新建会话')
           .type(ButtonType.Capsule)
           .height(44)
-          .backgroundColor(Theme.accent)
-          .fontColor(Theme.accentText)
+          .backgroundColor(Theme.brandPrimary)
+          .fontColor(Theme.labelOnColor)
           .margin({ top: Theme.gapLg })
           .onClick(() => {
             this.openNewSheet();
@@ -808,14 +808,14 @@ export struct HomePage {
     Column() {
       Text(this.sheetTitle.length > 0 ? this.sheetTitle : '会话操作')
         .fontSize(Theme.fontBody)
-        .fontColor(Theme.text)
+        .fontColor(Theme.labelPrimary)
         .fontWeight(FontWeight.Medium)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .width('100%')
       Text(this.sheetId)
         .fontSize(Theme.fontTiny)
-        .fontColor(Theme.textFaint)
+        .fontColor(Theme.labelTertiary)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .width('100%')
@@ -843,8 +843,8 @@ export struct HomePage {
       Button('取消')
         .width('100%')
         .type(ButtonType.Capsule)
-        .backgroundColor(Theme.surfaceHi)
-        .fontColor(Theme.textDim)
+        .backgroundColor(Theme.bgLayer3)
+        .fontColor(Theme.labelSecondary)
         .margin({ top: Theme.gap })
         .onClick(() => {
           this.closeActions();
@@ -861,11 +861,11 @@ export struct HomePage {
     Row() {
       SymbolGlyph(icon)
         .fontSize(Theme.iconSizeSm)
-        .fontColor([Theme.iconDim])
+        .fontColor([Theme.menuIcon])
         .margin({ right: Theme.gap })
       Text(label)
         .fontSize(Theme.fontBody)
-        .fontColor(Theme.text)
+        .fontColor(Theme.labelPrimary)
         .layoutWeight(1)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -878,7 +878,7 @@ export struct HomePage {
         action();
       }
     })
-    .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+    .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
   }
 
   /** 左侧抽屉：宿主信息、工具入口、会话列表（点一条直接进聊天）。 */
@@ -889,20 +889,20 @@ export struct HomePage {
         Column() {
           Text(this.hostName.length > 0 ? this.hostName : '未连接电脑')
             .fontSize(Theme.fontTitle)
-            .fontColor(Theme.text)
+            .fontColor(Theme.labelPrimary)
             .fontWeight(FontWeight.Medium)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
           Text(`共 ${this.rows.length} 个会话`)
             .fontSize(Theme.fontTiny)
-            .fontColor(Theme.textDim)
+            .fontColor(Theme.labelSecondary)
             .margin({ top: Theme.gapXs })
         }
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(1)
         SymbolGlyph(Icons.close)
           .fontSize(Theme.iconSize)
-          .fontColor([Theme.textDim])
+          .fontColor([Theme.labelSecondary])
           .width(Theme.touchTarget)
           .height(Theme.touchTarget)
           .accessibilityText('收起侧边栏')
@@ -916,7 +916,7 @@ export struct HomePage {
       .alignItems(VerticalAlign.Center)
       .padding({ left: Theme.gutter, right: Theme.gapSm })
 
-      Divider().color(Theme.divider)
+      Divider().color(Theme.borderL2)
 
       Scroll() {
         Column() {
@@ -936,20 +936,20 @@ export struct HomePage {
             this.openSettings();
           })
 
-          Divider().color(Theme.divider).margin({ top: Theme.gapSm, bottom: Theme.gapSm })
+          Divider().color(Theme.borderL2).margin({ top: Theme.gapSm, bottom: Theme.gapSm })
 
           Row() {
             Text('会话')
               .fontSize(Theme.fontSmall)
-              .fontColor(Theme.textDim)
+              .fontColor(Theme.labelSecondary)
               .layoutWeight(1)
             Row() {
               SymbolGlyph(Icons.add)
                 .fontSize(Theme.iconSizeSm)
-                .fontColor([Theme.accent])
+                .fontColor([Theme.brandPrimary])
               Text('新建')
                 .fontSize(Theme.fontSmall)
-                .fontColor(Theme.accent)
+                .fontColor(Theme.brandPrimary)
                 .margin({ left: Theme.gapXs })
             }
             .constraintSize({ minHeight: Theme.touchTarget })
@@ -977,7 +977,7 @@ export struct HomePage {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(Theme.surfaceAlt)
+    .backgroundColor(Theme.bgLayer2)
   }
 
   /** 抽屉里的一行工具入口 */
@@ -986,22 +986,22 @@ export struct HomePage {
     Row() {
       SymbolGlyph(icon)
         .fontSize(Theme.iconSizeSm)
-        .fontColor([Theme.iconDim])
+        .fontColor([Theme.menuIcon])
         .margin({ right: Theme.gap })
       Text(label)
         .fontSize(Theme.fontBody)
-        .fontColor(Theme.text)
+        .fontColor(Theme.labelPrimary)
         .layoutWeight(1)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
       SymbolGlyph(Icons.chevronRight)
         .fontSize(Theme.iconSizeSm)
-        .fontColor([Theme.textFaint])
+        .fontColor([Theme.labelTertiary])
     }
     .width('100%')
     .constraintSize({ minHeight: Theme.touchTarget })
     .alignItems(VerticalAlign.Center)
-    .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+    .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
     .onClick(() => {
       this.closeDrawer();
       action();
@@ -1017,18 +1017,18 @@ export struct HomePage {
           Circle()
             .width(6)
             .height(6)
-            .fill(Theme.accent)
+            .fill(Theme.brandPrimary)
             .margin({ right: Theme.gapXs })
         }
         Text(row.title.length > 0 ? row.title : '未命名会话')
           .fontSize(Theme.fontSmall)
-          .fontColor(Theme.text)
+          .fontColor(Theme.labelPrimary)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .layoutWeight(1)
         Text(relativeTime(row.previewAt > 0 ? row.previewAt : row.updatedAt, this.nowMs))
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.textFaint)
+          .fontColor(Theme.labelTertiary)
           .margin({ left: Theme.gapSm })
       }
       .width('100%')
@@ -1037,7 +1037,7 @@ export struct HomePage {
       if (row.previewText.length > 0) {
         Text(row.previewText)
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.textDim)
+          .fontColor(Theme.labelSecondary)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .width('100%')
@@ -1047,7 +1047,7 @@ export struct HomePage {
     .width('100%')
     .constraintSize({ minHeight: 56 })
     .justifyContent(FlexAlign.Center)
-    .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+    .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
     .onClick(() => {
       this.closeDrawer();
       this.openChat(row.sessionId);
@@ -1060,15 +1060,15 @@ export struct HomePage {
     Column() {
       Text('改会话名')
         .fontSize(Theme.fontTitle)
-        .fontColor(Theme.text)
+        .fontColor(Theme.labelPrimary)
         .fontWeight(FontWeight.Medium)
       TextInput({ text: this.renameInput, placeholder: '新的标题' })
         .height(44)
         .margin({ top: Theme.gap })
-        .backgroundColor(Theme.surfaceHi)
-        .fontColor(Theme.text)
-        .placeholderColor(Theme.textFaint)
-        .borderRadius(Theme.radiusSm)
+        .backgroundColor(Theme.bgLayer3)
+        .fontColor(Theme.labelPrimary)
+        .placeholderColor(Theme.labelTertiary)
+        .borderRadius(Theme.radiusMd)
         .onChange((value: string) => {
           this.renameInput = value;
         })
@@ -1076,16 +1076,16 @@ export struct HomePage {
         Button('取消')
           .layoutWeight(1)
           .type(ButtonType.Capsule)
-          .backgroundColor(Theme.surfaceHi)
-          .fontColor(Theme.textDim)
+          .backgroundColor(Theme.bgLayer3)
+          .fontColor(Theme.labelSecondary)
           .onClick(() => {
             this.closeSheet();
           })
         Button(this.busyAction ? '保存中…' : '保存')
           .layoutWeight(1)
           .type(ButtonType.Capsule)
-          .backgroundColor(Theme.accent)
-          .fontColor(Theme.accentText)
+          .backgroundColor(Theme.brandPrimary)
+          .fontColor(Theme.labelOnColor)
           .margin({ left: Theme.gapSm })
           .enabled(!this.busyAction)
           .onClick(() => {
@@ -1106,19 +1106,19 @@ export struct HomePage {
       Column() {
         Text('新建会话')
           .fontSize(Theme.fontTitle)
-          .fontColor(Theme.text)
+          .fontColor(Theme.labelPrimary)
           .fontWeight(FontWeight.Medium)
         Text('填写电脑上的绝对路径（cwd），会话会在这个目录下创建。默认填最近一次会话的目录。')
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.textDim)
+          .fontColor(Theme.labelSecondary)
           .margin({ top: Theme.gapSm })
         TextInput({ text: this.cwdInput, placeholder: 'G:\\repo' })
           .height(44)
           .margin({ top: Theme.gap })
-          .backgroundColor(Theme.surfaceHi)
-          .fontColor(Theme.text)
-          .placeholderColor(Theme.textFaint)
-          .borderRadius(Theme.radiusSm)
+          .backgroundColor(Theme.bgLayer3)
+          .fontColor(Theme.labelPrimary)
+          .placeholderColor(Theme.labelTertiary)
+          .borderRadius(Theme.radiusMd)
           .onChange((value: string) => {
             this.cwdInput = value;
           })
@@ -1126,16 +1126,16 @@ export struct HomePage {
           Button('取消')
             .layoutWeight(1)
             .type(ButtonType.Capsule)
-            .backgroundColor(Theme.surfaceHi)
-            .fontColor(Theme.textDim)
+            .backgroundColor(Theme.bgLayer3)
+            .fontColor(Theme.labelSecondary)
             .onClick(() => {
               this.closeSheet();
             })
           Button(this.creating ? '创建中…' : '创建')
             .layoutWeight(1)
             .type(ButtonType.Capsule)
-            .backgroundColor(Theme.accent)
-            .fontColor(Theme.accentText)
+            .backgroundColor(Theme.brandPrimary)
+            .fontColor(Theme.labelOnColor)
             .margin({ left: Theme.gapSm })
             .enabled(!this.creating)
             .onClick(() => {
@@ -1160,7 +1160,7 @@ export struct HomePage {
       Column()
         .width('100%')
         .height('100%')
-        .backgroundColor(Theme.bg)
+        .backgroundColor(Theme.bgBase)
         .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
 
       Column() {
@@ -1169,7 +1169,7 @@ export struct HomePage {
         if (this.error.length > 0) {
           Text(this.error)
             .fontSize(Theme.fontTiny)
-            .fontColor(Theme.danger)
+            .fontColor(Theme.stateErrorPrimary)
             .maxLines(2)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .width('100%')
@@ -1193,7 +1193,7 @@ export struct HomePage {
         Column()
           .width('100%')
           .height('100%')
-          .backgroundColor(Theme.scrimStrong)
+          .backgroundColor(Theme.bgMask3)
           .onClick(() => {
             this.closeDrawer();
           })
@@ -1214,13 +1214,13 @@ export struct HomePage {
       }
       .width('100%')
       .height('100%')
-      .backgroundColor(Theme.bg)
+      .backgroundColor(Theme.bgBase)
       // 一个页面根容器只挂一个 bindSheet，内容由 sheetKind 分发。
       .bindSheet($$this.sheetOpen, this.sheetContent(), {
         height: SheetSize.FIT_CONTENT,
         dragBar: true,
         showClose: false,
-        backgroundColor: Theme.surface,
+        backgroundColor: Theme.bgLayer1,
         keyboardAvoidMode: SheetKeyboardAvoidMode.RESIZE_ONLY,
         onDisappear: () => {
           this.closeSheet();
@@ -1234,12 +1234,12 @@ export struct HomePage {
     .maxSideBarWidth(320)
     .autoHide(false)
     .showControlButton(false)
-    .divider({ strokeWidth: 0.5, color: Theme.divider })
+    .divider({ strokeWidth: 0.5, color: Theme.borderL2 })
     .onChange((value: boolean) => {
       this.drawerOpen = value;
     })
     .width('100%')
     .height('100%')
-    .backgroundColor(Theme.bg)
+    .backgroundColor(Theme.bgBase)
   }
 }

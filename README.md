@@ -193,19 +193,23 @@ node "D:/app/DevEco Studio/tools/hvigor/bin/hvigorw.js" \
 
 ## 7. 界面与鸿蒙设计规范
 
-界面按 HarmonyOS Design 重做过两轮。**第一轮**：颜色全部走资源（跟随系统深浅色）、弹层全部交给系统半模态、
+界面按 HarmonyOS Design 重做过四轮。**第一轮**：颜色全部走资源（跟随系统深浅色）、弹层全部交给系统半模态、
 分段控件用系统 `Tabs`。**第二轮**：图标全部换成系统符号（`SymbolGlyph` + `sys.symbol.*`）、字号收成一套
-偏小的梯度、颜色对比度按 WCAG 逐对校验、每个页面的背景层统一铺满安全区。落地写法与自查清单在
+偏小的梯度、颜色对比度按 WCAG 逐对校验、每个页面的背景层统一铺满安全区。**第三轮**：照安卓客户端的交互
+手法补跟手抽屉、扇形菜单、骨架屏、提示栈（见本节「照安卓版的交互手法」）。**第四轮**：颜色令牌改名成
+DSH 前端的语义键名（`labelPrimary` / `bgLayer1` / `borderL2` / `stateWarnPrimary` …），对着 DSH 的
+`design-platform.css` 能一行对一行。落地写法与自查清单在
 [`docs/harmony-ui-conventions.md`](docs/harmony-ui-conventions.md)，官方条文、数值与抓取来源在
 [`docs/harmony-design-checklist.md`](docs/harmony-design-checklist.md)。
 
 | 规范点 | 之前 | 现在 |
 | --- | --- | --- |
-| 颜色 | 8 个文件共 27 处硬编码 `#RRGGBB` | 全部 `$r('app.color.dsh_*')`；`resources/base` 与 `resources/dark` 两份 `color.json` 一一对应，系统切深浅色时资源框架自动替换 |
+| 颜色 | 8 个文件共 27 处硬编码 `#RRGGBB` | 全部 `$r('app.color.dsw_*')`；`resources/base` 与 `resources/dark` 两份 `color.json` 一一对应（各 26 个 `dsw_*`），系统切深浅色时资源框架自动替换 |
+| 令牌命名 | 自拟的 `Theme.text` / `surface` / `accent` / `radiusSm` | 照搬 DSH 语义层：`labelPrimary/secondary/tertiary`、`bgBase/bgLayer1..3`、`borderL2/L4`、`brandPrimary`、`stateXxxPrimary/Tertiary`、`markdownCodeBlock/InlineCode`、`menuIcon`，产品特定项进 `Specific.sidebarFill` / `Specific.bubble`；圆角按 `--dsw-radius-*` 改 `radiusSm/Md/Lg/Xl`，动效按 `--ds-transition-duration-*` 改 100/200/300ms |
 | 深浅色 | 启动即钉死深色 | `common/Appearance.ets` 默认跟随系统，设置页「外观」可切**跟随系统 / 浅色 / 深色**，偏好存 preferences，系统栏颜色跟着主题变 |
 | 图标 | 27 个 Unicode 字形（`Text('←')`、`Text('✕')`、`Text('📁')`…）与 `Text('●')` 状态点 | 59 处 `SymbolGlyph(Icons.*)`，符号名集中在 `common/Icons.ets`，**逐个在 SDK 符号表（4042 个）里核对过**；状态点改成 `Circle()` 形状；只剩纯文本分隔符（`—`、`·`）与文案里的方向语义（`↑2 ↓1`）保留为文字 |
-| 字号 | 11fp 起、取值随意，另有 20 处写死数字 | 六档令牌 `fontTiny 12 / fontSmall 13 / fontBody 14 / fontTitle 16 / fontLarge 18 / fontH2 20`（正文 14fp，官方最小 12fp），裸数字 0 处，长文本统一 `maxLines` + 省略号 |
-| 对比度 | 次要文字与状态色部分低于 4.5:1 | 28 个令牌 × 54 对全部 ≥ 4.5:1，最低一对 4.55（`scripts/check-contrast.cjs` 可复算） |
+| 字号 | 11fp 起、取值随意，另有 20 处写死数字 | 七档令牌 `fontMicro 10 / fontTiny 11 / fontSmall 12 / fontBody 14 / fontTitle 15 / fontLarge 17 / fontH2 19`（对齐 DSH 前端实测层级：行标题 14 / 副标题 12 / 行内时间 10），裸数字 0 处，长文本统一 `maxLines` + 省略号 |
+| 对比度 | 次要文字与状态色部分低于 4.5:1 | 26 个令牌 × 103 对全部 ≥ 4.5:1，最低一对浅 4.69 / 深 6.75（`scripts/check-contrast.cjs` 可复算） |
 | 弹层 | 19 处自绘 `Stack` 底对齐 + `#B3000000` 遮罩，无进出场动画 | 8 处 `bindSheet`（系统给遮罩、转场与下滑关闭）；确认框用 `getUIContext().showAlertDialog` |
 | 分段/标签 | 自绘 `Row` + `@State` | 3 处 `Tabs` + `SubTabBarStyle`：Git（变更/分支/历史）、模型（可用模型/渠道）、定时任务（全部/本会话） |
 | 安全区 | 只有文件页 `expandSafeArea` | 11 个页面统一「`Stack` + 背景层 `.expandSafeArea([SYSTEM], [TOP, BOTTOM])`」：背景铺满到状态栏/导航栏，内容保持默认避让 |
@@ -224,7 +228,8 @@ grep -rn 'SymbolGlyph' entry/src/main/ets --include=*.ets | wc -l           # 60
 grep -rc 'bindSheet(' entry/src/main/ets --include=*.ets | awk -F: '{s+=$2} END {print s}'   # 8
 grep -rc 'stateStyles' entry/src/main/ets --include=*.ets | awk -F: '{s+=$2} END {print s}'  # 132
 grep -rc 'expandSafeArea' entry/src/main/ets/pages --include=*.ets | grep -c ':1$'           # 11：每个页面恰好一处
-node scripts/check-contrast.cjs                                             # 54 对全部 ≥ 4.5:1
+node scripts/check-contrast.cjs                                             # 26 令牌 / 103 对全部 ≥ 4.5:1
+grep -rc 'app\.color\.dsw_' entry/src/main/ets/common/Theme.ets --include=*.ets   # 25：颜色全部走 dsw_* 资源
 ```
 
 **还没做的（如实列）**
@@ -285,6 +290,33 @@ node scripts/check-contrast.cjs                                             # 54
 **实测坑（写进代码注释了）**：模拟器 density=4，`EDGE_RAIL` 是 vp、命中区是 px，
 所以 96vp 会盖住对话框左侧的模型 chip（点 chip 变成开抽屉）——现在是 20vp；
 另外 x<40px 的横向滑动会先被系统左边缘返回手势吃掉，自动化测试从 x≈70px 起拖才稳。
+
+### 令牌键名照搬 DSH（第四轮）
+
+安卓客户端之所以"看着像 DSH"，取证发现最直接的一条是**它连键名都照搬**（bundle 里能直接搜到
+`labelPrimary` / `labelSecondary` / `bgBase` / `bgLayer1` / `borderL1` / `sidebarFill` 这些键）。
+本仓库现在也这么做：`Theme` 的每个字段都能在 DSH 的 `design-platform.css` 里找到同名语义层。
+
+| DSH CSS 变量 | 本仓库资源 | `Theme` 字段 |
+| --- | --- | --- |
+| `--dsw-alias-label-primary/-secondary/-tertiary` | `dsw_alias_label_primary` … | `labelPrimary` / `labelSecondary` / `labelTertiary` |
+| `--dsw-alias-label-on-color` | `dsw_alias_label_on_color` | `labelOnColor` |
+| `--dsw-alias-bg-base` / `bg-layer-1/2/3` | `dsw_alias_bg_base` / `dsw_alias_bg_layer_1` … | `bgBase` / `bgLayer1` / `bgLayer2` / `bgLayer3` |
+| `--dsw-alias-bg-mask-1/-3` | `dsw_alias_bg_mask_1/3` | `bgMask1` / `bgMask3` |
+| `--dsw-alias-border-l2/-l4` | `dsw_alias_border_l2/l4` | `borderL2` / `borderL4` |
+| `--dsw-alias-brand-primary` | `dsw_alias_brand_primary` | `brandPrimary` |
+| `--dsw-alias-state-success/-warn/-error` + `-tertiary` | `dsw_alias_state_*_primary/tertiary` | `stateSuccessPrimary` 等 |
+| `--dsw-alias-markdown-code-block` / `-inline-code` | `dsw_alias_markdown_code_block/inline_code` | `markdownCodeBlock` / `markdownInlineCode` |
+| `--dsw-specific-sidebar-fill` / `--dsw-specific-bubble` | `dsw_specific_sidebar_fill/bubble` | `Specific.sidebarFill` / `Specific.bubble` |
+| `--dsw-radius-sm/md/lg/xl/panel` | —（TS 常量） | `radiusSm 8` / `radiusMd 12` / `radiusLg 16` / `radiusXl 20` / `radiusPanel 28` |
+| `--ds-transition-duration-fast/-/-slow` | —（TS 常量） | `motionFast 100` / `motionBase 200` / `motionSlow 300` |
+
+两条换值的取舍（都写进 `docs/验证记录.md`）：
+
+- DSH 的 `--dsw-alias-brand-primary` 是**近黑**、蓝色挂在 `--dsw-alias-state-business-primary`；本工程把
+  `brandPrimary` 保留为品牌蓝（鸿蒙系统色系 #0A59F7 浅 / #6694FF 深），否则主要按钮会变成纯黑块。
+- HarmonyOS 颜色资源名只允许标识符，所以 `label-primary` 只能落成 `dsw_alias_label_primary`，
+  `--dsw-` 前缀进不了资源名；这也是唯一一处与 DSH 拼写不同的地方。
 
 ## 8. 与安卓版的差异
 

@@ -429,7 +429,7 @@ export struct FilesPage {
     Row() {
       SymbolGlyph(Icons.back)
         .fontSize(Theme.iconSize)
-        .fontColor([Theme.text])
+        .fontColor([Theme.labelPrimary])
         .width(Theme.touchTarget)
         .height(Theme.touchTarget)
         .accessibilityText('返回')
@@ -440,13 +440,13 @@ export struct FilesPage {
       Column() {
         Text(baseName(this.path).length > 0 ? baseName(this.path) : '根目录')
           .fontSize(Theme.fontTitle)
-          .fontColor(Theme.text)
+          .fontColor(Theme.labelPrimary)
           .fontWeight(FontWeight.Medium)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
         Text(this.path.length > 0 ? this.path : '电脑主目录')
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.textFaint)
+          .fontColor(Theme.labelTertiary)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
       }
@@ -456,7 +456,7 @@ export struct FilesPage {
 
       SymbolGlyph(Icons.add)
         .fontSize(Theme.iconSize)
-        .fontColor([Theme.accent])
+        .fontColor([Theme.brandPrimary])
         .width(Theme.touchTarget)
         .height(Theme.touchTarget)
         .accessibilityText('新建文件')
@@ -466,7 +466,7 @@ export struct FilesPage {
         })
       SymbolGlyph(Icons.upload)
         .fontSize(Theme.iconSize)
-        .fontColor([Theme.accent])
+        .fontColor([Theme.brandPrimary])
         .width(Theme.touchTarget)
         .height(Theme.touchTarget)
         .accessibilityText('上传文件到电脑')
@@ -476,7 +476,7 @@ export struct FilesPage {
         })
       SymbolGlyph(Icons.refresh)
         .fontSize(Theme.iconSize)
-        .fontColor([Theme.textDim])
+        .fontColor([Theme.labelSecondary])
         .width(Theme.touchTarget)
         .height(Theme.touchTarget)
         .accessibilityText('刷新目录')
@@ -496,30 +496,30 @@ export struct FilesPage {
     Row() {
       Text('根目录')
         .fontSize(Theme.fontTiny)
-        .fontColor(Theme.accent)
+        .fontColor(Theme.brandPrimary)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .constraintSize({ minHeight: Theme.touchTarget })
         .padding({ left: Theme.gapSm, right: Theme.gapSm })
-        .backgroundColor(Theme.surfaceHi)
-        .borderRadius(Theme.radiusSm)
+        .backgroundColor(Theme.bgLayer3)
+        .borderRadius(Theme.radiusMd)
         .margin({ right: 6 })
-        .stateStyles({ pressed: { .backgroundColor(Theme.surfaceAlt) } })
+        .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer2) } })
         .onClick(() => {
           this.load('', false);
         })
       ForEach(this.crumbs, (crumb: DirCrumb) => {
         Text(crumb.name.length > 0 ? crumb.name : crumb.path)
           .fontSize(Theme.fontTiny)
-          .fontColor(crumb.path === this.path ? Theme.text : Theme.textDim)
+          .fontColor(crumb.path === this.path ? Theme.labelPrimary : Theme.labelSecondary)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .constraintSize({ minHeight: Theme.touchTarget })
           .padding({ left: Theme.gapSm, right: Theme.gapSm })
-          .backgroundColor(Theme.surfaceHi)
-          .borderRadius(Theme.radiusSm)
+          .backgroundColor(Theme.bgLayer3)
+          .borderRadius(Theme.radiusMd)
           .margin({ right: 6 })
-          .stateStyles({ pressed: { .backgroundColor(Theme.surfaceAlt) } })
+          .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer2) } })
           .onClick(() => {
             this.goCrumb(crumb);
           })
@@ -535,7 +535,7 @@ export struct FilesPage {
     if (this.error.length > 0) {
       Text(this.error)
         .fontSize(Theme.fontSmall)
-        .fontColor(Theme.danger)
+        .fontColor(Theme.stateErrorPrimary)
         .width('100%')
         .padding({ left: Theme.gutter, right: Theme.gutter, bottom: 6 })
     }
@@ -543,7 +543,7 @@ export struct FilesPage {
       Row() {
         Text(this.uploadLabel)
           .fontSize(Theme.fontTiny)
-          .fontColor(this.error.length > 0 ? Theme.danger : Theme.success)
+          .fontColor(this.error.length > 0 ? Theme.stateErrorPrimary : Theme.stateSuccessPrimary)
           .layoutWeight(1)
           .maxLines(2)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -554,8 +554,8 @@ export struct FilesPage {
     if (this.uploading) {
       Progress({ value: this.progress, total: 100, type: ProgressType.Linear })
         .width('100%')
-        .color(Theme.accent)
-        .backgroundColor(Theme.surfaceHi)
+        .color(Theme.brandPrimary)
+        .backgroundColor(Theme.bgLayer3)
         .height(4)
         .accessibilityText(`上传进度 ${this.progress}%`)
     }
@@ -566,17 +566,17 @@ export struct FilesPage {
     Row() {
       SymbolGlyph(entry.isDir ? Icons.folder : Icons.file)
         .fontSize(Theme.iconSizeSm)
-        .fontColor([Theme.textDim])
+        .fontColor([Theme.labelSecondary])
         .margin({ right: Theme.gapSm })
       Column() {
         Text(entry.name)
           .fontSize(Theme.fontBody)
-          .fontColor(entry.hidden ? Theme.textFaint : Theme.text)
+          .fontColor(entry.hidden ? Theme.labelTertiary : Theme.labelPrimary)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
         Text(entry.isDir ? '文件夹' : formatSize(entry.size))
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.textFaint)
+          .fontColor(Theme.labelTertiary)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
       }
@@ -585,14 +585,14 @@ export struct FilesPage {
       if (entry.isDir) {
         SymbolGlyph(Icons.chevronRight)
           .fontSize(Theme.iconSizeSm)
-          .fontColor([Theme.textFaint])
+          .fontColor([Theme.labelTertiary])
       }
     }
     .width('100%')
     .constraintSize({ minHeight: Theme.rowHeight })
     .padding({ left: Theme.gutter, right: Theme.gutter, top: 10, bottom: 10 })
     .alignItems(VerticalAlign.Center)
-    .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+    .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
     .onClick(() => {
       this.onEntry(entry);
     })
@@ -611,10 +611,10 @@ export struct FilesPage {
         LoadingProgress()
           .width(40)
           .height(40)
-          .color(Theme.accent)
+          .color(Theme.brandPrimary)
         Text('读取目录…')
           .fontSize(Theme.fontSmall)
-          .fontColor(Theme.textDim)
+          .fontColor(Theme.labelSecondary)
           .margin({ top: 10 })
       }
       .width('100%')
@@ -624,24 +624,24 @@ export struct FilesPage {
       Column() {
         Text('这个文件夹是空的')
           .fontSize(Theme.fontBody)
-          .fontColor(Theme.textDim)
+          .fontColor(Theme.labelSecondary)
         Text('文件都在你配对的电脑上：去那边的这个目录新建或放入文件，再回来刷新。')
           .fontSize(Theme.fontSmall)
-          .fontColor(Theme.textFaint)
+          .fontColor(Theme.labelTertiary)
           .textAlign(TextAlign.Center)
           .maxLines(2)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .padding({ left: Theme.gutter, right: Theme.gutter, top: Theme.gapSm })
         Text('刷新目录')
           .fontSize(Theme.fontBody)
-          .fontColor(Theme.accent)
+          .fontColor(Theme.brandPrimary)
           .textAlign(TextAlign.Center)
           .constraintSize({ minHeight: Theme.touchTarget })
           .padding({ left: Theme.gapLg, right: Theme.gapLg })
           .margin({ top: Theme.gap })
-          .borderRadius(Theme.radiusSm)
-          .backgroundColor(Theme.surfaceHi)
-          .stateStyles({ pressed: { .backgroundColor(Theme.surfaceAlt) } })
+          .borderRadius(Theme.radiusMd)
+          .backgroundColor(Theme.bgLayer3)
+          .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer2) } })
           .onClick(() => {
             this.refresh();
           })
@@ -656,17 +656,17 @@ export struct FilesPage {
             Row() {
               SymbolGlyph(Icons.undo)
                 .fontSize(Theme.iconSizeSm)
-                .fontColor([Theme.accent])
+                .fontColor([Theme.brandPrimary])
               Text('返回上一级')
                 .fontSize(Theme.fontSmall)
-                .fontColor(Theme.accent)
+                .fontColor(Theme.brandPrimary)
                 .margin({ left: Theme.gapXs })
             }
             .width('100%')
             .constraintSize({ minHeight: Theme.rowHeight })
             .padding({ left: Theme.gutter, right: Theme.gutter })
             .alignItems(VerticalAlign.Center)
-            .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+            .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
             .onClick(() => {
               this.goUp();
             })
@@ -681,7 +681,7 @@ export struct FilesPage {
           ListItem() {
             Text('这个目录太大了，宿主只回了前一部分')
               .fontSize(Theme.fontTiny)
-              .fontColor(Theme.warn)
+              .fontColor(Theme.stateWarnPrimary)
               .width('100%')
               .padding({ left: Theme.gutter, top: 12, bottom: 12 })
           }
@@ -689,7 +689,7 @@ export struct FilesPage {
       }
       .width('100%')
       .layoutWeight(1)
-      .divider({ strokeWidth: 0.5, color: Theme.divider })
+      .divider({ strokeWidth: 0.5, color: Theme.borderL2 })
       .edgeEffect(EdgeEffect.Spring)
     }
   }
@@ -701,14 +701,14 @@ export struct FilesPage {
       Row() {
         Text(this.menuName)
           .fontSize(Theme.fontTitle)
-          .fontColor(Theme.text)
+          .fontColor(Theme.labelPrimary)
           .fontWeight(FontWeight.Medium)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .layoutWeight(1)
         SymbolGlyph(Icons.close)
           .fontSize(Theme.iconSize)
-          .fontColor([Theme.textDim])
+          .fontColor([Theme.labelSecondary])
           .width(Theme.touchTarget)
           .height(Theme.touchTarget)
           .accessibilityText('关闭')
@@ -723,10 +723,10 @@ export struct FilesPage {
       Row() {
         Text('查看')
           .fontSize(Theme.fontBody)
-          .fontColor(Theme.accent)
+          .fontColor(Theme.brandPrimary)
           .constraintSize({ minHeight: Theme.touchTarget })
           .padding({ right: Theme.gapLg })
-          .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+          .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
           .onClick(() => {
             this.openViewer({
               name: this.menuName, path: this.menuPath, isDir: false,
@@ -735,19 +735,19 @@ export struct FilesPage {
           })
         Text('重命名')
           .fontSize(Theme.fontBody)
-          .fontColor(Theme.text)
+          .fontColor(Theme.labelPrimary)
           .constraintSize({ minHeight: Theme.touchTarget })
           .padding({ right: Theme.gapLg })
-          .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+          .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
           .onClick(() => {
             this.openRename();
           })
         Blank()
         Text('删除')
           .fontSize(Theme.fontBody)
-          .fontColor(Theme.danger)
+          .fontColor(Theme.stateErrorPrimary)
           .constraintSize({ minHeight: Theme.touchTarget })
-          .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+          .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
           .onClick(() => {
             this.doDelete();
           })
@@ -768,14 +768,14 @@ export struct FilesPage {
         Row() {
           Text(this.viewName)
             .fontSize(Theme.fontBody)
-            .fontColor(Theme.text)
+            .fontColor(Theme.labelPrimary)
             .fontWeight(FontWeight.Medium)
             .layoutWeight(1)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
           SymbolGlyph(Icons.close)
             .fontSize(Theme.iconSize)
-            .fontColor([Theme.textDim])
+            .fontColor([Theme.labelSecondary])
             .width(Theme.touchTarget)
             .height(Theme.touchTarget)
             .accessibilityText('关闭查看')
@@ -790,7 +790,7 @@ export struct FilesPage {
 
         Text(this.viewNote)
           .fontSize(Theme.fontTiny)
-          .fontColor(this.viewText.length > 0 ? Theme.textFaint : Theme.warn)
+          .fontColor(this.viewText.length > 0 ? Theme.labelTertiary : Theme.stateWarnPrimary)
           .width('100%')
           .padding({ left: Theme.gutter, right: Theme.gutter, bottom: 8 })
           .maxLines(3)
@@ -798,12 +798,12 @@ export struct FilesPage {
         Scroll() {
           Text(this.viewText.length > 0 ? this.viewText : '（没有可显示的内容）')
             .fontSize(Theme.fontSmall)
-            .fontColor(Theme.codeText)
+            .fontColor(Theme.labelPrimary)
             .width('100%')
             .textAlign(TextAlign.Start)
             .padding(Theme.gutter)
-            .backgroundColor(Theme.codeBg)
-            .borderRadius(Theme.radiusSm)
+            .backgroundColor(Theme.markdownCodeBlock)
+            .borderRadius(Theme.radiusMd)
         }
         .layoutWeight(1)
         .width('100%')
@@ -813,7 +813,7 @@ export struct FilesPage {
       }
       .width('100%')
       .height('100%')
-      .backgroundColor(Theme.bg)
+      .backgroundColor(Theme.bgBase)
     }
   }
 
@@ -823,12 +823,12 @@ export struct FilesPage {
     Column() {
       Text(this.sheetKind === 'rename' ? '重命名' : '新建文件')
         .fontSize(Theme.fontTitle)
-        .fontColor(Theme.text)
+        .fontColor(Theme.labelPrimary)
         .fontWeight(FontWeight.Medium)
         .width('100%')
       Text(this.sheetKind === 'rename' ? '只填文件名，不能带路径。' : `在当前目录新建一个空文件：${baseName(this.path)}`)
         .fontSize(Theme.fontTiny)
-        .fontColor(Theme.textDim)
+        .fontColor(Theme.labelSecondary)
         .width('100%')
         .margin({ top: 6 })
         .maxLines(2)
@@ -837,10 +837,10 @@ export struct FilesPage {
         .width('100%')
         .height(44)
         .margin({ top: 12 })
-        .backgroundColor(Theme.surfaceSunken)
-        .fontColor(Theme.text)
-        .placeholderColor(Theme.textFaint)
-        .borderRadius(Theme.radiusSm)
+        .backgroundColor(Theme.markdownInlineCode)
+        .fontColor(Theme.labelPrimary)
+        .placeholderColor(Theme.labelTertiary)
+        .borderRadius(Theme.radiusMd)
         .onChange((value: string) => {
           this.inputName = value;
         })
@@ -848,22 +848,22 @@ export struct FilesPage {
         Blank()
         Text('取消')
           .fontSize(Theme.fontBody)
-          .fontColor(Theme.textDim)
+          .fontColor(Theme.labelSecondary)
           .textAlign(TextAlign.Center)
           .constraintSize({ minHeight: Theme.touchTarget })
           .padding({ left: Theme.gapLg, right: Theme.gapLg })
-          .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+          .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
           .onClick(() => {
             this.closeSheet();
           })
         Text(this.sheetKind === 'rename' ? '改名' : '创建')
           .fontSize(Theme.fontBody)
-          .fontColor(Theme.accentText)
+          .fontColor(Theme.labelOnColor)
           .textAlign(TextAlign.Center)
           .constraintSize({ minHeight: Theme.touchTarget })
           .padding({ left: Theme.gapLg, right: Theme.gapLg })
-          .backgroundColor(this.busy ? Theme.accentDim : Theme.accent)
-          .borderRadius(Theme.radiusSm)
+          .backgroundColor(this.busy ? Theme.stateBusinessTertiary : Theme.brandPrimary)
+          .borderRadius(Theme.radiusMd)
           .margin({ left: Theme.gapSm })
           .stateStyles({ pressed: { .opacity(0.7) } })
           .onClick(() => {
@@ -898,7 +898,7 @@ export struct FilesPage {
       Column()
         .width('100%')
         .height('100%')
-        .backgroundColor(Theme.bg)
+        .backgroundColor(Theme.bgBase)
         .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
 
       Column() {
@@ -909,19 +909,19 @@ export struct FilesPage {
       }
       .width('100%')
       .height('100%')
-      .backgroundColor(Theme.bg)
+      .backgroundColor(Theme.bgBase)
       .alignItems(HorizontalAlign.Start)
 
       this.viewerSheet()
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(Theme.bg)
+    .backgroundColor(Theme.bgBase)
     .bindSheet($$this.sheetOpen, this.sheetBody(), {
       height: SheetSize.FIT_CONTENT,
       dragBar: true,
       showClose: false,
-      backgroundColor: Theme.surface,
+      backgroundColor: Theme.bgLayer1,
       keyboardAvoidMode: SheetKeyboardAvoidMode.RESIZE_ONLY,
       onDisappear: () => {
         this.sheetOpen = false;

@@ -116,7 +116,7 @@ struct Index {
       .transition(slideTransition())
     }
     .hideTitleBar(true)
-    .backgroundColor(Theme.bg)
+    .backgroundColor(Theme.bgBase)
   }
 
   @Builder
@@ -125,16 +125,16 @@ struct Index {
       LoadingProgress()
         .width(36)
         .height(36)
-        .color(Theme.accent)
+        .color(Theme.brandPrimary)
       Text('正在读取已配对的电脑…')
         .fontSize(Theme.fontSmall)
-        .fontColor(Theme.textDim)
+        .fontColor(Theme.labelSecondary)
         .margin({ top: 12 })
     }
     .width('100%')
     .height('100%')
     .justifyContent(FlexAlign.Center)
-    .backgroundColor(Theme.bg)
+    .backgroundColor(Theme.bgBase)
   }
 
   build() {
@@ -150,7 +150,7 @@ struct Index {
       .mode(NavigationMode.Stack)
       .hideTitleBar(true)
       .navDestination(this.pageMap)
-      .backgroundColor(Theme.bg)
+      .backgroundColor(Theme.bgBase)
       .width('100%')
       .height('100%')
 

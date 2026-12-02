@@ -44,15 +44,15 @@ export struct LiveStepsBar {
 
   private stepStateColor(step: StepInfo): ResourceColor {
     if (step.state === 'running') {
-      return Theme.warn;
+      return Theme.stateWarnPrimary;
     }
     if (step.state === 'ok') {
-      return Theme.success;
+      return Theme.stateSuccessPrimary;
     }
     if (step.state === 'error') {
-      return Theme.danger;
+      return Theme.stateErrorPrimary;
     }
-    return Theme.textFaint;
+    return Theme.labelTertiary;
   }
 
   /** 一步的一行描述：name（工具）+ summary（宿主给的摘要），都没有就退化成 kind。 */
@@ -71,22 +71,22 @@ export struct LiveStepsBar {
         Circle()
           .width(8)
           .height(8)
-          .fill(Theme.textFaint)
+          .fill(Theme.labelTertiary)
         Text(this.label())
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.textDim)
+          .fontColor(Theme.labelSecondary)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .margin({ left: Theme.gapSm })
         Blank()
         SymbolGlyph(this.open ? Icons.chevronDown : Icons.chevronRight)
           .fontSize(Theme.iconSizeSm)
-          .fontColor([Theme.textFaint])
+          .fontColor([Theme.labelTertiary])
       }
       .width('100%')
       .padding({ left: Theme.gap, right: Theme.gap, top: Theme.gapSm, bottom: Theme.gapSm })
       .constraintSize({ minHeight: Theme.touchTarget })
-      .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+      .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
       .accessibilityText(this.open ? '收起思考步骤' : '展开思考步骤')
       .onClick(() => {
         animateTo({ duration: Theme.motionBase, curve: Curve.Friction }, () => {
@@ -105,7 +105,7 @@ export struct LiveStepsBar {
               .margin({ top: Theme.gapXs })
             Text(this.stepLine(step))
               .fontSize(Theme.fontTiny)
-              .fontColor(Theme.textDim)
+              .fontColor(Theme.labelSecondary)
               .maxLines(2)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
               .layoutWeight(1)
@@ -118,8 +118,8 @@ export struct LiveStepsBar {
       }
     }
     .width('100%')
-    .backgroundColor(Theme.surfaceAlt)
-    .borderRadius(Theme.radiusSm)
+    .backgroundColor(Theme.bgLayer2)
+    .borderRadius(Theme.radiusMd)
     .margin({ top: 6 })
   }
 }

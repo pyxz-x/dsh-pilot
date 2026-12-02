@@ -7,7 +7,7 @@
  *  - 单色符号跟随 `fontColor`，深浅色自动适配，不用两套图；
  *  - 尺寸统一 24vp（HarmonyOS 图标绘制区 22vp + 1vp 安全边），见 `Theme.iconSize`。
  *
- * 用法：`SymbolGlyph(Icons.back).fontSize(Theme.iconSize).fontColor(Theme.text)`
+ * 用法：`SymbolGlyph(Icons.back).fontSize(Theme.iconSize).fontColor(Theme.labelPrimary)`
  */
 export class Icons {
   // ---- 导航 / 通用操作 ----

@@ -35,34 +35,34 @@ function fmtTime(iso: string): string {
 
 function fileColor(status: string): ResourceColor {
   if (status === '?') {
-    return Theme.accent;
+    return Theme.brandPrimary;
   }
   if (status === 'U') {
-    return Theme.danger;
+    return Theme.stateErrorPrimary;
   }
   if (status === 'A') {
-    return Theme.success;
+    return Theme.stateSuccessPrimary;
   }
   if (status === 'D') {
-    return Theme.danger;
+    return Theme.stateErrorPrimary;
   }
   if (status === 'R') {
-    return Theme.warn;
+    return Theme.stateWarnPrimary;
   }
   if (status === 'M') {
-    return Theme.warn;
+    return Theme.stateWarnPrimary;
   }
-  return Theme.textDim;
+  return Theme.labelSecondary;
 }
 
 function kindColor(kind: string): ResourceColor {
   if (kind === 'add') {
-    return Theme.success;
+    return Theme.stateSuccessPrimary;
   }
   if (kind === 'del') {
-    return Theme.danger;
+    return Theme.stateErrorPrimary;
   }
-  return Theme.codeText;
+  return Theme.labelPrimary;
 }
 
 function kindSign(kind: string): string {
@@ -77,12 +77,12 @@ function kindSign(kind: string): string {
 
 function kindBg(kind: string): ResourceColor {
   if (kind === 'add') {
-    return Theme.successDim;
+    return Theme.stateSuccessTertiary;
   }
   if (kind === 'del') {
-    return Theme.dangerDim;
+    return Theme.stateErrorTertiary;
   }
-  return Theme.codeBg;
+  return Theme.markdownCodeBlock;
 }
 
 function lineNo(n: number): string {
@@ -514,13 +514,13 @@ export struct GitPage {
       alignment: DialogAlignment.Center,
       primaryButton: {
         value: '取消',
-        fontColor: Theme.textDim,
+        fontColor: Theme.labelSecondary,
         action: () => {
         }
       },
       secondaryButton: {
         value: '推送',
-        fontColor: Theme.accent,
+        fontColor: Theme.brandPrimary,
         action: () => {
           this.doPush();
         }
@@ -561,13 +561,13 @@ export struct GitPage {
       alignment: DialogAlignment.Center,
       primaryButton: {
         value: '取消',
-        fontColor: Theme.textDim,
+        fontColor: Theme.labelSecondary,
         action: () => {
         }
       },
       secondaryButton: {
         value: '切换',
-        fontColor: Theme.accent,
+        fontColor: Theme.brandPrimary,
         action: () => {
           this.doCheckout(name);
         }
@@ -696,7 +696,7 @@ export struct GitPage {
       Column()
         .width('100%')
         .height('100%')
-        .backgroundColor(Theme.bg)
+        .backgroundColor(Theme.bgBase)
         .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
 
       Column() {
@@ -705,17 +705,17 @@ export struct GitPage {
           Row() {
             Text(this.failure)
               .fontSize(Theme.fontSmall)
-              .fontColor(Theme.danger)
+              .fontColor(Theme.stateErrorPrimary)
               .layoutWeight(1)
               .maxLines(3)
             Text('重试')
               .fontSize(Theme.fontSmall)
-              .fontColor(Theme.accent)
+              .fontColor(Theme.brandPrimary)
               .height(Theme.touchTarget)
               .textAlign(TextAlign.Center)
               .padding({ left: 10, right: 10 })
               .accessibilityText('重试')
-              .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+              .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
               .onClick(() => {
                 this.failure = '';
                 this.refreshAll();
@@ -723,29 +723,29 @@ export struct GitPage {
           }
           .width('100%')
           .padding({ left: Theme.gutter, right: Theme.gutter, top: 8, bottom: 8 })
-          .backgroundColor(Theme.dangerDim)
+          .backgroundColor(Theme.stateErrorTertiary)
         }
         if (!this.ready) {
           Column() {
-            LoadingProgress().width(34).height(34).color(Theme.accent)
-            Text('正在读取仓库…').fontSize(Theme.fontSmall).fontColor(Theme.textDim).margin({ top: 10 })
+            LoadingProgress().width(34).height(34).color(Theme.brandPrimary)
+            Text('正在读取仓库…').fontSize(Theme.fontSmall).fontColor(Theme.labelSecondary).margin({ top: 10 })
           }
           .layoutWeight(1)
           .width('100%')
           .justifyContent(FlexAlign.Center)
         } else if (this.workspaces.length === 0) {
           Column() {
-            Text('没有可用的 git 仓库').fontSize(Theme.fontBody).fontColor(Theme.textDim)
-            Text('在电脑上把项目目录加进工作区后，回到这里点下面的按钮重新加载。').fontSize(Theme.fontSmall).fontColor(Theme.textFaint).margin({ top: 8 })
+            Text('没有可用的 git 仓库').fontSize(Theme.fontBody).fontColor(Theme.labelSecondary)
+            Text('在电脑上把项目目录加进工作区后，回到这里点下面的按钮重新加载。').fontSize(Theme.fontSmall).fontColor(Theme.labelTertiary).margin({ top: 8 })
             Text('重新加载')
               .fontSize(Theme.fontSmall)
-              .fontColor(Theme.accent)
+              .fontColor(Theme.brandPrimary)
               .height(Theme.touchTarget)
               .textAlign(TextAlign.Center)
               .padding({ left: 16, right: 16 })
               .margin({ top: 12 })
               .accessibilityText('重新加载')
-              .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+              .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
               .onClick(() => {
                 this.refreshAll();
               })
@@ -810,7 +810,7 @@ export struct GitPage {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(Theme.bg)
+    .backgroundColor(Theme.bgBase)
   }
 
   @Builder
@@ -818,7 +818,7 @@ export struct GitPage {
     Row() {
       SymbolGlyph(Icons.back)
         .fontSize(Theme.iconSize)
-        .fontColor([Theme.text])
+        .fontColor([Theme.labelPrimary])
         .width(Theme.touchTarget)
         .height(Theme.touchTarget)
         .accessibilityText('返回')
@@ -829,19 +829,19 @@ export struct GitPage {
       Text('Git')
         .fontSize(Theme.fontTitle)
         .fontWeight(FontWeight.Medium)
-        .fontColor(Theme.text)
+        .fontColor(Theme.labelPrimary)
         .layoutWeight(1)
       if (this.busy.length > 0 || this.pushing || this.checkingOut) {
-        LoadingProgress().width(20).height(20).color(Theme.accent).margin({ right: 6 })
+        LoadingProgress().width(20).height(20).color(Theme.brandPrimary).margin({ right: 6 })
       }
       Text('刷新')
         .fontSize(Theme.fontSmall)
-        .fontColor(Theme.accent)
+        .fontColor(Theme.brandPrimary)
         .height(Theme.touchTarget)
         .textAlign(TextAlign.Center)
         .padding({ left: 10, right: 10 })
         .accessibilityText('刷新')
-        .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+        .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
         .onClick(() => {
           this.refreshAll();
         })
@@ -861,12 +861,12 @@ export struct GitPage {
             ForEach(this.workspaces, (w: GitWorkspace, i: number) => {
               Text(w.title.length > 0 ? w.title : w.path)
                 .fontSize(Theme.fontTiny)
-                .fontColor(i === this.wsIndex ? Theme.accentText : Theme.textDim)
-                .backgroundColor(i === this.wsIndex ? Theme.accent : Theme.surfaceAlt)
-                .borderRadius(Theme.radiusSm)
+                .fontColor(i === this.wsIndex ? Theme.labelOnColor : Theme.labelSecondary)
+                .backgroundColor(i === this.wsIndex ? Theme.brandPrimary : Theme.bgLayer2)
+                .borderRadius(Theme.radiusMd)
                 .padding({ left: 10, right: 10, top: 5, bottom: 5 })
                 .margin({ right: 6 })
-                .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+                .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
                 .onClick(() => {
                   if (i === this.wsIndex || this.busy.length > 0) {
                     return;
@@ -879,12 +879,12 @@ export struct GitPage {
             ForEach(this.repos, (r: GitRepoEntry, i: number) => {
               Text(r.relative.length > 0 ? r.relative : r.name)
                 .fontSize(Theme.fontTiny)
-                .fontColor(i === this.repoIndex ? Theme.accentText : Theme.textDim)
-                .backgroundColor(i === this.repoIndex ? Theme.accent : Theme.surfaceAlt)
-                .borderRadius(Theme.radiusSm)
+                .fontColor(i === this.repoIndex ? Theme.labelOnColor : Theme.labelSecondary)
+                .backgroundColor(i === this.repoIndex ? Theme.brandPrimary : Theme.bgLayer2)
+                .borderRadius(Theme.radiusMd)
                 .padding({ left: 10, right: 10, top: 5, bottom: 5 })
                 .margin({ right: 6 })
-                .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+                .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
                 .onClick(() => {
                   if (i === this.repoIndex || this.busy.length > 0) {
                     return;
@@ -913,42 +913,42 @@ export struct GitPage {
         Text(this.branchLabel())
           .fontSize(Theme.fontBody)
           .fontWeight(FontWeight.Medium)
-          .fontColor(this.repo.detached ? Theme.warn : Theme.text)
+          .fontColor(this.repo.detached ? Theme.stateWarnPrimary : Theme.labelPrimary)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .layoutWeight(1)
         Text(this.syncText())
           .fontSize(Theme.fontTiny)
-          .fontColor(this.repo.ahead > 0 || this.repo.behind > 0 ? Theme.warn : Theme.textFaint)
+          .fontColor(this.repo.ahead > 0 || this.repo.behind > 0 ? Theme.stateWarnPrimary : Theme.labelTertiary)
       }
       .width('100%')
 
       Text(this.repo.root.length > 0 ? this.repo.root : this.workspaces[this.wsIndex].path)
         .fontSize(Theme.fontTiny)
-        .fontColor(Theme.textFaint)
+        .fontColor(Theme.labelTertiary)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .width('100%')
         .margin({ top: 3 })
 
       Row() {
-        Text(`已暂存 ${this.status.staged.length}`).fontSize(Theme.fontTiny).fontColor(Theme.success)
-        Text('·').fontSize(Theme.fontTiny).fontColor(Theme.textFaint).margin({ left: 6, right: 6 })
-        Text(`未暂存 ${this.status.unstaged.length}`).fontSize(Theme.fontTiny).fontColor(Theme.warn)
-        Text('·').fontSize(Theme.fontTiny).fontColor(Theme.textFaint).margin({ left: 6, right: 6 })
-        Text(`未跟踪 ${this.status.untracked.length}`).fontSize(Theme.fontTiny).fontColor(Theme.accent)
+        Text(`已暂存 ${this.status.staged.length}`).fontSize(Theme.fontTiny).fontColor(Theme.stateSuccessPrimary)
+        Text('·').fontSize(Theme.fontTiny).fontColor(Theme.labelTertiary).margin({ left: 6, right: 6 })
+        Text(`未暂存 ${this.status.unstaged.length}`).fontSize(Theme.fontTiny).fontColor(Theme.stateWarnPrimary)
+        Text('·').fontSize(Theme.fontTiny).fontColor(Theme.labelTertiary).margin({ left: 6, right: 6 })
+        Text(`未跟踪 ${this.status.untracked.length}`).fontSize(Theme.fontTiny).fontColor(Theme.brandPrimary)
         if (this.status.conflicted.length > 0) {
-          Text('·').fontSize(Theme.fontTiny).fontColor(Theme.textFaint).margin({ left: 6, right: 6 })
-          Text(`冲突 ${this.status.conflicted.length}`).fontSize(Theme.fontTiny).fontColor(Theme.danger)
+          Text('·').fontSize(Theme.fontTiny).fontColor(Theme.labelTertiary).margin({ left: 6, right: 6 })
+          Text(`冲突 ${this.status.conflicted.length}`).fontSize(Theme.fontTiny).fontColor(Theme.stateErrorPrimary)
         }
         Blank()
         if (this.repo.upstream.length > 0) {
-          Text('推送').fontSize(Theme.fontTiny).fontColor(Theme.accent)
+          Text('推送').fontSize(Theme.fontTiny).fontColor(Theme.brandPrimary)
             .height(Theme.touchTarget)
             .textAlign(TextAlign.Center)
             .padding({ left: 10, right: 10 })
             .accessibilityText('推送分支')
-            .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+            .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
             .onClick(() => {
               this.askPush();
             })
@@ -959,15 +959,15 @@ export struct GitPage {
 
       Text(this.canText())
         .fontSize(Theme.fontTiny)
-        .fontColor(Theme.textFaint)
+        .fontColor(Theme.labelTertiary)
         .width('100%')
         .margin({ top: 6 })
     }
     .width('100%')
     .alignItems(HorizontalAlign.Start)
     .padding({ left: Theme.gutter, right: Theme.gutter, top: 8, bottom: 8 })
-    .backgroundColor(Theme.surface)
-    .borderRadius(Theme.radius)
+    .backgroundColor(Theme.bgLayer1)
+    .borderRadius(Theme.radiusLg)
     .margin({ left: Theme.gutter, right: Theme.gutter })
   }
 
@@ -981,7 +981,7 @@ export struct GitPage {
           Column() {
             Text('冲突文件（解决后再操作）')
               .fontSize(Theme.fontSmall)
-              .fontColor(Theme.danger)
+              .fontColor(Theme.stateErrorPrimary)
               .width('100%')
               .margin({ bottom: 4 })
             ForEach(this.status.conflicted, (f: GitFileEntry) => {
@@ -1000,21 +1000,21 @@ export struct GitPage {
           Column() {
             Text('工作区干净，没有待处理的改动')
               .fontSize(Theme.fontSmall)
-              .fontColor(Theme.textFaint)
+              .fontColor(Theme.labelTertiary)
             Text('改动会出现在这里：改完文件再回来暂存、提交。')
               .fontSize(Theme.fontTiny)
-              .fontColor(Theme.textFaint)
+              .fontColor(Theme.labelTertiary)
               .textAlign(TextAlign.Center)
               .margin({ top: 6 })
             Text('刷新状态')
               .fontSize(Theme.fontSmall)
-              .fontColor(Theme.accent)
+              .fontColor(Theme.brandPrimary)
               .height(Theme.touchTarget)
               .textAlign(TextAlign.Center)
               .padding({ left: 16, right: 16 })
               .margin({ top: 6 })
               .accessibilityText('刷新状态')
-              .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+              .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
               .onClick(() => {
                 this.refreshAll();
               })
@@ -1024,7 +1024,7 @@ export struct GitPage {
           .margin({ top: 36 })
         }
         if (this.acting.length > 0) {
-          Text('处理中…').fontSize(Theme.fontTiny).fontColor(Theme.textFaint).margin({ top: 8, left: Theme.gutter })
+          Text('处理中…').fontSize(Theme.fontTiny).fontColor(Theme.labelTertiary).margin({ top: 8, left: Theme.gutter })
         }
       }
       .width('100%')
@@ -1044,16 +1044,16 @@ export struct GitPage {
         Row() {
           Text(`${title} ${files.length}`)
             .fontSize(Theme.fontSmall)
-            .fontColor(Theme.textDim)
+            .fontColor(Theme.labelSecondary)
             .layoutWeight(1)
           Text(staged ? '全部取消暂存' : '全部暂存')
             .fontSize(Theme.fontTiny)
-            .fontColor(Theme.accent)
+            .fontColor(Theme.brandPrimary)
             .height(Theme.touchTarget)
             .textAlign(TextAlign.Center)
             .padding({ left: 10, right: 10 })
             .accessibilityText(staged ? '全部取消暂存' : '全部暂存')
-            .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+            .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
             .onClick(() => {
               if (staged) {
                 this.unstageAll();
@@ -1086,27 +1086,27 @@ export struct GitPage {
       Column() {
         Text(f.path)
           .fontSize(Theme.fontSmall)
-          .fontColor(Theme.text)
+          .fontColor(Theme.labelPrimary)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .width('100%')
         if (f.oldPath.length > 0) {
           Text(`← ${f.oldPath}`)
             .fontSize(Theme.fontTiny)
-            .fontColor(Theme.textFaint)
+            .fontColor(Theme.labelTertiary)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .width('100%')
         }
         Row() {
           if (f.additions > 0) {
-            Text(`+${f.additions}`).fontSize(Theme.fontTiny).fontColor(Theme.success)
+            Text(`+${f.additions}`).fontSize(Theme.fontTiny).fontColor(Theme.stateSuccessPrimary)
           }
           if (f.deletions > 0) {
-            Text(`-${f.deletions}`).fontSize(Theme.fontTiny).fontColor(Theme.danger).margin({ left: 6 })
+            Text(`-${f.deletions}`).fontSize(Theme.fontTiny).fontColor(Theme.stateErrorPrimary).margin({ left: 6 })
           }
           if (f.binary) {
-            Text('二进制').fontSize(Theme.fontTiny).fontColor(Theme.textFaint)
+            Text('二进制').fontSize(Theme.fontTiny).fontColor(Theme.labelTertiary)
           }
         }
         .width('100%')
@@ -1122,24 +1122,24 @@ export struct GitPage {
         if (staged) {
           Button('取消暂存')
             .fontSize(Theme.fontTiny)
-            .fontColor(Theme.textDim)
+            .fontColor(Theme.labelSecondary)
             .height(26)
             .padding({ left: 8, right: 8 })
-            .backgroundColor(Theme.surfaceHi)
+            .backgroundColor(Theme.bgLayer3)
             .accessibilityText('取消暂存')
-            .stateStyles({ pressed: { .backgroundColor(Theme.surfaceSunken) } })
+            .stateStyles({ pressed: { .backgroundColor(Theme.markdownInlineCode) } })
             .onClick(() => {
               this.unstageOne(f);
             })
         } else {
           Button('暂存')
             .fontSize(Theme.fontTiny)
-            .fontColor(Theme.accentText)
+            .fontColor(Theme.labelOnColor)
             .height(26)
             .padding({ left: 10, right: 10 })
-            .backgroundColor(Theme.accentDim)
+            .backgroundColor(Theme.stateBusinessTertiary)
             .accessibilityText('暂存')
-            .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+            .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
             .onClick(() => {
               this.stageOne(f);
             })
@@ -1149,7 +1149,7 @@ export struct GitPage {
     .width('100%')
     .constraintSize({ minHeight: Theme.rowHeight })
     .padding({ left: Theme.gutter, right: Theme.gutter, top: 6, bottom: 6 })
-    .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+    .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
     .onClick(() => {
       this.loadDiff(f.path, staged, '');
     })
@@ -1161,17 +1161,17 @@ export struct GitPage {
   CommitBar() {
     Column() {
       Row() {
-        Text('提交信息').fontSize(Theme.fontTiny).fontColor(Theme.textDim)
+        Text('提交信息').fontSize(Theme.fontTiny).fontColor(Theme.labelSecondary)
         Blank()
         Text(this.modelLabel())
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.textFaint)
+          .fontColor(Theme.labelTertiary)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .constraintSize({ maxWidth: '55%' })
           .height(Theme.touchTarget)
           .accessibilityText('切换模型')
-          .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+          .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
           .onClick(() => {
             this.cycleModel();
           })
@@ -1183,9 +1183,9 @@ export struct GitPage {
         .width('100%')
         .maxLength(MESSAGE_MAX)
         .fontSize(Theme.fontSmall)
-        .fontColor(Theme.text)
-        .backgroundColor(Theme.surfaceAlt)
-        .borderRadius(Theme.radiusSm)
+        .fontColor(Theme.labelPrimary)
+        .backgroundColor(Theme.bgLayer2)
+        .borderRadius(Theme.radiusMd)
         .padding(8)
         .margin({ top: 4 })
         .onChange((value: string) => {
@@ -1195,29 +1195,29 @@ export struct GitPage {
       Row() {
         Button(this.aiBusy ? '模型生成中…' : '让模型写')
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.accent)
+          .fontColor(Theme.brandPrimary)
           .height(30)
           .padding({ left: 10, right: 10 })
-          .backgroundColor(Theme.surfaceHi)
+          .backgroundColor(Theme.bgLayer3)
           .accessibilityText('让模型写提交信息')
-          .stateStyles({ pressed: { .backgroundColor(Theme.surfaceAlt) } })
+          .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer2) } })
           .enabled(!this.aiBusy && !this.committing)
           .onClick(() => {
             this.aiMessage();
           })
         Text(`${this.status.staged.length} 个已暂存`)
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.textFaint)
+          .fontColor(Theme.labelTertiary)
           .margin({ left: 8 })
         Blank()
         Button(this.committing ? '提交中…' : '提交')
           .fontSize(Theme.fontSmall)
-          .fontColor(Theme.accentText)
+          .fontColor(Theme.labelOnColor)
           .height(32)
           .padding({ left: 18, right: 18 })
-          .backgroundColor(Theme.accent)
+          .backgroundColor(Theme.brandPrimary)
           .accessibilityText('提交')
-          .stateStyles({ pressed: { .backgroundColor(Theme.accentDim) } })
+          .stateStyles({ pressed: { .backgroundColor(Theme.stateBusinessTertiary) } })
           .opacity(this.status.staged.length > 0 && this.message.trim().length > 0 && !this.committing ? 1 : 0.45)
           .enabled(this.status.staged.length > 0 && this.message.trim().length > 0 && !this.committing)
           .onClick(() => {
@@ -1229,8 +1229,8 @@ export struct GitPage {
     }
     .width('100%')
     .padding({ left: Theme.gutter, right: Theme.gutter, top: 6, bottom: 10 })
-    .backgroundColor(Theme.surface)
-    .border({ width: { top: 0.5 }, color: Theme.divider })
+    .backgroundColor(Theme.bgLayer1)
+    .border({ width: { top: 0.5 }, color: Theme.borderL2 })
   }
 
   /* ------------------------------ 分支 ------------------------------ */
@@ -1242,7 +1242,7 @@ export struct GitPage {
         if (this.branchDetached) {
           Text('当前是游离 HEAD，切到一个分支后才能继续')
             .fontSize(Theme.fontTiny)
-            .fontColor(Theme.warn)
+            .fontColor(Theme.stateWarnPrimary)
             .width('100%')
             .padding({ left: Theme.gutter, right: Theme.gutter, top: 8, bottom: 4 })
         }
@@ -1251,21 +1251,21 @@ export struct GitPage {
             Row() {
               Text(b.name)
                 .fontSize(Theme.fontSmall)
-                .fontColor(b.current ? Theme.accent : (b.remote ? Theme.textFaint : Theme.text))
+                .fontColor(b.current ? Theme.brandPrimary : (b.remote ? Theme.labelTertiary : Theme.labelPrimary))
                 .maxLines(1)
                 .textOverflow({ overflow: TextOverflow.Ellipsis })
                 .layoutWeight(1)
               if (b.current) {
                 Text('当前')
                   .fontSize(Theme.fontTiny)
-                  .fontColor(Theme.accent)
-                  .border({ width: 1, color: Theme.accentDim, radius: 4 })
+                  .fontColor(Theme.brandPrimary)
+                  .border({ width: 1, color: Theme.stateBusinessTertiary, radius: 4 })
                   .padding({ left: 5, right: 5, top: 1, bottom: 1 })
               } else if (b.remote) {
                 Text('远端')
                   .fontSize(Theme.fontTiny)
-                  .fontColor(Theme.textFaint)
-                  .border({ width: 1, color: Theme.divider, radius: 4 })
+                  .fontColor(Theme.labelTertiary)
+                  .border({ width: 1, color: Theme.borderL2, radius: 4 })
                   .padding({ left: 5, right: 5, top: 1, bottom: 1 })
               }
             }
@@ -1273,15 +1273,15 @@ export struct GitPage {
 
             Row() {
               if (b.lastCommitShort.length > 0) {
-                Text(b.lastCommitShort).fontSize(Theme.fontTiny).fontColor(Theme.textDim).fontFamily(MONO)
+                Text(b.lastCommitShort).fontSize(Theme.fontTiny).fontColor(Theme.labelSecondary).fontFamily(MONO)
               }
               if (b.lastCommitTime.length > 0) {
-                Text(fmtTime(b.lastCommitTime)).fontSize(Theme.fontTiny).fontColor(Theme.textFaint).margin({ left: 8 })
+                Text(fmtTime(b.lastCommitTime)).fontSize(Theme.fontTiny).fontColor(Theme.labelTertiary).margin({ left: 8 })
               }
               if (b.upstream.length > 0) {
                 Text(`→ ${b.upstream}`)
                   .fontSize(Theme.fontTiny)
-                  .fontColor(Theme.textFaint)
+                  .fontColor(Theme.labelTertiary)
                   .maxLines(1)
                   .textOverflow({ overflow: TextOverflow.Ellipsis })
                   .layoutWeight(1)
@@ -1289,7 +1289,7 @@ export struct GitPage {
               }
               Blank()
               if (b.ahead > 0 || b.behind > 0) {
-                Text(`↑${b.ahead} ↓${b.behind}`).fontSize(Theme.fontTiny).fontColor(Theme.warn)
+                Text(`↑${b.ahead} ↓${b.behind}`).fontSize(Theme.fontTiny).fontColor(Theme.stateWarnPrimary)
               }
             }
             .width('100%')
@@ -1299,7 +1299,7 @@ export struct GitPage {
           .alignItems(HorizontalAlign.Start)
           .constraintSize({ minHeight: Theme.rowHeight })
           .padding({ left: Theme.gutter, right: Theme.gutter, top: 9, bottom: 9 })
-          .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+          .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
           .onClick(() => {
             if (b.current || b.remote) {
               return;
@@ -1311,21 +1311,21 @@ export struct GitPage {
           Column() {
             Text('还没有分支')
               .fontSize(Theme.fontSmall)
-              .fontColor(Theme.textFaint)
+              .fontColor(Theme.labelTertiary)
             Text('本地和远端都没有分支；先在电脑上完成第一次提交，或换一个有提交的仓库。')
               .fontSize(Theme.fontTiny)
-              .fontColor(Theme.textFaint)
+              .fontColor(Theme.labelTertiary)
               .textAlign(TextAlign.Center)
               .margin({ top: 6 })
             Text('重新加载')
               .fontSize(Theme.fontSmall)
-              .fontColor(Theme.accent)
+              .fontColor(Theme.brandPrimary)
               .height(Theme.touchTarget)
               .textAlign(TextAlign.Center)
               .padding({ left: 16, right: 16 })
               .margin({ top: 6 })
               .accessibilityText('重新加载分支')
-              .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+              .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
               .onClick(() => {
                 this.refreshAll();
               })
@@ -1355,17 +1355,17 @@ export struct GitPage {
           Column() {
             Text(c.subject.length > 0 ? c.subject : '(无标题)')
               .fontSize(Theme.fontSmall)
-              .fontColor(Theme.text)
+              .fontColor(Theme.labelPrimary)
               .maxLines(2)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
               .width('100%')
             Row() {
-              Text(c.shortHash).fontSize(Theme.fontTiny).fontColor(Theme.accent).fontFamily(MONO)
-              Text(c.author).fontSize(Theme.fontTiny).fontColor(Theme.textDim).margin({ left: 8 })
+              Text(c.shortHash).fontSize(Theme.fontTiny).fontColor(Theme.brandPrimary).fontFamily(MONO)
+              Text(c.author).fontSize(Theme.fontTiny).fontColor(Theme.labelSecondary).margin({ left: 8 })
                 .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
-              Text(fmtTime(c.time)).fontSize(Theme.fontTiny).fontColor(Theme.textFaint)
-              Text(`+${c.additions}`).fontSize(Theme.fontTiny).fontColor(Theme.success).margin({ left: 6 })
-              Text(`-${c.deletions}`).fontSize(Theme.fontTiny).fontColor(Theme.danger).margin({ left: 4 })
+              Text(fmtTime(c.time)).fontSize(Theme.fontTiny).fontColor(Theme.labelTertiary)
+              Text(`+${c.additions}`).fontSize(Theme.fontTiny).fontColor(Theme.stateSuccessPrimary).margin({ left: 6 })
+              Text(`-${c.deletions}`).fontSize(Theme.fontTiny).fontColor(Theme.stateErrorPrimary).margin({ left: 4 })
             }
             .width('100%')
             .margin({ top: 3 })
@@ -1374,7 +1374,7 @@ export struct GitPage {
           .alignItems(HorizontalAlign.Start)
           .constraintSize({ minHeight: Theme.rowHeight })
           .padding({ left: Theme.gutter, right: Theme.gutter, top: 10, bottom: 10 })
-          .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+          .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
           .onClick(() => {
             this.openShow(c.hash);
           })
@@ -1383,16 +1383,16 @@ export struct GitPage {
         if (this.logHasMore) {
           Row() {
             if (this.logMoreBusy) {
-              LoadingProgress().width(18).height(18).color(Theme.accent)
+              LoadingProgress().width(18).height(18).color(Theme.brandPrimary)
             } else {
               Text('加载更多')
                 .fontSize(Theme.fontSmall)
-                .fontColor(Theme.accent)
+                .fontColor(Theme.brandPrimary)
                 .height(Theme.touchTarget)
                 .textAlign(TextAlign.Center)
                 .padding({ left: 16, right: 16 })
                 .accessibilityText('加载更多提交')
-                .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+                .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
                 .onClick(() => {
                   this.logMoreBusy = true;
                   this.loadLog(false).then(() => {
@@ -1409,21 +1409,21 @@ export struct GitPage {
           Column() {
             Text('还没有提交')
               .fontSize(Theme.fontSmall)
-              .fontColor(Theme.textFaint)
+              .fontColor(Theme.labelTertiary)
             Text('这个仓库还没有提交记录；先在「变更」里暂存并提交一次，历史就会出现在这里。')
               .fontSize(Theme.fontTiny)
-              .fontColor(Theme.textFaint)
+              .fontColor(Theme.labelTertiary)
               .textAlign(TextAlign.Center)
               .margin({ top: 6 })
             Text('去变更里提交')
               .fontSize(Theme.fontSmall)
-              .fontColor(Theme.accent)
+              .fontColor(Theme.brandPrimary)
               .height(Theme.touchTarget)
               .textAlign(TextAlign.Center)
               .padding({ left: 16, right: 16 })
               .margin({ top: 6 })
               .accessibilityText('去变更里提交')
-              .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+              .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
               .onClick(() => {
                 animateTo({ duration: Theme.motionBase, curve: Curve.Friction }, () => {
                   this.paneIndex = 0;
@@ -1454,18 +1454,18 @@ export struct GitPage {
         Column() {
           Text(this.diffTitle)
             .fontSize(Theme.fontSmall)
-            .fontColor(Theme.text)
+            .fontColor(Theme.labelPrimary)
             .fontFamily(MONO)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .width('100%')
           Row() {
-            Text(this.diffSub).fontSize(Theme.fontTiny).fontColor(Theme.textFaint)
+            Text(this.diffSub).fontSize(Theme.fontTiny).fontColor(Theme.labelTertiary)
             if (!this.diffLoading) {
-              Text(`+${this.diffData.additions}`).fontSize(Theme.fontTiny).fontColor(Theme.success).margin({ left: 8 })
-              Text(`-${this.diffData.deletions}`).fontSize(Theme.fontTiny).fontColor(Theme.danger).margin({ left: 4 })
+              Text(`+${this.diffData.additions}`).fontSize(Theme.fontTiny).fontColor(Theme.stateSuccessPrimary).margin({ left: 8 })
+              Text(`-${this.diffData.deletions}`).fontSize(Theme.fontTiny).fontColor(Theme.stateErrorPrimary).margin({ left: 4 })
               if (this.diffData.truncated) {
-                Text('已截断').fontSize(Theme.fontTiny).fontColor(Theme.warn).margin({ left: 8 })
+                Text('已截断').fontSize(Theme.fontTiny).fontColor(Theme.stateWarnPrimary).margin({ left: 8 })
               }
             }
           }
@@ -1476,7 +1476,7 @@ export struct GitPage {
 
         SymbolGlyph(Icons.close)
           .fontSize(Theme.iconSize)
-          .fontColor([Theme.textDim])
+          .fontColor([Theme.labelSecondary])
           .width(Theme.touchTarget)
           .height(Theme.touchTarget)
           .accessibilityText('关闭差异面板')
@@ -1490,11 +1490,11 @@ export struct GitPage {
       }
       .width('100%')
       .padding({ left: Theme.gutter, right: 8, top: 8, bottom: 8 })
-      .backgroundColor(Theme.surface)
+      .backgroundColor(Theme.bgLayer1)
 
       if (this.diffLoading) {
         Column() {
-          LoadingProgress().width(30).height(30).color(Theme.accent)
+          LoadingProgress().width(30).height(30).color(Theme.brandPrimary)
         }
         .layoutWeight(1)
         .width('100%')
@@ -1503,10 +1503,10 @@ export struct GitPage {
         Column() {
           Text('二进制文件，不显示文本 diff')
             .fontSize(Theme.fontSmall)
-            .fontColor(Theme.textDim)
+            .fontColor(Theme.labelSecondary)
           Text('图片、压缩包这类文件没法按行比较；在电脑上用专门的工具看内容。')
             .fontSize(Theme.fontTiny)
-            .fontColor(Theme.textFaint)
+            .fontColor(Theme.labelTertiary)
             .textAlign(TextAlign.Center)
             .margin({ top: 6 })
         }
@@ -1517,10 +1517,10 @@ export struct GitPage {
         Column() {
           Text('没有可显示的差异')
             .fontSize(Theme.fontSmall)
-            .fontColor(Theme.textFaint)
+            .fontColor(Theme.labelTertiary)
           Text('这个文件在暂存区和工作区之间没有内容变化；改点东西再回来看看。')
             .fontSize(Theme.fontTiny)
-            .fontColor(Theme.textFaint)
+            .fontColor(Theme.labelTertiary)
             .textAlign(TextAlign.Center)
             .margin({ top: 6 })
         }
@@ -1540,12 +1540,12 @@ export struct GitPage {
         .layoutWeight(1)
         .width('100%')
         .scrollBar(BarState.Off)
-        .backgroundColor(Theme.codeBg)
+        .backgroundColor(Theme.markdownCodeBlock)
       }
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(Theme.bg)
+    .backgroundColor(Theme.bgBase)
   }
 
   @Builder
@@ -1554,14 +1554,14 @@ export struct GitPage {
       Scroll() {
         Text(h.header)
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.textDim)
+          .fontColor(Theme.labelSecondary)
           .fontFamily(MONO)
           .padding({ left: 8, right: 8, top: 4, bottom: 4 })
       }
       .scrollable(ScrollDirection.Horizontal)
       .scrollBar(BarState.Off)
       .width('100%')
-      .backgroundColor(Theme.surfaceAlt)
+      .backgroundColor(Theme.bgLayer2)
 
       Scroll() {
         Column() {
@@ -1570,13 +1570,13 @@ export struct GitPage {
               Text(lineNo(l.oldLine))
                 .fontSize(Theme.fontTiny)
                 .fontFamily(MONO)
-                .fontColor(Theme.textFaint)
+                .fontColor(Theme.labelTertiary)
                 .width(34)
                 .textAlign(TextAlign.End)
               Text(lineNo(l.newLine))
                 .fontSize(Theme.fontTiny)
                 .fontFamily(MONO)
-                .fontColor(Theme.textFaint)
+                .fontColor(Theme.labelTertiary)
                 .width(34)
                 .textAlign(TextAlign.End)
                 .margin({ right: 6 })
@@ -1597,7 +1597,7 @@ export struct GitPage {
       .width('100%')
     }
     .width('100%')
-    .border({ width: { bottom: 1 }, color: Theme.divider })
+    .border({ width: { bottom: 1 }, color: Theme.borderL2 })
   }
 
   /* ------------------------------ 提交摘要面板 ------------------------------ */
@@ -1608,11 +1608,11 @@ export struct GitPage {
       Row() {
         Text(this.showLoading ? '提交' : `提交 ${this.showData.shortHash}`)
           .fontSize(Theme.fontSmall)
-          .fontColor(Theme.text)
+          .fontColor(Theme.labelPrimary)
           .layoutWeight(1)
         SymbolGlyph(Icons.close)
           .fontSize(Theme.iconSize)
-          .fontColor([Theme.textDim])
+          .fontColor([Theme.labelSecondary])
           .width(Theme.touchTarget)
           .height(Theme.touchTarget)
           .accessibilityText('关闭提交详情')
@@ -1626,11 +1626,11 @@ export struct GitPage {
       }
       .width('100%')
       .padding({ left: Theme.gutter, right: 8, top: 8, bottom: 8 })
-      .backgroundColor(Theme.surface)
+      .backgroundColor(Theme.bgLayer1)
 
       if (this.showLoading) {
         Column() {
-          LoadingProgress().width(30).height(30).color(Theme.accent)
+          LoadingProgress().width(30).height(30).color(Theme.brandPrimary)
         }
         .layoutWeight(1)
         .width('100%')
@@ -1640,14 +1640,14 @@ export struct GitPage {
           Column() {
             Text(this.showData.subject)
               .fontSize(Theme.fontBody)
-              .fontColor(Theme.text)
+              .fontColor(Theme.labelPrimary)
               .maxLines(2)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
               .width('100%')
             Row() {
-              Text(this.showData.shortHash).fontSize(Theme.fontTiny).fontColor(Theme.accent).fontFamily(MONO)
-              Text(this.showData.author).fontSize(Theme.fontTiny).fontColor(Theme.textDim).margin({ left: 8 })
-              Text(fmtTime(this.showData.time)).fontSize(Theme.fontTiny).fontColor(Theme.textFaint)
+              Text(this.showData.shortHash).fontSize(Theme.fontTiny).fontColor(Theme.brandPrimary).fontFamily(MONO)
+              Text(this.showData.author).fontSize(Theme.fontTiny).fontColor(Theme.labelSecondary).margin({ left: 8 })
+              Text(fmtTime(this.showData.time)).fontSize(Theme.fontTiny).fontColor(Theme.labelTertiary)
                 .layoutWeight(1).textAlign(TextAlign.End)
             }
             .width('100%')
@@ -1655,18 +1655,18 @@ export struct GitPage {
 
             Text(this.showData.message)
               .fontSize(Theme.fontTiny)
-              .fontColor(Theme.codeText)
+              .fontColor(Theme.labelPrimary)
               .fontFamily(MONO)
               .width('100%')
               .padding(8)
-              .backgroundColor(Theme.codeBg)
-              .borderRadius(Theme.radiusSm)
+              .backgroundColor(Theme.markdownCodeBlock)
+              .borderRadius(Theme.radiusMd)
               .margin({ top: 8 })
 
             Row() {
-              Text(`${this.showData.filesChanged} 个文件`).fontSize(Theme.fontTiny).fontColor(Theme.textDim)
-              Text(`+${this.showData.additions}`).fontSize(Theme.fontTiny).fontColor(Theme.success).margin({ left: 8 })
-              Text(`-${this.showData.deletions}`).fontSize(Theme.fontTiny).fontColor(Theme.danger).margin({ left: 4 })
+              Text(`${this.showData.filesChanged} 个文件`).fontSize(Theme.fontTiny).fontColor(Theme.labelSecondary)
+              Text(`+${this.showData.additions}`).fontSize(Theme.fontTiny).fontColor(Theme.stateSuccessPrimary).margin({ left: 8 })
+              Text(`-${this.showData.deletions}`).fontSize(Theme.fontTiny).fontColor(Theme.stateErrorPrimary).margin({ left: 4 })
             }
             .width('100%')
             .margin({ top: 10, bottom: 4 })
@@ -1680,17 +1680,17 @@ export struct GitPage {
                   .width(18)
                 Text(f.path)
                   .fontSize(Theme.fontSmall)
-                  .fontColor(Theme.text)
+                  .fontColor(Theme.labelPrimary)
                   .layoutWeight(1)
                   .maxLines(1)
                   .textOverflow({ overflow: TextOverflow.Ellipsis })
-                Text(`+${f.additions}`).fontSize(Theme.fontTiny).fontColor(Theme.success).margin({ left: 6 })
-                Text(`-${f.deletions}`).fontSize(Theme.fontTiny).fontColor(Theme.danger).margin({ left: 4 })
+                Text(`+${f.additions}`).fontSize(Theme.fontTiny).fontColor(Theme.stateSuccessPrimary).margin({ left: 6 })
+                Text(`-${f.deletions}`).fontSize(Theme.fontTiny).fontColor(Theme.stateErrorPrimary).margin({ left: 4 })
               }
               .width('100%')
               .constraintSize({ minHeight: 48 })
               .padding({ top: 7, bottom: 7 })
-              .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+              .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
               .onClick(() => {
                 this.loadDiff(f.path, false, this.showData.hash);
               })
@@ -1708,6 +1708,6 @@ export struct GitPage {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(Theme.bg)
+    .backgroundColor(Theme.bgBase)
   }
 }

@@ -24,27 +24,52 @@
 
 ## 1. 颜色
 
+**令牌键名一律照搬 DSH 的语义层**（`--dsw-alias-*` / `--dsw-specific-*`），别再自拟名字。
+对着 `D:/app/harness/resources/app.asar` 里的 `dsh-client-ui-theme/src/styles/design-platform.css`
+能一行对一行；颜色值按本工程 `scripts/check-contrast.cjs` 的结论走。
+
 ```ts
 // 对
-.backgroundColor(Theme.surface)
-.fontColor(Theme.textDim)
-.borderColor(Theme.stroke)
+.backgroundColor(Theme.bgLayer1)
+.fontColor(Theme.labelSecondary)
+.borderColor(Theme.borderL2)
 
-// 错：硬编码，浅色模式下必然崩
+// 错 1：硬编码，浅色模式下必然崩
 .backgroundColor('#12151D')
+
+// 错 2：自拟键名（text / surface / accent / radiusSm 那套已经删了）
+.fontColor(Theme.textDim)
 ```
 
-层次用法（从下往上）：`bg`（页面底）→ `surface`（卡片/顶栏）→ `surfaceAlt`（次级块）
-→ `surfaceHi`（按下/选中态）→ `surfaceSunken`（代码块、输入框底）。
-语义色成对使用：`danger` 配 `dangerDim`（浅底红字 chip）、`warn` 配 `warnDim`、`success` 配 `successDim`。
-正文对比度按规范 ≥ 4.5:1，浅色下不要用 `textFaint` 写正文（只用于时间戳这类辅助信息）。
+| 用途 | 该用哪个字段 |
+| --- | --- |
+| 页面底 | `bgBase` |
+| 卡片 / 顶栏 / 助理气泡 | `bgLayer1` |
+| 次级块、工具气泡 | `bgLayer2` |
+| 按下 / 选中 / 骨架条 | `bgLayer3` |
+| 代码块底 | `markdownCodeBlock` |
+| 行内代码 / 输入框底 | `markdownInlineCode` |
+| 正文 | `labelPrimary` |
+| 次要说明 | `labelSecondary` |
+| 时间戳、脚注、路径 | `labelTertiary` |
+| 强调色填充上的文字 | `labelOnColor` |
+| 分割线 | `borderL2` |
+| 描边 / 更重的边 | `borderL4` |
+| 遮罩（轻 / 重） | `bgMask1` / `bgMask3` |
+| 主色 | `brandPrimary` |
+| 成对语义色 | `stateSuccessPrimary` + `stateSuccessTertiary`、`stateWarnPrimary` + `stateWarnTertiary`、`stateErrorPrimary` + `stateErrorTertiary` |
+| 图标 | `menuIcon` |
+| 抽屉底 / 用户气泡 | `Specific.sidebarFill` / `Specific.bubble` |
+
+正文对比度 ≥ 4.5:1（`node scripts/check-contrast.cjs` 复算，26 令牌 × 103 对）。
+`labelTertiary` 只能用于时间戳这类辅助信息，不要拿它写正文。
 
 ## 2. 尺寸与间距
 
 只用 `Theme` 里的档位：`gapXs(4) gapSm(8) gap(12) gapLg(16) gutter(16)`、
-`radiusXs(8) radiusSm(12) radius(16) radiusLg(24) radiusPill(999)`、
-`fontTiny(12) fontSmall(14) fontBody(16) fontTitle(18) fontLarge(20) fontH2(24)`、
-`touchTarget(40) rowHeight(56) topBarHeight(56)`。
+`radiusSm(8) radiusMd(12) radiusLg(16) radiusXl(20) radiusPanel(28) radiusPill(999)`（对齐 `--dsw-radius-*`）、
+`fontMicro(10) fontTiny(11) fontSmall(12) fontBody(14) fontTitle(15) fontLarge(17) fontH2(19)`（对齐 DSH 前端实测层级）、
+`touchTarget(40) rowHeight(56) topBarHeight(56)`、动效 `motionFast(100) motionBase(200) motionSlow(300)`。
 页面左右边距用 `Theme.gutter`，区块之间 `Theme.gap`/`gapLg`，不要出现 13、18 这种随手值。
 
 ## 3. 半模态：`bindSheet` 代替自绘遮罩

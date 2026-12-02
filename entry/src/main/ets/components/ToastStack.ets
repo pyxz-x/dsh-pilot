@@ -25,19 +25,19 @@ export struct ToastStack {
     if (kind === 'ok') {
       SymbolGlyph(Icons.checkCircle)
         .fontSize(Theme.iconSizeSm)
-        .fontColor([Theme.success])
+        .fontColor([Theme.stateSuccessPrimary])
     } else if (kind === 'error') {
       SymbolGlyph(Icons.closeCircle)
         .fontSize(Theme.iconSizeSm)
-        .fontColor([Theme.danger])
+        .fontColor([Theme.stateErrorPrimary])
     } else if (kind === 'warn') {
       SymbolGlyph(Icons.warning)
         .fontSize(Theme.iconSizeSm)
-        .fontColor([Theme.warn])
+        .fontColor([Theme.stateWarnPrimary])
     } else {
       SymbolGlyph(Icons.info)
         .fontSize(Theme.iconSizeSm)
-        .fontColor([Theme.accent])
+        .fontColor([Theme.brandPrimary])
     }
   }
 
@@ -47,7 +47,7 @@ export struct ToastStack {
       this.iconOf(item.kind)
       Text(item.text)
         .fontSize(Theme.fontSmall)
-        .fontColor(Theme.text)
+        .fontColor(Theme.labelPrimary)
         .maxLines(3)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .margin({ left: Theme.gapSm })
@@ -55,7 +55,7 @@ export struct ToastStack {
     }
     .width('100%')
     .padding({ left: Theme.gap, right: Theme.gap, top: Theme.gapSm, bottom: Theme.gapSm })
-    .backgroundColor(Theme.surfaceHi)
+    .backgroundColor(Theme.bgLayer3)
     .borderRadius(Theme.radiusPill)
     .shadow({ radius: 16, color: '#1F000000', offsetY: 4 })
     .transition(TransitionEffect.asymmetric(

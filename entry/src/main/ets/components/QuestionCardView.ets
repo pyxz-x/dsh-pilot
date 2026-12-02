@@ -104,15 +104,15 @@ export struct QuestionCardView {
   }
 
   private optionColor(qIndex: number, optionId: string): ResourceColor {
-    return this.isPicked(qIndex, optionId) ? Theme.accentDim : Theme.surfaceHi;
+    return this.isPicked(qIndex, optionId) ? Theme.stateBusinessTertiary : Theme.bgLayer3;
   }
 
   private optionTextColor(qIndex: number, optionId: string): ResourceColor {
-    return this.isPicked(qIndex, optionId) ? Theme.text : Theme.textDim;
+    return this.isPicked(qIndex, optionId) ? Theme.labelPrimary : Theme.labelSecondary;
   }
 
   /**
-   * 选项前的选择标记：多选画方框 + 勾，单选画圆点；勾选/选中用 Theme.accent。
+   * 选项前的选择标记：多选画方框 + 勾，单选画圆点；勾选/选中用 Theme.brandPrimary。
    * 不再用「☑/☐/◉/○」字形（换字体会走形，也给不了无障碍语义）。
    */
   @Builder
@@ -122,21 +122,21 @@ export struct QuestionCardView {
         if (this.isPicked(qIndex, optionId)) {
           SymbolGlyph(Icons.check)
             .fontSize(Theme.fontTiny)
-            .fontColor([Theme.accentText])
+            .fontColor([Theme.labelOnColor])
         }
       }
       .width(Theme.iconSizeSm)
       .height(Theme.iconSizeSm)
       .justifyContent(FlexAlign.Center)
-      .borderRadius(Theme.radiusXs)
-      .backgroundColor(this.isPicked(qIndex, optionId) ? Theme.accent : Theme.surfaceHi)
-      .border({ width: 1, color: this.isPicked(qIndex, optionId) ? Theme.accent : Theme.textFaint })
+      .borderRadius(Theme.radiusSm)
+      .backgroundColor(this.isPicked(qIndex, optionId) ? Theme.brandPrimary : Theme.bgLayer3)
+      .border({ width: 1, color: this.isPicked(qIndex, optionId) ? Theme.brandPrimary : Theme.labelTertiary })
     } else {
       Circle()
         .width(Theme.iconSizeSm)
         .height(Theme.iconSizeSm)
-        .fill(this.isPicked(qIndex, optionId) ? Theme.accent : Theme.surfaceHi)
-        .stroke(this.isPicked(qIndex, optionId) ? Theme.accent : Theme.textFaint)
+        .fill(this.isPicked(qIndex, optionId) ? Theme.brandPrimary : Theme.bgLayer3)
+        .stroke(this.isPicked(qIndex, optionId) ? Theme.brandPrimary : Theme.labelTertiary)
         .strokeWidth(1)
     }
   }
@@ -147,12 +147,12 @@ export struct QuestionCardView {
       if (q.header.length > 0) {
         Text(q.header)
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.textFaint)
+          .fontColor(Theme.labelTertiary)
           .width('100%')
       }
       Text(q.question)
         .fontSize(Theme.fontBody)
-        .fontColor(Theme.text)
+        .fontColor(Theme.labelPrimary)
         .fontWeight(FontWeight.Medium)
         .width('100%')
         .margin({ top: q.header.length > 0 ? 4 : 0 })
@@ -160,7 +160,7 @@ export struct QuestionCardView {
       if (q.detail.length > 0) {
         Text(q.detail)
           .fontSize(Theme.fontSmall)
-          .fontColor(Theme.textDim)
+          .fontColor(Theme.labelSecondary)
           .width('100%')
           .margin({ top: 4 })
       }
@@ -168,7 +168,7 @@ export struct QuestionCardView {
       if (q.multiSelect) {
         Text('可多选')
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.textFaint)
+          .fontColor(Theme.labelTertiary)
           .width('100%')
           .margin({ top: 4 })
       }
@@ -185,7 +185,7 @@ export struct QuestionCardView {
         .width('100%')
         .padding({ left: 10, right: 10, top: 8, bottom: 8 })
         .backgroundColor(this.optionColor(qIndex, opt.id))
-        .borderRadius(Theme.radiusSm)
+        .borderRadius(Theme.radiusMd)
         .margin({ top: 6 })
         .onClick(() => {
           this.pick(qIndex, opt.id, q.multiSelect);
@@ -194,10 +194,10 @@ export struct QuestionCardView {
 
       TextInput({ placeholder: '其他（可自己填）', text: qIndex < this.customs.length ? this.customs[qIndex] : '' })
         .fontSize(Theme.fontSmall)
-        .fontColor(Theme.text)
-        .placeholderColor(Theme.textFaint)
-        .backgroundColor(Theme.surfaceHi)
-        .borderRadius(Theme.radiusSm)
+        .fontColor(Theme.labelPrimary)
+        .placeholderColor(Theme.labelTertiary)
+        .backgroundColor(Theme.bgLayer3)
+        .borderRadius(Theme.radiusMd)
         .height(38)
         .margin({ top: 6 })
         .onChange((value: string) => {
@@ -213,17 +213,17 @@ export struct QuestionCardView {
       Row() {
         SymbolGlyph(Icons.question)
           .fontSize(Theme.iconSizeSm)
-          .fontColor([this.card.resolved ? Theme.textFaint : Theme.accent])
+          .fontColor([this.card.resolved ? Theme.labelTertiary : Theme.brandPrimary])
         Text('需要你回答')
           .fontSize(Theme.fontSmall)
-          .fontColor(this.card.resolved ? Theme.textFaint : Theme.accent)
+          .fontColor(this.card.resolved ? Theme.labelTertiary : Theme.brandPrimary)
           .fontWeight(FontWeight.Medium)
           .margin({ left: 6 })
         Blank()
         if (this.card.resolved) {
           Text('已提交')
             .fontSize(Theme.fontTiny)
-            .fontColor(Theme.textFaint)
+            .fontColor(Theme.labelTertiary)
         }
       }
       .width('100%')
@@ -235,8 +235,8 @@ export struct QuestionCardView {
       if (!this.card.resolved) {
         Button('提交')
           .fontSize(Theme.fontSmall)
-          .fontColor(Theme.accentText)
-          .backgroundColor(Theme.accent)
+          .fontColor(Theme.labelOnColor)
+          .backgroundColor(Theme.brandPrimary)
           .height(36)
           .width('100%')
           .margin({ top: 12 })
@@ -247,9 +247,9 @@ export struct QuestionCardView {
     }
     .width('100%')
     .padding(Theme.gap)
-    .backgroundColor(this.card.resolved ? Theme.surfaceAlt : Theme.surface)
-    .borderRadius(Theme.radius)
-    .border({ width: 1, color: this.card.resolved ? Theme.divider : Theme.accentDim })
+    .backgroundColor(this.card.resolved ? Theme.bgLayer2 : Theme.bgLayer1)
+    .borderRadius(Theme.radiusLg)
+    .border({ width: 1, color: this.card.resolved ? Theme.borderL2 : Theme.stateBusinessTertiary })
     .margin({ left: Theme.gutter, right: Theme.gutter, top: 4, bottom: 4 })
     .opacity(this.card.resolved ? 0.7 : 1)
   }

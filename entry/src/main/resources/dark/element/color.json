@@ -5,120 +5,104 @@
       "value": "#000000"
     },
     {
-      "name": "dsh_bg",
+      "name": "dsw_alias_bg_base",
       "value": "#000000"
     },
     {
-      "name": "dsh_sidebar",
-      "value": "#1B1B1C"
-    },
-    {
-      "name": "dsh_surface",
+      "name": "dsw_alias_bg_layer_1",
       "value": "#101216"
     },
     {
-      "name": "dsh_surface_alt",
+      "name": "dsw_alias_bg_layer_2",
       "value": "#181B21"
     },
     {
-      "name": "dsh_surface_hi",
+      "name": "dsw_alias_bg_layer_3",
       "value": "#222633"
     },
     {
-      "name": "dsh_surface_sunken",
-      "value": "#0A0C10"
-    },
-    {
-      "name": "dsh_divider",
-      "value": "#262B36"
-    },
-    {
-      "name": "dsh_stroke",
-      "value": "#333A48"
-    },
-    {
-      "name": "dsh_scrim",
+      "name": "dsw_alias_bg_mask_1",
       "value": "#99000000"
     },
     {
-      "name": "dsh_scrim_strong",
+      "name": "dsw_alias_bg_mask_3",
       "value": "#B3000000"
     },
     {
-      "name": "dsh_text",
+      "name": "dsw_alias_border_l2",
+      "value": "#262B36"
+    },
+    {
+      "name": "dsw_alias_border_l4",
+      "value": "#333A48"
+    },
+    {
+      "name": "dsw_alias_label_primary",
       "value": "#E9ECF5"
     },
     {
-      "name": "dsh_text_dim",
+      "name": "dsw_alias_label_secondary",
       "value": "#CFD3D6"
     },
     {
-      "name": "dsh_text_faint",
-      "value": "#8A93A1"
+      "name": "dsw_alias_label_tertiary",
+      "value": "#8F98A5"
     },
     {
-      "name": "dsh_accent",
-      "value": "#5B8CFF"
-    },
-    {
-      "name": "dsh_accent_dim",
-      "value": "#1B2949"
-    },
-    {
-      "name": "dsh_accent_text",
+      "name": "dsw_alias_label_on_color",
       "value": "#0A1020"
     },
     {
-      "name": "dsh_success",
+      "name": "dsw_alias_brand_primary",
+      "value": "#6694FF"
+    },
+    {
+      "name": "dsw_alias_state_business_tertiary",
+      "value": "#1B2949"
+    },
+    {
+      "name": "dsw_alias_state_success_primary",
       "value": "#3ECF7A"
     },
     {
-      "name": "dsh_success_dim",
+      "name": "dsw_alias_state_success_tertiary",
       "value": "#12331F"
     },
     {
-      "name": "dsh_warn",
+      "name": "dsw_alias_state_warn_primary",
       "value": "#F5A524"
     },
     {
-      "name": "dsh_warn_dim",
+      "name": "dsw_alias_state_warn_tertiary",
       "value": "#3A2A0B"
     },
     {
-      "name": "dsh_danger",
+      "name": "dsw_alias_state_error_primary",
       "value": "#FF6E73"
     },
     {
-      "name": "dsh_danger_dim",
+      "name": "dsw_alias_state_error_tertiary",
       "value": "#3A1618"
     },
     {
-      "name": "dsh_bubble_user",
-      "value": "#2C4A86"
+      "name": "dsw_alias_menu_icon",
+      "value": "#99A2B6"
     },
     {
-      "name": "dsh_bubble_assistant",
-      "value": "#171B25"
-    },
-    {
-      "name": "dsh_bubble_tool",
-      "value": "#131722"
-    },
-    {
-      "name": "dsh_code_bg",
+      "name": "dsw_alias_markdown_code_block",
       "value": "#0E1118"
     },
     {
-      "name": "dsh_code_text",
-      "value": "#C8D3F0"
+      "name": "dsw_alias_markdown_inline_code",
+      "value": "#0A0C10"
     },
     {
-      "name": "dsh_icon",
-      "value": "#E9ECF5"
+      "name": "dsw_specific_sidebar_fill",
+      "value": "#1B1B1C"
     },
     {
-      "name": "dsh_icon_dim",
-      "value": "#99A2B6"
+      "name": "dsw_specific_bubble",
+      "value": "#2C2C2E"
     }
   ]
 }

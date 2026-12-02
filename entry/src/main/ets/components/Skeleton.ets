@@ -36,7 +36,7 @@ export struct SkeletonBar {
       .width(this.barWidth)
       .height(this.barHeight)
       .borderRadius(this.barHeight / 2)
-      .backgroundColor(Theme.surfaceHi)
+      .backgroundColor(Theme.bgLayer3)
       .opacity(this.phase ? 0.42 : 1)
       .animation({ duration: PULSE_MS, curve: Curve.EaseInOut })
   }
@@ -153,8 +153,8 @@ export struct SkeletonBubbles {
         .width('100%')
         .alignItems(HorizontalAlign.Start)
         .padding({ left: 12, right: 12, top: 10, bottom: 10 })
-        .backgroundColor(Theme.bubbleAssistant)
-        .borderRadius(Theme.radius)
+        .backgroundColor(Theme.bgLayer1)
+        .borderRadius(Theme.radiusLg)
         .margin({ top: index === 0 ? 0 : 10 })
       }, (index: number) => `sb${index}`)
     }
@@ -191,7 +191,7 @@ export struct ShimmerLine {
         .width(this.lineWidth)
         .height(11)
         .borderRadius(6)
-        .backgroundColor(Theme.accentDim)
+        .backgroundColor(Theme.stateBusinessTertiary)
         .opacity(this.phase ? 0.35 : 1)
         .animation({ duration: PULSE_MS, curve: Curve.EaseInOut })
     }

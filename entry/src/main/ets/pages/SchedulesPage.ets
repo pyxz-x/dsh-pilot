@@ -146,9 +146,9 @@ export struct SchedulesPage {
 
   private stateColor(e: ScheduleEntry): ResourceColor {
     if (e.executionActive) {
-      return Theme.warn;
+      return Theme.stateWarnPrimary;
     }
-    return this.active(e) ? Theme.success : Theme.textFaint;
+    return this.active(e) ? Theme.stateSuccessPrimary : Theme.labelTertiary;
   }
 
   private stateText(e: ScheduleEntry): string {
@@ -466,7 +466,7 @@ export struct SchedulesPage {
     Row() {
       SymbolGlyph(Icons.back)
         .fontSize(Theme.iconSize)
-        .fontColor([Theme.text])
+        .fontColor([Theme.labelPrimary])
         .width(Theme.touchTarget)
         .height(Theme.touchTarget)
         .accessibilityText('返回')
@@ -478,22 +478,22 @@ export struct SchedulesPage {
         Text('定时任务')
           .fontSize(Theme.fontTitle)
           .fontWeight(FontWeight.Medium)
-          .fontColor(Theme.text)
+          .fontColor(Theme.labelPrimary)
         Text('到点自动把这条指令发给宿主')
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.textFaint)
+          .fontColor(Theme.labelTertiary)
           .margin({ top: 1 })
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
       Text('新建')
         .fontSize(Theme.fontSmall)
-        .fontColor(Theme.accent)
+        .fontColor(Theme.brandPrimary)
         .height(Theme.touchTarget)
         .textAlign(TextAlign.Center)
         .padding({ left: 10, right: 10 })
         .accessibilityText('新建定时任务')
-        .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+        .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
         .onClick(() => {
           this.openCreate();
         })
@@ -502,7 +502,7 @@ export struct SchedulesPage {
     .height(Theme.topBarHeight)
     .padding({ left: 6, right: 12 })
     .alignItems(VerticalAlign.Center)
-    .border({ width: { bottom: 1 }, color: Theme.divider })
+    .border({ width: { bottom: 1 }, color: Theme.borderL2 })
   }
 
   @Builder
@@ -553,13 +553,13 @@ export struct SchedulesPage {
       if (this.error.length > 0) {
         Text(this.error)
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.danger)
+          .fontColor(Theme.stateErrorPrimary)
           .width('100%')
       }
       if (this.note.length > 0) {
         Text(this.note)
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.textFaint)
+          .fontColor(Theme.labelTertiary)
           .width('100%')
           .margin({ top: this.error.length > 0 ? 4 : 0 })
       }
@@ -575,7 +575,7 @@ export struct SchedulesPage {
       Row() {
         Text(e.title.length > 0 ? e.title : '(无标题)')
           .fontSize(Theme.fontBody)
-          .fontColor(Theme.text)
+          .fontColor(Theme.labelPrimary)
           .fontWeight(FontWeight.Medium)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -588,7 +588,7 @@ export struct SchedulesPage {
 
       Text(e.prompt)
         .fontSize(Theme.fontSmall)
-        .fontColor(Theme.textDim)
+        .fontColor(Theme.labelSecondary)
         .maxLines(2)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .width('100%')
@@ -597,7 +597,7 @@ export struct SchedulesPage {
       Row() {
         Text(this.whenText(e))
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.accent)
+          .fontColor(Theme.brandPrimary)
           .layoutWeight(1)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -605,7 +605,7 @@ export struct SchedulesPage {
           LoadingProgress()
             .width(16)
             .height(16)
-            .color(Theme.accent)
+            .color(Theme.brandPrimary)
         }
       }
       .width('100%')
@@ -613,7 +613,7 @@ export struct SchedulesPage {
 
       Text(this.summary(e))
         .fontSize(Theme.fontTiny)
-        .fontColor(Theme.textFaint)
+        .fontColor(Theme.labelTertiary)
         .width('100%')
         .margin({ top: 2 })
         .maxLines(1)
@@ -622,11 +622,11 @@ export struct SchedulesPage {
     .width('100%')
     .alignItems(HorizontalAlign.Start)
     .padding(14)
-    .backgroundColor(Theme.surface)
-    .borderRadius(Theme.radius)
+    .backgroundColor(Theme.bgLayer1)
+    .borderRadius(Theme.radiusLg)
     .margin({ bottom: 10 })
     .constraintSize({ minHeight: Theme.rowHeight })
-    .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+    .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
     .onClick(() => {
       this.actionFor = e;
       this.openSheet('action');
@@ -639,10 +639,10 @@ export struct SchedulesPage {
       LoadingProgress()
         .width(32)
         .height(32)
-        .color(Theme.accent)
+        .color(Theme.brandPrimary)
       Text('正在读定时任务…')
         .fontSize(Theme.fontTiny)
-        .fontColor(Theme.textFaint)
+        .fontColor(Theme.labelTertiary)
         .margin({ top: 10 })
     }
     .width('100%')
@@ -655,20 +655,20 @@ export struct SchedulesPage {
     Column() {
       Text('还没有定时任务')
         .fontSize(Theme.fontBody)
-        .fontColor(Theme.textDim)
+        .fontColor(Theme.labelSecondary)
       Text('点右上角「新建」，说清到点要它做什么。')
         .fontSize(Theme.fontTiny)
-        .fontColor(Theme.textFaint)
+        .fontColor(Theme.labelTertiary)
         .margin({ top: 6 })
       Text('新建任务')
         .fontSize(Theme.fontSmall)
-        .fontColor(Theme.accent)
+        .fontColor(Theme.brandPrimary)
         .height(Theme.touchTarget)
         .textAlign(TextAlign.Center)
         .padding({ left: 12, right: 12 })
         .margin({ top: 8 })
         .accessibilityText('新建任务')
-        .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+        .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
         .onClick(() => {
           this.openCreate();
         })
@@ -703,14 +703,14 @@ export struct SchedulesPage {
     Row() {
       Text(label)
         .fontSize(Theme.fontBody)
-        .fontColor(danger ? Theme.danger : Theme.text)
+        .fontColor(danger ? Theme.stateErrorPrimary : Theme.labelPrimary)
         .layoutWeight(1)
     }
     .width('100%')
     .padding({ top: 13, bottom: 13 })
     .constraintSize({ minHeight: Theme.rowHeight })
-    .borderRadius(Theme.radiusSm)
-    .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+    .borderRadius(Theme.radiusMd)
+    .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
     .accessibilityText(label)
     .onClick(tap)
   }
@@ -721,7 +721,7 @@ export struct SchedulesPage {
         if (this.actionFor !== undefined) {
           Text(this.actionFor.title.length > 0 ? this.actionFor.title : '(无标题)')
             .fontSize(Theme.fontBody)
-            .fontColor(Theme.text)
+            .fontColor(Theme.labelPrimary)
             .fontWeight(FontWeight.Medium)
             .width('100%')
             .padding({ bottom: 6 })
@@ -759,13 +759,13 @@ export struct SchedulesPage {
         }
         Text('取消')
           .fontSize(Theme.fontBody)
-          .fontColor(Theme.textDim)
+          .fontColor(Theme.labelSecondary)
           .width('100%')
           .textAlign(TextAlign.Center)
           .height(Theme.touchTarget)
           .padding({ top: 13, bottom: 8 })
           .accessibilityText('取消')
-          .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+          .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
           .onClick(() => {
             this.closeSheet();
           })
@@ -783,10 +783,10 @@ export struct SchedulesPage {
       ForEach(KINDS, (k: KindOption) => {
         Text(k.label)
           .fontSize(Theme.fontTiny)
-          .fontColor(this.fKind === k.key ? Theme.accentText : Theme.textDim)
+          .fontColor(this.fKind === k.key ? Theme.labelOnColor : Theme.labelSecondary)
           .padding({ left: 10, right: 10, top: 5, bottom: 5 })
-          .backgroundColor(this.fKind === k.key ? Theme.accent : Theme.surfaceAlt)
-          .borderRadius(Theme.radiusSm)
+          .backgroundColor(this.fKind === k.key ? Theme.brandPrimary : Theme.bgLayer2)
+          .borderRadius(Theme.radiusMd)
           .margin({ right: 6, bottom: 6 })
           .onClick(() => {
             animateTo({ duration: Theme.motionBase, curve: Curve.Friction }, () => {
@@ -803,13 +803,13 @@ export struct SchedulesPage {
     Column() {
       Text(label)
         .fontSize(Theme.fontTiny)
-        .fontColor(Theme.textFaint)
+        .fontColor(Theme.labelTertiary)
         .width('100%')
       TextInput({ text: value, placeholder: hint })
         .fontSize(Theme.fontSmall)
-        .fontColor(Theme.text)
-        .backgroundColor(Theme.surfaceAlt)
-        .borderRadius(Theme.radiusSm)
+        .fontColor(Theme.labelPrimary)
+        .backgroundColor(Theme.bgLayer2)
+        .borderRadius(Theme.radiusMd)
         .margin({ top: 4 })
         .onChange(onChange)
     }
@@ -849,7 +849,7 @@ export struct SchedulesPage {
         })
         Text(`已选：${SchedulesPage.weekdayText(this.fWeekdays)}`)
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.textFaint)
+          .fontColor(Theme.labelTertiary)
           .width('100%')
           .margin({ top: 4 })
       } else if (this.fKind === 'cron') {
@@ -891,7 +891,7 @@ export struct SchedulesPage {
     Column() {
         Text(this.editingId.length > 0 ? '编辑定时任务' : '新建定时任务')
           .fontSize(Theme.fontBody)
-          .fontColor(Theme.text)
+          .fontColor(Theme.labelPrimary)
           .fontWeight(FontWeight.Medium)
           .width('100%')
 
@@ -905,7 +905,7 @@ export struct SchedulesPage {
             })
             Text('什么时候')
               .fontSize(Theme.fontTiny)
-              .fontColor(Theme.textFaint)
+              .fontColor(Theme.labelTertiary)
               .width('100%')
               .margin({ top: 12, bottom: 6 })
             this.kindChips()
@@ -914,7 +914,7 @@ export struct SchedulesPage {
             if (this.formError.length > 0) {
               Text(this.formError)
                 .fontSize(Theme.fontTiny)
-                .fontColor(Theme.danger)
+                .fontColor(Theme.stateErrorPrimary)
                 .width('100%')
                 .margin({ top: 10 })
             }
@@ -922,13 +922,13 @@ export struct SchedulesPage {
             Row() {
               Text('取消')
                 .fontSize(Theme.fontBody)
-                .fontColor(Theme.textDim)
+                .fontColor(Theme.labelSecondary)
                 .layoutWeight(1)
                 .textAlign(TextAlign.Center)
                 .height(Theme.touchTarget)
                 .padding({ top: 12, bottom: 12 })
                 .accessibilityText('取消')
-                .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+                .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
                 .onClick(() => {
                   if (!this.saving) {
                     this.closeSheet();
@@ -936,16 +936,16 @@ export struct SchedulesPage {
                 })
               Text(this.saving ? '保存中…' : '保存')
                 .fontSize(Theme.fontBody)
-                .fontColor(Theme.accentText)
+                .fontColor(Theme.labelOnColor)
                 .layoutWeight(1)
                 .textAlign(TextAlign.Center)
                 .height(Theme.touchTarget)
                 .padding({ top: 12, bottom: 12 })
-                .backgroundColor(this.saving ? Theme.accentDim : Theme.accent)
-                .borderRadius(Theme.radiusSm)
+                .backgroundColor(this.saving ? Theme.stateBusinessTertiary : Theme.brandPrimary)
+                .borderRadius(Theme.radiusMd)
                 .margin({ left: 10 })
                 .accessibilityText('保存')
-                .stateStyles({ pressed: { .backgroundColor(Theme.accentDim) } })
+                .stateStyles({ pressed: { .backgroundColor(Theme.stateBusinessTertiary) } })
                 .onClick(() => {
                   if (!this.saving) {
                     this.submit();
@@ -973,39 +973,39 @@ export struct SchedulesPage {
     Column() {
         Text('投递记录')
           .fontSize(Theme.fontBody)
-          .fontColor(Theme.text)
+          .fontColor(Theme.labelPrimary)
           .fontWeight(FontWeight.Medium)
           .width('100%')
         if (this.historyLoading) {
           LoadingProgress()
             .width(26)
             .height(26)
-            .color(Theme.accent)
+            .color(Theme.brandPrimary)
             .margin({ top: 18 })
         } else if (this.history === undefined) {
           Text('没拿到记录。')
             .fontSize(Theme.fontTiny)
-            .fontColor(Theme.textFaint)
+            .fontColor(Theme.labelTertiary)
             .margin({ top: 10 })
           Text('宿主暂时没返回这份记录；关掉这个面板再打开可以重试。')
             .fontSize(Theme.fontTiny)
-            .fontColor(Theme.textFaint)
+            .fontColor(Theme.labelTertiary)
             .margin({ top: 4 })
         } else {
           if (this.history.records.length === 0) {
             Text('这个任务还没投递过。')
               .fontSize(Theme.fontTiny)
-              .fontColor(Theme.textFaint)
+              .fontColor(Theme.labelTertiary)
               .margin({ top: 10 })
             Text('到点跑过第一次之后，这里会按时间列出每次投递的指令和消息号。')
               .fontSize(Theme.fontTiny)
-              .fontColor(Theme.textFaint)
+              .fontColor(Theme.labelTertiary)
               .margin({ top: 4 })
           }
           if (this.history.earlierPruned || this.history.earlierUnavailable) {
             Text(`只保留最近 ${this.history.retentionDays} 天 / ${this.history.retentionRecords} 条，更早的看不到。`)
               .fontSize(Theme.fontTiny)
-              .fontColor(Theme.warn)
+              .fontColor(Theme.stateWarnPrimary)
               .margin({ top: 8 })
           }
           Scroll() {
@@ -1015,16 +1015,16 @@ export struct SchedulesPage {
                   Row() {
                     Text(Fmt.when(r.deliveredAt.length > 0 ? r.deliveredAt : r.scheduledAt, Date.now()))
                       .fontSize(Theme.fontTiny)
-                      .fontColor(Theme.accent)
+                      .fontColor(Theme.brandPrimary)
                       .layoutWeight(1)
                     Text(Fmt.shortId(r.messageId))
                       .fontSize(Theme.fontTiny)
-                      .fontColor(Theme.textFaint)
+                      .fontColor(Theme.labelTertiary)
                   }
                   .width('100%')
                   Text(r.prompt)
                     .fontSize(Theme.fontSmall)
-                    .fontColor(Theme.textDim)
+                    .fontColor(Theme.labelSecondary)
                     .maxLines(3)
                     .textOverflow({ overflow: TextOverflow.Ellipsis })
                     .width('100%')
@@ -1033,7 +1033,7 @@ export struct SchedulesPage {
                 .width('100%')
                 .alignItems(HorizontalAlign.Start)
                 .padding({ top: 8, bottom: 8 })
-                .border({ width: { bottom: 1 }, color: Theme.divider })
+                .border({ width: { bottom: 1 }, color: Theme.borderL2 })
               }, (r: DeliveryRecord) => r.messageId + r.deliveredAt)
             }
             .width('100%')
@@ -1044,13 +1044,13 @@ export struct SchedulesPage {
         }
         Text('关闭')
           .fontSize(Theme.fontBody)
-          .fontColor(Theme.textDim)
+          .fontColor(Theme.labelSecondary)
           .width('100%')
           .textAlign(TextAlign.Center)
           .height(Theme.touchTarget)
           .padding({ top: 13, bottom: 6 })
           .accessibilityText('关闭')
-          .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+          .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
           .onClick(() => {
             this.closeSheet();
           })
@@ -1077,7 +1077,7 @@ export struct SchedulesPage {
       Column()
         .width('100%')
         .height('100%')
-        .backgroundColor(Theme.bg)
+        .backgroundColor(Theme.bgBase)
         .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
 
       Column() {
@@ -1086,16 +1086,16 @@ export struct SchedulesPage {
       }
       .width('100%')
       .height('100%')
-      .backgroundColor(Theme.bg)
+      .backgroundColor(Theme.bgBase)
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(Theme.bg)
+    .backgroundColor(Theme.bgBase)
     .bindSheet($$this.sheetOpen, this.sheetBody(), {
       height: this.sheetKind === 'action' ? SheetSize.FIT_CONTENT : SheetSize.MEDIUM,
       dragBar: true,
       showClose: false,
-      backgroundColor: Theme.surface,
+      backgroundColor: Theme.bgLayer1,
       keyboardAvoidMode: SheetKeyboardAvoidMode.RESIZE_ONLY,
       onDisappear: () => {
         this.closeSheet();

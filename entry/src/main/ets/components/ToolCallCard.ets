@@ -18,15 +18,15 @@ export struct ToolCallCard {
   /** 状态 → 颜色：running 琥珀、ok 绿、error 红、stopped 灰。 */
   private stateColor(): ResourceColor {
     if (this.block.state === 'running') {
-      return Theme.warn;
+      return Theme.stateWarnPrimary;
     }
     if (this.block.state === 'ok') {
-      return Theme.success;
+      return Theme.stateSuccessPrimary;
     }
     if (this.block.state === 'error') {
-      return Theme.danger;
+      return Theme.stateErrorPrimary;
     }
-    return Theme.textFaint;
+    return Theme.labelTertiary;
   }
 
   private stateText(): string {
@@ -96,7 +96,7 @@ export struct ToolCallCard {
           .fill(this.stateColor())
         Text(this.block.name.length > 0 ? this.block.name : '工具')
           .fontSize(Theme.fontSmall)
-          .fontColor(Theme.text)
+          .fontColor(Theme.labelPrimary)
           .fontWeight(FontWeight.Medium)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -110,12 +110,12 @@ export struct ToolCallCard {
         Blank()
         SymbolGlyph(this.open ? Icons.chevronDown : Icons.chevronRight)
           .fontSize(Theme.iconSizeSm)
-          .fontColor([Theme.textFaint])
+          .fontColor([Theme.labelTertiary])
       }
       .width('100%')
       .padding({ left: Theme.gap, right: Theme.gap, top: Theme.gapSm, bottom: Theme.gapSm })
       .constraintSize({ minHeight: Theme.touchTarget })
-      .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+      .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
       .accessibilityText(this.open ? '收起工具详情' : '展开工具详情')
       .onClick(() => {
         animateTo({ duration: Theme.motionBase, curve: Curve.Friction }, () => {
@@ -126,7 +126,7 @@ export struct ToolCallCard {
       if (this.summary().length > 0 && !this.open) {
         Text(this.summary())
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.textDim)
+          .fontColor(Theme.labelSecondary)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .width('100%')
@@ -137,43 +137,43 @@ export struct ToolCallCard {
         if (this.block.argsRaw.length > 0) {
           Text(ToolCallCard.head(this.block.argsRaw, 12))
             .fontSize(Theme.fontTiny)
-            .fontColor(Theme.codeText)
+            .fontColor(Theme.labelPrimary)
             .fontFamily('monospace')
             .width('100%')
             .maxLines(12)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .padding(8)
-            .backgroundColor(Theme.codeBg)
-            .borderRadius(Theme.radiusSm)
+            .backgroundColor(Theme.markdownCodeBlock)
+            .borderRadius(Theme.radiusMd)
             .margin({ left: 10, right: 10, bottom: 6 })
             .textAlign(TextAlign.Start)
         }
         if (this.block.output.length > 0) {
           Text(ToolCallCard.head(this.block.output, 20))
             .fontSize(Theme.fontTiny)
-            .fontColor(Theme.codeText)
+            .fontColor(Theme.labelPrimary)
             .fontFamily('monospace')
             .width('100%')
             .maxLines(20)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .padding(8)
-            .backgroundColor(Theme.codeBg)
-            .borderRadius(Theme.radiusSm)
+            .backgroundColor(Theme.markdownCodeBlock)
+            .borderRadius(Theme.radiusMd)
             .margin({ left: 10, right: 10, bottom: 8 })
             .textAlign(TextAlign.Start)
         }
         if (this.block.argsRaw.length === 0 && this.block.output.length === 0) {
           Text('参数与输出不上手机线路')
             .fontSize(Theme.fontTiny)
-            .fontColor(Theme.textFaint)
+            .fontColor(Theme.labelTertiary)
             .width('100%')
             .padding({ left: 22, right: 10, bottom: 8 })
         }
       }
     }
     .width('100%')
-    .backgroundColor(Theme.bubbleTool)
-    .borderRadius(Theme.radiusSm)
+    .backgroundColor(Theme.bgLayer2)
+    .borderRadius(Theme.radiusMd)
     .margin({ top: 6 })
   }
 }

@@ -106,12 +106,12 @@ export struct SubagentsPage {
 
   private activityColor(row: SubagentRow): ResourceColor {
     if (row.activity === 'running' || row.activity === 'working') {
-      return Theme.warn;
+      return Theme.stateWarnPrimary;
     }
     if (row.activity === 'inactive' || row.activity === 'idle') {
-      return Theme.textFaint;
+      return Theme.labelTertiary;
     }
-    return Theme.success;
+    return Theme.stateSuccessPrimary;
   }
 
   private title(row: SubagentRow): string {
@@ -206,7 +206,7 @@ export struct SubagentsPage {
     Row() {
       SymbolGlyph(Icons.back)
         .fontSize(Theme.iconSize)
-        .fontColor([Theme.text])
+        .fontColor([Theme.labelPrimary])
         .width(Theme.touchTarget)
         .height(Theme.touchTarget)
         .accessibilityText('返回')
@@ -218,12 +218,12 @@ export struct SubagentsPage {
         Text('子代理')
           .fontSize(Theme.fontTitle)
           .fontWeight(FontWeight.Medium)
-          .fontColor(Theme.text)
+          .fontColor(Theme.labelPrimary)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
         Text(this.caps.steer ? '支持插话（steer）' : '只能排队投递（queue）')
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.textFaint)
+          .fontColor(Theme.labelTertiary)
           .margin({ top: 1 })
       }
       .alignItems(HorizontalAlign.Start)
@@ -231,7 +231,7 @@ export struct SubagentsPage {
       Row() {
         Text('刷新')
           .fontSize(Theme.fontSmall)
-          .fontColor(Theme.accent)
+          .fontColor(Theme.brandPrimary)
       }
       .height(Theme.touchTarget)
       .padding({ left: Theme.gapSm, right: Theme.gapSm })
@@ -245,7 +245,7 @@ export struct SubagentsPage {
     .height(Theme.topBarHeight)
     .padding({ left: 6, right: 12 })
     .alignItems(VerticalAlign.Center)
-    .border({ width: { bottom: 1 }, color: Theme.divider })
+    .border({ width: { bottom: 1 }, color: Theme.borderL2 })
   }
 
   @Builder
@@ -254,7 +254,7 @@ export struct SubagentsPage {
       if (this.error.length > 0) {
         Text(this.error)
           .fontSize(Theme.fontTiny)
-          .fontColor(this.denial !== undefined ? Theme.warn : Theme.danger)
+          .fontColor(this.denial !== undefined ? Theme.stateWarnPrimary : Theme.stateErrorPrimary)
           .width('100%')
           .maxLines(3)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -262,7 +262,7 @@ export struct SubagentsPage {
       if (this.rootSessionId.length > 0 && this.rootSessionId !== this.parentId()) {
         Text(`根会话：${Fmt.shortId(this.rootSessionId)}`)
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.textFaint)
+          .fontColor(Theme.labelTertiary)
           .width('100%')
           .margin({ top: 4 })
       }
@@ -278,7 +278,7 @@ export struct SubagentsPage {
       Row() {
         Text(this.title(row))
           .fontSize(Theme.fontBody)
-          .fontColor(Theme.text)
+          .fontColor(Theme.labelPrimary)
           .fontWeight(FontWeight.Medium)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -292,7 +292,7 @@ export struct SubagentsPage {
       if (row.description.length > 0 && row.description !== this.title(row)) {
         Text(row.description)
           .fontSize(Theme.fontSmall)
-          .fontColor(Theme.textDim)
+          .fontColor(Theme.labelSecondary)
           .maxLines(2)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .width('100%')
@@ -301,7 +301,7 @@ export struct SubagentsPage {
 
       Text(this.subtitle(row))
         .fontSize(Theme.fontTiny)
-        .fontColor(Theme.textFaint)
+        .fontColor(Theme.labelTertiary)
         .width('100%')
         .margin({ top: 4 })
         .maxLines(1)
@@ -312,22 +312,22 @@ export struct SubagentsPage {
           LoadingProgress()
             .width(16)
             .height(16)
-            .color(Theme.accent)
+            .color(Theme.brandPrimary)
         } else {
           if (this.canInterrupt(row)) {
             Row() {
               Text('打断')
                 .fontSize(Theme.fontTiny)
-                .fontColor(Theme.danger)
+                .fontColor(Theme.stateErrorPrimary)
             }
             .height(Theme.touchTarget)
             .padding({ left: Theme.gap, right: Theme.gap })
             .alignItems(VerticalAlign.Center)
-            .backgroundColor(Theme.surfaceAlt)
-            .borderRadius(Theme.radiusSm)
+            .backgroundColor(Theme.bgLayer2)
+            .borderRadius(Theme.radiusMd)
             .margin({ right: Theme.gapSm })
             .accessibilityText('打断子代理')
-            .stateStyles({ pressed: { .backgroundColor(Theme.surfaceHi) } })
+            .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
             .onClick(() => {
               this.interrupt(row);
             })
@@ -335,13 +335,13 @@ export struct SubagentsPage {
           Row() {
             Text(row.targetKnown ? '补一句话' : '补话（目标未知）')
               .fontSize(Theme.fontTiny)
-              .fontColor(row.targetKnown ? Theme.accentText : Theme.textFaint)
+              .fontColor(row.targetKnown ? Theme.labelOnColor : Theme.labelTertiary)
           }
           .height(Theme.touchTarget)
           .padding({ left: Theme.gap, right: Theme.gap })
           .alignItems(VerticalAlign.Center)
-          .backgroundColor(row.targetKnown ? Theme.accent : Theme.surfaceAlt)
-          .borderRadius(Theme.radiusSm)
+          .backgroundColor(row.targetKnown ? Theme.brandPrimary : Theme.bgLayer2)
+          .borderRadius(Theme.radiusMd)
           .accessibilityText('给子代理补一句话')
           .stateStyles({ pressed: { .opacity(0.6) } })
           .onClick(() => {
@@ -355,8 +355,8 @@ export struct SubagentsPage {
     .width('100%')
     .alignItems(HorizontalAlign.Start)
     .padding(14)
-    .backgroundColor(Theme.surface)
-    .borderRadius(Theme.radius)
+    .backgroundColor(Theme.bgLayer1)
+    .borderRadius(Theme.radiusLg)
     .margin({ bottom: 10 })
   }
 
@@ -366,10 +366,10 @@ export struct SubagentsPage {
       LoadingProgress()
         .width(32)
         .height(32)
-        .color(Theme.accent)
+        .color(Theme.brandPrimary)
       Text('正在读子代理…')
         .fontSize(Theme.fontTiny)
-        .fontColor(Theme.textFaint)
+        .fontColor(Theme.labelTertiary)
         .margin({ top: 10 })
     }
     .width('100%')
@@ -382,18 +382,18 @@ export struct SubagentsPage {
     Column() {
       Text(this.parentAvailable ? '这个会话现在没有子代理' : '找不到这个父会话')
         .fontSize(Theme.fontBody)
-        .fontColor(Theme.textDim)
+        .fontColor(Theme.labelSecondary)
       Text(this.parentAvailable
         ? '主代理派出子代理干活时，这里会出现它们的进度。'
         : '父会话可能已经被归档或删除，回上一层刷新看看。')
         .fontSize(Theme.fontTiny)
-        .fontColor(Theme.textFaint)
+        .fontColor(Theme.labelTertiary)
         .margin({ top: 6 })
         .textAlign(TextAlign.Center)
       Row() {
         Text(this.parentAvailable ? '刷新' : '返回上一层')
           .fontSize(Theme.fontSmall)
-          .fontColor(Theme.accent)
+          .fontColor(Theme.brandPrimary)
       }
       .height(Theme.touchTarget)
       .padding({ left: Theme.gapLg, right: Theme.gapLg })
@@ -442,7 +442,7 @@ export struct SubagentsPage {
       if (this.promptFor !== undefined) {
         Text('给 ' + this.title(this.promptFor) + ' 补一句')
           .fontSize(Theme.fontBody)
-          .fontColor(Theme.text)
+          .fontColor(Theme.labelPrimary)
           .fontWeight(FontWeight.Medium)
           .width('100%')
 
@@ -457,15 +457,15 @@ export struct SubagentsPage {
           ? 'steer：宿主把它插进子代理正在跑的回合里。'
           : 'queue：等子代理这一轮结束再投递。')
           .fontSize(Theme.fontTiny)
-          .fontColor(Theme.textFaint)
+          .fontColor(Theme.labelTertiary)
           .width('100%')
           .margin({ top: Theme.gapSm })
 
         TextArea({ text: this.promptText, placeholder: '说点什么…' })
           .fontSize(Theme.fontSmall)
-          .fontColor(Theme.text)
-          .backgroundColor(Theme.surfaceAlt)
-          .borderRadius(Theme.radiusSm)
+          .fontColor(Theme.labelPrimary)
+          .backgroundColor(Theme.bgLayer2)
+          .borderRadius(Theme.radiusMd)
           .height(110)
           .width('100%')
           .margin({ top: Theme.gap })
@@ -476,7 +476,7 @@ export struct SubagentsPage {
         if (this.promptError.length > 0) {
           Text(this.promptError)
             .fontSize(Theme.fontTiny)
-            .fontColor(Theme.danger)
+            .fontColor(Theme.stateErrorPrimary)
             .width('100%')
             .margin({ top: Theme.gapSm })
         }
@@ -484,7 +484,7 @@ export struct SubagentsPage {
         Row() {
           Text('取消')
             .fontSize(Theme.fontBody)
-            .fontColor(Theme.textDim)
+            .fontColor(Theme.labelSecondary)
             .layoutWeight(1)
             .textAlign(TextAlign.Center)
             .padding({ top: 12, bottom: 12 })
@@ -495,12 +495,12 @@ export struct SubagentsPage {
             })
           Text(this.sending ? '发送中…' : '发送')
             .fontSize(Theme.fontBody)
-            .fontColor(Theme.accentText)
+            .fontColor(Theme.labelOnColor)
             .layoutWeight(1)
             .textAlign(TextAlign.Center)
             .padding({ top: 12, bottom: 12 })
-            .backgroundColor(this.sending ? Theme.accentDim : Theme.accent)
-            .borderRadius(Theme.radiusSm)
+            .backgroundColor(this.sending ? Theme.stateBusinessTertiary : Theme.brandPrimary)
+            .borderRadius(Theme.radiusMd)
             .margin({ left: Theme.gap })
             .onClick(() => {
               if (!this.sending) {
@@ -521,15 +521,15 @@ export struct SubagentsPage {
     Row() {
       Text(enabled ? label : label + '（宿主不支持）')
         .fontSize(Theme.fontTiny)
-        .fontColor(!enabled ? Theme.textFaint
-          : (this.promptDelivery === key ? Theme.accentText : Theme.textDim))
+        .fontColor(!enabled ? Theme.labelTertiary
+          : (this.promptDelivery === key ? Theme.labelOnColor : Theme.labelSecondary))
     }
     .height(Theme.touchTarget)
     .padding({ left: Theme.gap, right: Theme.gap })
     .alignItems(VerticalAlign.Center)
-    .backgroundColor(!enabled ? Theme.surfaceAlt
-      : (this.promptDelivery === key ? Theme.accent : Theme.surfaceAlt))
-    .borderRadius(Theme.radiusSm)
+    .backgroundColor(!enabled ? Theme.bgLayer2
+      : (this.promptDelivery === key ? Theme.brandPrimary : Theme.bgLayer2))
+    .borderRadius(Theme.radiusMd)
     .margin({ right: Theme.gapSm })
     .stateStyles({ pressed: { .opacity(0.6) } })
     .onClick(() => {
@@ -544,7 +544,7 @@ export struct SubagentsPage {
       Column()
         .width('100%')
         .height('100%')
-        .backgroundColor(Theme.bg)
+        .backgroundColor(Theme.bgBase)
         .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
       Column() {
       this.topBar()
@@ -559,12 +559,12 @@ export struct SubagentsPage {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(Theme.bg)
+    .backgroundColor(Theme.bgBase)
     .bindSheet($$this.promptOpen, this.promptSheet(), {
       height: SheetSize.FIT_CONTENT,
       dragBar: true,
       showClose: false,
-      backgroundColor: Theme.surface,
+      backgroundColor: Theme.bgLayer1,
       keyboardAvoidMode: SheetKeyboardAvoidMode.RESIZE_ONLY,
       onDisappear: () => {
         this.promptOpen = false;
