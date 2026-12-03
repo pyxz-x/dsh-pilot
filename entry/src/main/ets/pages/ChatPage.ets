@@ -8,7 +8,7 @@
  *
  * 帧形状见 docs/host-api-shapes.md §4.6 / §4.8。
  */
-import { curves, promptAction } from '@kit.ArkUI';
+import { curves, LengthMetrics, promptAction } from '@kit.ArkUI';
 import { Theme } from '../common/Theme';
 import { ToastHub } from '../common/ToastHub';
 import { Onboarding } from '../common/Onboarding';
@@ -88,12 +88,22 @@ const FAN_ANGLES: number[] = [-47, -16, 16, 47];
 /** 宿主指纹的轮询周期（毫秒）：appState 不是 @State，只能靠轮询发现变化。 */
 const HOST_TICK: number = 1000;
 /** 右侧轮次横杠：热区 16×16、2vp 间距，和 DSH 的 TURN_SPACING 一个量级。 */
-const RAIL_HIT: number = 16;
+const RAIL_HIT: number = 24;
 const RAIL_MARK_H: number = 16;
 const RAIL_MARK_GAP: number = 2;
 /** 按住横杠时弹出的指令提示卡（DSH 是 `.preview`：宽 min(300, 100cqw-120)、高 ≤100）。 */
 const RAIL_CARD_W: number = 260;
 const RAIL_CARD_GAP: number = 10;
+/** 轨道顶边距（和顶栏留出呼吸位）。 */
+const RAIL_TOP: number = 20;
+/** 轨道多高之内整条铺开，超了就在框内滚动（DSH `max-height: min(band - 64, 420)`）。 */
+const RAIL_MAX_H: number = 420;
+const RAIL_BAND_GAP: number = 64;
+/** 轨道上下留白（DSH `RAIL_INSET_PX = 6`）与两端渐隐带（DSH `FADE_PX = 24`）。 */
+const RAIL_INSET: number = 6;
+const RAIL_FADE: number = 24;
+/** 相邻两根横杠的节距：16 高的热区 + 2 的缝（DSH 是固定 10px 一节）。 */
+const RAIL_PITCH: number = RAIL_MARK_H + RAIL_MARK_GAP;
 /** 超过这么久没心跳就当掉线（心跳 15s 一拍）。 */
 const BEAT_STALE: number = 45000;
 /** 已读上报的节流间隔，别每个 chunk 都打一次。 */
@@ -209,6 +219,8 @@ export struct ChatPage {
   /** 消息区实测高度与提示卡实测高度：用来把提示卡夹在可视区，别顶出上下边。 */
   @State railAreaH: number = 0;
   @State railCardH: number = 0;
+  /** 轨道框内已经滚掉多少（框内滚动时提示卡要跟着横杠一起走）。 */
+  @State railScrollY: number = 0;
   // 新建会话（半模态）
   @State newCwd: string = '';
   @State pickerOpen: boolean = false;
@@ -217,6 +229,8 @@ export struct ChatPage {
   // ---- 非渲染态
   private handle: StreamHandle | undefined = undefined;
   private scroller: Scroller = new Scroller();
+  /** 轮次轨道的内部滚动器：横杠多到超过可视带时框内滚，不往上下溢出。 */
+  private railScroller: Scroller = new Scroller();
   private lastSeq: number = 0;
   private scrollTimer: number = -1;
   private beatTimer: number = -1;
@@ -372,6 +386,7 @@ export struct ChatPage {
     }
     this.activeTurn = index;
     this.scroller.scrollToIndex(this.turnAnchors[index]);
+    this.railFollow(index);
   }
 
   /** 抬起手指后让提示卡再留一会儿，够看清一行指令 + 三行回复。 */
@@ -427,14 +442,85 @@ export struct ChatPage {
     return '';
   }
 
+  /** 轨道可见带的高度：DSH 的 `max-height: min(max(0, band - 64px), 420px)`。 */
+  private railBandH(): number {
+    const band: number = this.railAreaH - RAIL_BAND_GAP;
+    if (band <= 0) {
+      return 0;
+    }
+    return band > RAIL_MAX_H ? RAIL_MAX_H : band;
+  }
+
+  /** 轨道的完整内容高（横杠 + 上下留白）。 */
+  private railContentH(): number {
+    const n: number = this.turnAnchors.length;
+    if (n === 0) {
+      return 0;
+    }
+    return n * RAIL_PITCH - RAIL_MARK_GAP + RAIL_INSET * 2;
+  }
+
+  /** 轨道框的实际高度：装得下就铺满，装不下就取带宽上限（之后框内滚）。 */
+  private railViewH(): number {
+    const content: number = this.railContentH();
+    const cap: number = this.railBandH();
+    if (cap <= 0) {
+      return content;
+    }
+    return content > cap ? cap : content;
+  }
+
+  /** 横杠是不是已经多到要框内滚动。 */
+  private railOverflow(): boolean {
+    const cap: number = this.railBandH();
+    return cap > 0 && this.railContentH() > cap;
+  }
+
+  /**
+   * 让某一根横杠落在两端渐隐带之间：已经看得见就不动，
+   * 被挤出去才把它滚到框中央（DSH 的 `scrollToIndex(..., 'if-needed')` + scrollPadding 24）。
+   */
+  private railFollow(index: number): void {
+    if (index < 0 || !this.railOverflow()) {
+      return;
+    }
+    const cap: number = this.railViewH();
+    const center: number = RAIL_INSET + index * RAIL_PITCH + RAIL_MARK_H / 2;
+    const current: number = this.railScrollY;
+    if (center >= current + RAIL_FADE && center <= current + cap - RAIL_FADE) {
+      return;
+    }
+    let target: number = center - cap / 2;
+    const max: number = this.railContentH() - cap;
+    if (target < 0) {
+      target = 0;
+    }
+    if (target > max) {
+      target = max;
+    }
+    this.railScroller.scrollTo({ xOffset: 0, yOffset: target, animation: { duration: 200, curve: Curve.EaseOut } });
+  }
+
+  /** 提示卡要跟的那一根横杠现在还在框里吗（框内滚动后可能已经滚出去）。 */
+  private previewMarkVisible(): boolean {
+    if (this.railPreview < 0) {
+      return false;
+    }
+    const view: number = this.railViewH();
+    const center: number = RAIL_INSET + this.railPreview * RAIL_PITCH + RAIL_MARK_H / 2;
+    return center > this.railScrollY && center < this.railScrollY + view;
+  }
+
   /**
    * 提示卡顶边：竖直居中到那一根横杠（横杠高 16 + 间距 2，起于 padding-top 20），
    * 再夹进可视区——DSH 的 `.preview` 用 clamp(0, center - h/2, 100% - h) 也是这个意思。
+   * 轨道框内滚动时横杠的位置要减掉已滚掉的量。
    */
   private previewTop(): number {
     const cardH: number = this.railCardH > 0 ? this.railCardH : 64;
-    const markTop: number = 20 + this.railPreview * (RAIL_MARK_H + RAIL_MARK_GAP);
-    let y: number = markTop + RAIL_MARK_H / 2 - cardH / 2;
+    const markCenter: number = RAIL_TOP + RAIL_INSET + this.railPreview * RAIL_PITCH
+      + RAIL_MARK_H / 2 - this.railScrollY;
+    let y: number = markCenter - cardH / 2;
     const bottomLimit: number = this.railAreaH - cardH - Theme.gapSm;
     if (bottomLimit > Theme.gapSm && y > bottomLimit) {
       y = bottomLimit;
@@ -2164,50 +2250,69 @@ export struct ChatPage {
    */
   @Builder
   turnRail() {
-    Column({ space: 2 }) {
-      ForEach(this.turnAnchors, (anchor: number, index: number) => {
-        // 2vp 的横杠本身点不着，外面套一层 16vp 高的热区
-        // 长度照 DSH：静止 scaleX(0.6)、按住预览 0.9、当前 1.0（基准 20vp）
-        Column() {
-          Row()
-            .width(index === this.activeTurn ? 20 : (index === this.railPreview ? 18 : 12))
-            .height(2)
-            .borderRadius(2)
-            .backgroundColor(index === this.activeTurn ? Theme.labelPrimary
-              : (index === this.railPreview ? Theme.labelTertiary : Theme.borderL4))
-        }
-        .width(16)
-        .height(16)
-        .justifyContent(FlexAlign.Center)
-        .alignItems(HorizontalAlign.End)
-        .accessibilityText(`跳到第 ${index + 1} 轮提问`)
-        .onTouch((event: TouchEvent) => {
-          if (event.type === TouchType.Down) {
-            // 手一放上去就出提示卡，不用等长按判定
-            this.railPreview = index;
-          } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
-            setTimeout(() => {
-              if (this.railPreview === index) {
+    Column() {
+      // 横杠多到超出一屏时只在这个框里滚（DSH 的 `.scroller`），两端留 24vp 渐隐
+      Scroll(this.railScroller) {
+        Column({ space: RAIL_MARK_GAP }) {
+          ForEach(this.turnAnchors, (anchor: number, index: number) => {
+            // 2vp 的横杠本身点不着，外面套一层 20×16 的热区
+            // 长度照 DSH：静止 scaleX(0.6)、按住预览 0.9、当前 1.0（基准 20vp）
+            Column() {
+              Row()
+                .width(index === this.activeTurn ? 20 : (index === this.railPreview ? 18 : 12))
+                .height(2)
+                .borderRadius(2)
+                .backgroundColor(index === this.activeTurn ? Theme.labelPrimary
+                  : (index === this.railPreview ? Theme.labelTertiary : Theme.borderL4))
+            }
+            .width(20)
+            .height(16)
+            .justifyContent(FlexAlign.Center)
+            .alignItems(HorizontalAlign.End)
+            .accessibilityText(`跳到第 ${index + 1} 轮提问`)
+            .onTouch((event: TouchEvent) => {
+              if (event.type === TouchType.Down) {
+                // 手一放上去就出提示卡，不用等长按判定
+                this.railPreview = index;
+              } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
+                setTimeout(() => {
+                  if (this.railPreview === index) {
+                    this.railPreview = -1;
+                  }
+                }, 1200);
+              }
+            })
+            .onHover((isHover: boolean) => {
+              if (isHover) {
+                this.railPreview = index;
+              } else if (this.railPreview === index) {
                 this.railPreview = -1;
               }
-            }, 1200);
-          }
-        })
-        .onHover((isHover: boolean) => {
-          if (isHover) {
-            this.railPreview = index;
-          } else if (this.railPreview === index) {
-            this.railPreview = -1;
-          }
-        })
-        .onClick(() => {
-          this.jumpToTurn(index);
-        })
-      }, (anchor: number, index: number) => `t|${anchor}|${index}`)
+            })
+            .onClick(() => {
+              this.jumpToTurn(index);
+            })
+          }, (anchor: number, index: number) => `t|${anchor}|${index}`)
+        }
+        .width(RAIL_HIT)
+        .alignItems(HorizontalAlign.End)
+        .padding({ top: RAIL_INSET, bottom: RAIL_INSET })
+      }
+      .width(RAIL_HIT)
+      .height(this.railViewH())
+      .scrollBar(BarState.Off)
+      .edgeEffect(EdgeEffect.None)
+      .fadingEdge(true, { fadingEdgeLength: LengthMetrics.vp(RAIL_FADE) })
+      .onDidScroll((xOffset: number, yOffset: number, state: ScrollState) => {
+        const y: number = this.railScroller.currentOffset().yOffset;
+        if (Math.abs(y - this.railScrollY) > 0.5) {
+          this.railScrollY = y;
+        }
+      })
     }
-    .width(16)
+    .width(RAIL_HIT)
     .alignItems(HorizontalAlign.End)
-    .padding({ top: 20, right: 4 })
+    .padding({ top: RAIL_TOP, right: 4 })
   }
 
   /**
@@ -2346,6 +2451,9 @@ export struct ChatPage {
       }
       if (at !== this.activeTurn) {
         this.activeTurn = at;
+      }
+      if (this.railPreview < 0) {
+        this.railFollow(at);
       }
     })
   }
@@ -2536,7 +2644,7 @@ export struct ChatPage {
             if (this.turnAnchors.length > 1) {
               this.turnRail()
             }
-            if (this.turnAnchors.length > 1 && this.railPreview >= 0) {
+            if (this.turnAnchors.length > 1 && this.previewMarkVisible()) {
               Column() {
                 this.railPreviewCard()
               }
