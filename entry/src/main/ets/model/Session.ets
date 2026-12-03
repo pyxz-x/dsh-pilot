@@ -164,6 +164,8 @@ export interface QuestionCard {
 /** 模型清单（只取 UI 需要用到的部分）。 */
 export interface ModelChoice {
   provider: string;
+  /** 渠道显示名（菜单分组标题用；宿主没报就回退成 provider id）。 */
+  providerName: string;
   model: string;
   name: string;
   efforts: string[];

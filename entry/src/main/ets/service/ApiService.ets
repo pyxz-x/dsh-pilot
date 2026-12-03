@@ -423,6 +423,7 @@ export class ApiService {
         }
         out.push({
           provider: provider,
+          providerName: groupName.length > 0 ? groupName : provider,
           model: Parse.str(m['id']),
           name: Parse.str(m['name']) || Parse.str(m['id']),
           efforts: efforts,

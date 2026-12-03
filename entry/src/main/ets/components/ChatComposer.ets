@@ -7,8 +7,10 @@
  *  - 卡片里上边是输入区（min-height 36、内距 4/8/0/14，字号 14/行高 24），
  *    下边是工具行（内距 2/8/6、左右分布、间隔 12）；
  *  - 工具行左侧是「+」（28 圆、底 Specific.selector）、「计划」chip、「权限」chip；
- *    右侧（margin-left:auto）是模型 Select（13/20/500、高 28、圆角 8、透明底 + 尾部 chevron）
- *    与发送圆钮（DSH 的 .primary：34 圆、蓝底、白箭头、禁用时 0.4 不透明度）。
+ *    右侧是模型触发件（13/20、档位小字 + 尾部 chevron）与发送圆钮（DSH 的 .primary：
+ *    34 圆、蓝底、白箭头、禁用时 0.4 不透明度）。
+ *  - 模型与权限都不是「弹一整块面板」，而是照 DSH 的 MenuSurface：用 bindPopup 锚在
+ *    触发件**上方**弹出的浮层菜单（模型两级：根菜单「模型 / 推理档位」→ 清单）。
  *
  * ArkUI 没有「高度自适应且限行」的现成控件，所以用 TextArea + constraintSize 的
  * maxHeight 做视觉上限（约 6 行），超过就内部滚动。
@@ -28,6 +30,10 @@ import {
 } from '../service/ApiComposer';
 
 const TAG = 'ChatComposer';
+
+/** 浮层菜单宽度：DSH 的 .menu 是 min(420, 100vw-24) 的 fit-content，手机上固定宽度更稳。 */
+const MENU_W_MODEL: number = 300;
+const MENU_W_PERM: number = 240;
 
 /** 把候选路径截成人看得懂的一行。 */
 function shortPath(path: string): string {
@@ -97,14 +103,23 @@ export struct ChatComposer {
   /** 停止本轮。 */
   onStop: () => void = () => {
   };
-  /** 请求打开模型选择面板（长按模型下拉时用，里面还有推理档位）。 */
-  onPickModel: () => void = () => {
-  };
-  /** 模型清单：DSH 的 .select 就在工具行里内联展开，不再弹面板。 */
+  /** 模型清单：工具行里的触发件点开就是锚在它上方的两级菜单。 */
   models: ModelChoice[] = [];
   /** 选中某个模型：页面负责去调宿主。 */
   onPickModelAt: (provider: string, model: string) => void = () => {
   };
+  /** 选中某个推理档位（模型不变）。 */
+  onPickEffort: (effort: string, label: string) => void = () => {
+  };
+  /** 当前模型的 `provider/model`：菜单里打勾用。 */
+  @Prop modelKey: string = '';
+  /** 当前推理档位的显示名（空串 = 默认档）。 */
+  @Prop effortLabel: string = '';
+  /** 当前推理档位 id。 */
+  @Prop currentEffort: string = '';
+  /** 当前模型可选的推理档位 id / 显示名（一一对应）。 */
+  @Prop efforts: string[] = [];
+  @Prop effortNames: string[] = [];
 
   @State text: string = '';
 
@@ -126,6 +141,13 @@ export struct ChatComposer {
 
   // 计划模式
   @State planActive: boolean = false;
+
+  // 工具行的两个上弹菜单：DSH 把菜单 portal 到 body 再按 anchor 定位，
+  // ArkUI 这边用 bindPopup（placement: Top）挂在触发件上，效果等价。
+  @State modelMenuOpen: boolean = false;
+  /** 模型菜单的层级：root（模型 / 推理档位两行）→ model / effort 清单。 */
+  @State modelPane: string = 'root';
+  @State permMenuOpen: boolean = false;
 
   // 待发送的图片
   @State imageB64: string = '';
@@ -190,8 +212,6 @@ export struct ChatComposer {
     this.sheetOpen = true;
     if (kind === 'command') {
       this.loadCommands();
-    } else if (kind === 'permission') {
-      this.loadPermission();
     } else if (kind === 'ref') {
       this.loadRefs();
     }
@@ -447,11 +467,12 @@ export struct ChatComposer {
     .backgroundColor(Color.Transparent)
     .enabled(!this.disabled)
     .stateStyles({ pressed: { .backgroundColor(Theme.interactiveBgHover) } })
-    .accessibilityText('切换权限档位')
+    .accessibilityText('切换权限档位，菜单在按钮上方弹出')
+    .stateStyles({ pressed: { .backgroundColor(Theme.interactiveBgHover) } })
     .onClick(() => {
-      this.loadPermission();
-      this.openSheet('permission');
+      this.openPermMenu();
     })
+    .bindPopup($$this.permMenuOpen, this.permPopup())
   }
 
   /** 权限档短名：预设名的中文标签去掉括号里的英文（「只读（read-only）」→「只读」）。 */
@@ -464,61 +485,338 @@ export struct ChatComposer {
     return this.permCurrent.length > 0 ? shortLabel(this.permCurrent) : '权限';
   }
 
-  /** 模型下拉的选项：DSH 的 .select 直接列模型名，分组信息放选项右半边不方便，这里只放名字。 */
-  private modelOptions(): SelectOption[] {
-    const options: SelectOption[] = [];
-    for (let i = 0; i < this.models.length; i++) {
-      const m: ModelChoice = this.models[i];
-      options.push({ value: m.name.length > 0 ? m.name : `${m.provider}/${m.model}` });
-    }
-    return options;
+  // ------------------------------------------------------------ 上弹菜单（模型 / 权限）
+
+  /** 菜单外壳的公共参数：DSH `.menu` 的 padding 4 / radius-md / elevation-prominent。 */
+  private popupBase(builder: CustomBuilder, width: number, onHide: () => void): CustomPopupOptions {
+    return {
+      builder: builder,
+      placement: Placement.Top,
+      showInSubWindow: false,
+      enableArrow: false,
+      autoCancel: true,
+      mask: true,
+      popupColor: Theme.bgLayer1,
+      backgroundBlurStyle: BlurStyle.NONE,
+      radius: Theme.radiusMd,
+      shadow: { radius: 24, color: '#1F000000', offsetX: 0, offsetY: 8 },
+      width: width,
+      // DSH 的 .menu 底边离触发器 8px（bottom: calc(anchor(top) + 8px)）。
+      targetSpace: 8,
+      onStateChange: (event: PopupStateChangeParam) => {
+        if (!event.isVisible) {
+          onHide();
+        }
+      }
+    };
   }
 
-  private modelIndex(): number {
+  private modelPopup(): CustomPopupOptions {
+    return this.popupBase(this.modelMenuCard, MENU_W_MODEL, () => {
+      this.modelMenuOpen = false;
+    });
+  }
+
+  private permPopup(): CustomPopupOptions {
+    return this.popupBase(this.permMenuCard, MENU_W_PERM, () => {
+      this.permMenuOpen = false;
+    });
+  }
+
+  /** 按渠道分组：返回去重后的渠道名（DSH 的 MenuGroup 标题）。 */
+  private providerGroups(): string[] {
+    const out: string[] = [];
     for (let i = 0; i < this.models.length; i++) {
-      const m: ModelChoice = this.models[i];
-      const label: string = m.name.length > 0 ? m.name : `${m.provider}/${m.model}`;
-      if (label === this.modelLabel) {
-        return i;
+      const name: string = this.models[i].providerName.length > 0
+        ? this.models[i].providerName : this.models[i].provider;
+      if (out.indexOf(name) < 0) {
+        out.push(name);
       }
     }
-    return 0;
+    return out;
+  }
+
+  private modelsOf(group: string): ModelChoice[] {
+    const out: ModelChoice[] = [];
+    for (let i = 0; i < this.models.length; i++) {
+      const m: ModelChoice = this.models[i];
+      const name: string = m.providerName.length > 0 ? m.providerName : m.provider;
+      if (name === group) {
+        out.push(m);
+      }
+    }
+    return out;
+  }
+
+  private modelText(m: ModelChoice): string {
+    return m.name.length > 0 ? m.name : `${m.provider}/${m.model}`;
+  }
+
+  private isCurrentModel(m: ModelChoice): boolean {
+    return this.modelKey.length > 0 && `${m.provider}/${m.model}` === this.modelKey;
+  }
+
+  private openModelMenu(): void {
+    this.permMenuOpen = false;
+    // DSH：还没选过模型就直接进清单，选过就先进根菜单。
+    this.modelPane = (this.modelKey.length > 0 && this.efforts.length > 1) ? 'root' : 'model';
+    this.modelMenuOpen = true;
+  }
+
+  private openPermMenu(): void {
+    this.modelMenuOpen = false;
+    this.loadPermission();
+    this.permMenuOpen = true;
+  }
+
+  private pickModelRow(m: ModelChoice): void {
+    this.modelMenuOpen = false;
+    this.onPickModelAt(m.provider, m.model);
+  }
+
+  private pickEffortRow(effort: string, label: string): void {
+    this.modelMenuOpen = false;
+    this.onPickEffort(effort, label);
+  }
+
+  private pickPermRow(preset: PermissionPreset): void {
+    this.permMenuOpen = false;
+    this.selectPreset(preset);
+  }
+
+  private effortText(index: number, effort: string): string {
+    return this.effortNames.length > index ? this.effortNames[index] : effort;
+  }
+
+  /** 通用行：34 高、13/18、行尾 14px 勾（DSH `.option` + `.check`）。 */
+  @Builder
+  menuRow(label: string, selected: boolean, onTap: () => void) {
+    Row() {
+      Text(label)
+        .fontSize(Theme.fontChip)
+        .lineHeight(18)
+        .fontColor(Theme.labelPrimary)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .layoutWeight(1)
+      if (selected) {
+        SymbolGlyph(Icons.check)
+          .fontSize(14)
+          .fontColor([Theme.labelPrimary])
+          .width(14)
+          .height(14)
+          .margin({ left: 6 })
+      }
+    }
+    .width('100%')
+    .constraintSize({ minHeight: 34 })
+    .padding({ left: 7, right: 7, top: 5, bottom: 5 })
+    .borderRadius(Theme.radiusMd)
+    .stateStyles({ pressed: { .backgroundColor(Theme.interactiveBgHover) } })
+    .onClick(() => {
+      onTap();
+    })
+  }
+
+  /** 两级根行：左标签、右当前值、尾部 12px 右箭头（DSH `.cell`）。 */
+  @Builder
+  menuCell(label: string, value: string, onTap: () => void) {
+    Row() {
+      Text(label)
+        .fontSize(Theme.fontChip)
+        .lineHeight(Theme.lineHeightChip)
+        .fontColor(Theme.labelPrimary)
+        .maxLines(1)
+      Text(value)
+        .fontSize(Theme.fontChip)
+        .lineHeight(Theme.lineHeightChip)
+        .fontColor(Theme.labelTertiary)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .layoutWeight(1)
+        .textAlign(TextAlign.End)
+        .margin({ left: 6 })
+      SymbolGlyph(Icons.chevronRight)
+        .fontSize(12)
+        .fontColor([Theme.labelTertiary])
+        .margin({ left: 4 })
+    }
+    .width('100%')
+    .height(34)
+    .padding({ left: 8, right: 8 })
+    .borderRadius(Theme.radiusMd)
+    .stateStyles({ pressed: { .backgroundColor(Theme.interactiveBgHover) } })
+    .onClick(() => {
+      onTap();
+    })
+  }
+
+  @Builder
+  menuGroupTitle(text: string) {
+    Text(text)
+      .fontSize(Theme.fontTiny)
+      .fontColor(Theme.labelTertiary)
+      .width('100%')
+      .maxLines(1)
+      .padding({ left: 7, right: 7, top: 6, bottom: 2 })
+  }
+
+  @Builder
+  menuStatus(text: string) {
+    Text(text)
+      .fontSize(Theme.fontSmall)
+      .lineHeight(18)
+      .fontColor(Theme.labelTertiary)
+      .width('100%')
+      .padding({ left: 8, right: 8, top: 8, bottom: 8 })
+  }
+
+  @Builder
+  modelRootPane() {
+    Column() {
+      this.menuCell('模型', this.modelLabel.length > 0 ? this.modelLabel : '选择模型', () => {
+        this.modelPane = 'model';
+      })
+      if (this.efforts.length > 1) {
+        this.menuCell('推理档位', this.effortLabel.length > 0 ? this.effortLabel : '默认', () => {
+          this.modelPane = 'effort';
+        })
+      }
+    }
+    .width('100%')
+  }
+
+  @Builder
+  modelListPane() {
+    Scroll() {
+      Column() {
+        if (this.models.length === 0) {
+          this.menuStatus('还没拿到模型清单')
+        } else {
+          ForEach(this.providerGroups(), (group: string) => {
+            this.menuGroupTitle(group)
+            ForEach(this.modelsOf(group), (m: ModelChoice) => {
+              this.menuRow(this.modelText(m), this.isCurrentModel(m), () => {
+                this.pickModelRow(m);
+              })
+            }, (m: ModelChoice) => `${m.provider}/${m.model}`)
+          }, (group: string) => group)
+        }
+      }
+      .width('100%')
+    }
+    .width('100%')
+    .constraintSize({ maxHeight: 320 })
+    .scrollBar(BarState.Off)
+    .edgeEffect(EdgeEffect.Spring)
+  }
+
+  @Builder
+  effortListPane() {
+    Scroll() {
+      Column() {
+        if (this.efforts.length === 0) {
+          this.menuStatus('这个模型没有可选的推理档位')
+        } else {
+          ForEach(this.efforts, (effort: string, index: number) => {
+            this.menuRow(this.effortText(index, effort), effort === this.currentEffort, () => {
+              this.pickEffortRow(effort, this.effortText(index, effort));
+            })
+          }, (effort: string) => effort)
+        }
+      }
+      .width('100%')
+    }
+    .width('100%')
+    .constraintSize({ maxHeight: 320 })
+    .scrollBar(BarState.Off)
+    .edgeEffect(EdgeEffect.Spring)
+  }
+
+  /** 模型菜单本体：DSH 的两级结构（根 = 模型 / 推理档位，点进去才是清单）。 */
+  @Builder
+  modelMenuCard() {
+    Column() {
+      if (this.modelPane === 'model') {
+        this.modelListPane()
+      } else if (this.modelPane === 'effort') {
+        this.effortListPane()
+      } else {
+        this.modelRootPane()
+      }
+    }
+    .width('100%')
+    .padding(4)
+    .borderRadius(Theme.radiusMd)
+    .backgroundColor(Theme.bgLayer1)
+    .border({ width: 0.5, color: Theme.borderL2 })
+  }
+
+  /** 权限菜单：单级，行尾打勾（DSH PermissionSelect 的 Menu side="top"）。 */
+  @Builder
+  permMenuCard() {
+    Column() {
+      if (this.permLoading) {
+        this.menuStatus('正在读取权限档位…')
+      } else if (this.permPresets.length === 0) {
+        this.menuStatus('这台电脑没报出权限预设')
+      } else {
+        ForEach(this.permPresets, (preset: PermissionPreset) => {
+          this.menuRow(shortLabel(preset.label), preset.name === this.permCurrent, () => {
+            this.pickPermRow(preset);
+          })
+        }, (preset: PermissionPreset) => preset.name)
+      }
+    }
+    .width('100%')
+    .padding(4)
+    .borderRadius(Theme.radiusMd)
+    .backgroundColor(Theme.bgLayer1)
+    .border({ width: 0.5, color: Theme.borderL2 })
   }
 
   /**
-   * 工具行右侧的模型下拉：对应 DSH 的 `.select`
-   * （13/20/500、labelSecondary、高 28、圆角 8、透明底、尾部 chevron）。
-   * 长按还能打开原来的半模态面板——里面有推理档位。
+   * 工具行右侧的模型触发件：对应 DSH 的 `.trigger`
+   * （13/20、labelSecondary、高 28、圆角 8、透明底、尾部 chevron 打开时转 180°），
+   * 档位名（labelCaption）在模型名后面，窄了先被省略。
    */
   @Builder
-  modelSelect() {
-    Select(this.modelOptions())
-      .selected(this.modelIndex())
-      .value(this.modelLabel.length > 0 ? this.modelLabel : '选择模型')
-      .font({ size: Theme.fontChip, weight: FontWeight.Medium })
-      .fontColor(Theme.labelSecondary)
-      .selectedOptionFont({ size: Theme.fontBody })
-      .optionFont({ size: Theme.fontBody })
-      .height(Theme.controlSm)
-      // DSH 桌面上是 220；手机上一行得同时放下「权限/计划 + 模型 + 发送」，收到 150 才不会挤
-      .constraintSize({ maxWidth: 150 })
-      .backgroundColor(Color.Transparent)
-      .borderRadius(Theme.radiusSm)
-      .enabled(!this.disabled)
-      .accessibilityText('选择模型，长按看推理档位')
-      .onSelect((index: number) => {
-        if (index < 0 || index >= this.models.length) {
-          return;
-        }
-        const picked: ModelChoice = this.models[index];
-        this.onPickModelAt(picked.provider, picked.model);
-      })
-      .gesture(
-        LongPressGesture({ repeat: false, duration: 420 })
-          .onAction(() => {
-            this.onPickModel();
-          })
-      )
+  modelTrigger() {
+    Row() {
+      Text(this.modelLabel.length > 0 ? this.modelLabel : '选择模型')
+        .fontSize(Theme.fontChip)
+        .lineHeight(Theme.lineHeightChip)
+        .fontColor(Theme.labelSecondary)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .flexShrink(1)
+      if (this.effortLabel.length > 0 && this.efforts.length > 1) {
+        Text(this.effortLabel)
+          .fontSize(Theme.fontChip)
+          .lineHeight(Theme.lineHeightChip)
+          .fontColor(Theme.labelTertiary)
+          .maxLines(1)
+          .margin({ left: 4 })
+          .flexShrink(2)
+      }
+      SymbolGlyph(Icons.chevronDown)
+        .fontSize(12)
+        .fontColor([Theme.labelTertiary])
+        .margin({ left: 2 })
+        .rotate({ angle: this.modelMenuOpen ? 180 : 0 })
+    }
+    .height(Theme.controlSm)
+    // DSH 桌面上是 220；手机上一行得同时放下「权限/计划 + 模型 + 发送」，收到 150 才不会挤
+    .constraintSize({ maxWidth: 150 })
+    .padding({ left: Theme.gapSm, right: 4 })
+    .borderRadius(Theme.radiusSm)
+    .enabled(!this.disabled)
+    .accessibilityText('选择模型与推理档位，菜单在按钮上方弹出')
+    .stateStyles({ pressed: { .backgroundColor(Theme.interactiveBgHover) } })
+    .onClick(() => {
+      this.openModelMenu();
+    })
+    .bindPopup($$this.modelMenuOpen, this.modelPopup())
   }
 
   /** 运行中且输入框有字时的「排队」chip。 */
@@ -725,71 +1023,6 @@ export struct ChatComposer {
     .padding({ left: Theme.gutter, right: Theme.gutter })
   }
 
-  /** 权限模式：当前档打勾，点别的档直接切。 */
-  @Builder
-  permissionSheet() {
-    Column() {
-      this.sheetTitle('权限模式', '沙箱范围与审批策略，改的是电脑端这一档的默认值')
-      if (this.permLoading) {
-        Column()
-          .width('100%')
-          .height(120)
-          .borderRadius(Theme.radiusLg)
-          .backgroundColor(Theme.bgLayer2)
-      } else if (this.permPresets.length === 0) {
-        Text('这台电脑没报出权限预设，到电脑端的设置里看看')
-          .fontSize(Theme.fontSmall)
-          .fontColor(Theme.labelTertiary)
-          .width('100%')
-          .padding(Theme.gutter)
-      } else {
-        ForEach(this.permPresets, (preset: PermissionPreset) => {
-          Row() {
-            Column() {
-              Text(preset.label)
-                .fontSize(Theme.fontBody)
-                .fontColor(Theme.labelPrimary)
-                .maxLines(1)
-                .textOverflow({ overflow: TextOverflow.Ellipsis })
-              if (preset.description.length > 0) {
-                Text(preset.description)
-                  .fontSize(Theme.fontTiny)
-                  .fontColor(Theme.labelTertiary)
-                  .maxLines(2)
-                  .textOverflow({ overflow: TextOverflow.Ellipsis })
-                  .margin({ top: Theme.gapXs })
-              } else {
-                Text('这一档没有说明')
-                  .fontSize(Theme.fontTiny)
-                  .fontColor(Theme.labelTertiary)
-                  .margin({ top: Theme.gapXs })
-              }
-            }
-            .alignItems(HorizontalAlign.Start)
-            .layoutWeight(1)
-
-            if (preset.name === this.permCurrent) {
-              SymbolGlyph(Icons.check)
-                .fontSize(Theme.iconSizeSm)
-                .fontColor([Theme.brandPrimary])
-            }
-          }
-          .width('100%')
-          .constraintSize({ minHeight: Theme.rowHeight })
-          .padding({ left: Theme.gapSm, right: Theme.gapSm })
-          .borderRadius(Theme.radiusMd)
-          .enabled(!this.busy)
-          .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer2) } })
-          .onClick(() => {
-            this.selectPreset(preset);
-          })
-        }, (preset: PermissionPreset) => preset.name)
-      }
-    }
-    .width('100%')
-    .padding({ left: Theme.gutter, right: Theme.gutter })
-  }
-
   /** @ 引用：搜当前会话能看到的文件。 */
   @Builder
   refSheet() {
@@ -843,8 +1076,6 @@ export struct ChatComposer {
   sheetContent() {
     if (this.sheetKind === 'command') {
       this.commandSheet()
-    } else if (this.sheetKind === 'permission') {
-      this.permissionSheet()
     } else if (this.sheetKind === 'ref') {
       this.refSheet()
     } else {
@@ -935,7 +1166,7 @@ export struct ChatComposer {
             if (this.running && this.canSend()) {
               this.queueChip()
             }
-            this.modelSelect()
+            this.modelTrigger()
             this.primaryButton()
           }
           .alignItems(VerticalAlign.Center)

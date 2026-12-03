@@ -17,7 +17,7 @@
 | 页面 | 能力 |
 | --- | --- |
 | 配对 `pages/PairingPage` | 扫二维码（ScanKit）或粘贴 `dshpair://` 链接、多入口自动尝试（局域网直连 → 直连地址 → 中转）、配对进度日志、失败原因归类 |
-| 工作台（会话页）`pages/ChatPage` | **根页面**，形态对齐 DSH Harness：左侧抽屉是**文件夹树**——一台电脑一个文件夹（含 `当前` 芯片 / 线路延迟 / 平台，点别的设备即切换），下面每个工作区一个文件夹（行尾 Git 图标直接进那个目录的仓库页），再下面才是会话；底部只有 `新建会话 / 定时任务 / 统计`。每个会话行尾有一个「⋯」：置顶 / 重命名 / 分叉 / 归档（触屏上常显，不再是 hover 才出）。主区是消息流（历史分页、SSE 实时流式增量、工具调用卡片、审批卡、提问卡、自动滚底、断线重连与缺口重同步、**「上次看到这儿 · 点一下跳过去」断点续读**）；底部是输入卡，工具行照 DSH 的 `.row` 排（左：`＋` / 权限 / 计划，右：模型内联下拉 + 发送）：模型选择就是右侧那个原生 `Select`（当前模型打勾、只对本会话生效），长按它才打开带「推理档位」的原面板；「＋」展开四项（发图片 / 上传文件并引用 / 插入 `@` 引用 / `/` 命令与技能）；计划 `/plan` 与权限三档（read-only / workspace-write / danger-full-access）都在工具行上一键切；运行中发送自动改用 `mode=queue` 排队；**点开工具卡或轨迹条里的某一步会按需拉 `/session/step` 取回参数 / 输出 / diff**（宿主的 wire-cut 不把过程正文发到手机线路上，安卓版同样按需取）；右上角「⋯」是 停止本轮 / 刷新历史 / 分叉 / 置顶 / 会话归档 / 子代理 / 该会话的定时任务 / **当前工作目录的 Git**。消息正文按 Markdown 渲染（标题、列表、代码块、引用、表格、粗斜体/删除线/行内码/链接）；消息区右侧一列小横杠是**轮次导航**（照 DSH `TurnNavigator`：静止 12 / 按住预览 18 / 当前 20，颜色 `borderL4` → `labelTertiary` → `labelPrimary`）：点一根跳到那一轮提问，**手按住（或鼠标悬停）一根就在它左边浮出那一轮的指令**——第一行是提问、下面最多三行回复，松手 1.2s 后收起；轮次多到超出一屏时横杠只在轨道框里滚（上限 `min(区高-64, 420)`），两端 24vp 渐隐提示还能滚，当前那根自动滚回可视带里；对话框上方常驻一条 22vp 的用量统计（DSH `StatsPills` 那条），计划模式打开时下方多一条提示条 |
+| 工作台（会话页）`pages/ChatPage` | **根页面**，形态对齐 DSH Harness：左侧抽屉是**文件夹树**——一台电脑一个文件夹（含 `当前` 芯片 / 线路延迟 / 平台，点别的设备即切换），下面每个工作区一个文件夹（行尾 Git 图标直接进那个目录的仓库页），再下面才是会话；底部只有 `新建会话 / 定时任务 / 统计`。每个会话行尾有一个「⋯」：置顶 / 重命名 / 分叉 / 归档（触屏上常显，不再是 hover 才出）。主区是消息流（历史分页、SSE 实时流式增量、工具调用卡片、审批卡、提问卡、自动滚底、断线重连与缺口重同步、**「上次看到这儿 · 点一下跳过去」断点续读**）；底部是输入卡，工具行照 DSH 的 `.row` 排（左：`＋` / 权限 / 计划，右：模型触发件 + 发送）：选模型和选权限都不是整块面板，而是**锚在按钮上方弹出的浮层菜单**（照 DSH 的 `MenuSurface`：菜单底边 = 按钮顶边 + 8、右边缘对齐、`padding 4`、行高 34）——模型是两级（根菜单「模型 / 推理档位」→ 清单，按渠道分组、当前项行尾打勾），权限是一级清单（当前档打勾、行里不带描述），点空白处收起；「＋」展开四项（发图片 / 上传文件并引用 / 插入 `@` 引用 / `/` 命令与技能）；计划 `/plan` 与权限三档（read-only / workspace-write / danger-full-access）都在工具行上一键切；运行中发送自动改用 `mode=queue` 排队；**点开工具卡或轨迹条里的某一步会按需拉 `/session/step` 取回参数 / 输出 / diff**（宿主的 wire-cut 不把过程正文发到手机线路上，安卓版同样按需取）；右上角「⋯」是 停止本轮 / 刷新历史 / 分叉 / 置顶 / 会话归档 / 子代理 / 该会话的定时任务 / **当前工作目录的 Git**。消息正文按 Markdown 渲染（标题、列表、代码块、引用、表格、粗斜体/删除线/行内码/链接）；消息区右侧一列小横杠是**轮次导航**（照 DSH `TurnNavigator`：静止 12 / 按住预览 18 / 当前 20，颜色 `borderL4` → `labelTertiary` → `labelPrimary`）：点一根跳到那一轮提问，**手按住（或鼠标悬停）一根就在它左边浮出那一轮的指令**——第一行是提问、下面最多三行回复，松手 1.2s 后收起；轮次多到超出一屏时横杠只在轨道框里滚（上限 `min(区高-64, 420)`），两端 24vp 渐隐提示还能滚，当前那根自动滚回可视带里；对话框上方常驻一条 22vp 的用量统计（DSH `StatsPills` 那条），计划模式打开时下方多一条提示条 |
 | 设置 `pages/SettingsPage` | 宿主信息与凭据有效期、**连接线路探测**（局域网 / 直连 / IPv6 / 中转逐条测速并标出当前在用的一条）、连接测试、宿主切换/解绑、**外观（跟随系统 / 浅色 / 深色）**、清除数据、关于 |
 | 工作区 `pages/WorkspacesPage` | 宿主侧工作区列表与文件树、目录下新建会话、工作区级 Git 状态入口 |
 | 文件 `pages/FilesPage` | 工作区文件浏览、读取预览（`path`/`refs` 走 `X-Dsh-Params` 信封，不进 URL） |
@@ -212,7 +212,7 @@ DSH 前端的语义键名（`labelPrimary` / `bgLayer1` / `borderL2` / `stateWar
 | 图标 | 27 个 Unicode 字形（`Text('←')`、`Text('✕')`、`Text('📁')`…）与 `Text('●')` 状态点 | 91 处 `SymbolGlyph(Icons.*)`，符号名集中在 `common/Icons.ets`，**逐个在 SDK 符号表（4042 个）里核对过**；状态点改成 `Circle()` 形状；只剩纯文本分隔符（`—`、`·`）与文案里的方向语义（`↑2 ↓1`）保留为文字 |
 | 字号 | 11fp 起、取值随意，另有 20 处写死数字 | 七档令牌 `fontMicro 10 / fontTiny 11 / fontSmall 12 / fontBody 14 / fontTitle 15 / fontLarge 17 / fontH2 19`（对齐 DSH 前端实测层级：行标题 14 / 副标题 12 / 行内时间 10），裸数字 0 处，长文本统一 `maxLines` + 省略号 |
 | 对比度 | 次要文字与状态色部分低于 4.5:1 | 29 个令牌 × 111 对全部 ≥ 4.5:1，最低一对浅 4.69 / 深 8.20（`scripts/check-contrast.cjs` 可复算） |
-| 弹层 | 19 处自绘 `Stack` 底对齐 + `#B3000000` 遮罩，无进出场动画 | 8 处 `bindSheet`（系统给遮罩、转场与下滑关闭）；**一个页面只挂一个 `bindSheet`**，多弹层用 `sheetKind` 分发（会话页原来在四个嵌套节点各挂一个，会留下没回收的遮罩，表现为「点一下屏幕上多一层黑」）；确认框用 `getUIContext().showAlertDialog` |
+| 弹层 | 19 处自绘 `Stack` 底对齐 + `#B3000000` 遮罩，无进出场动画 | 8 处 `bindSheet`（系统给遮罩、转场与下滑关闭）；**一个页面只挂一个 `bindSheet`**，多弹层用 `sheetKind` 分发（会话页原来在四个嵌套节点各挂一个，会留下没回收的遮罩，表现为「点一下屏幕上多一层黑」）；另有 **2 处 `bindPopup`**：模型 / 权限菜单锚在工具行按钮**上方**弹出（`Placement.Top`、`enableArrow:false`、`backgroundBlurStyle: NONE`、`targetSpace: 8`），不是整块半模态；确认框用 `getUIContext().showAlertDialog` |
 | 分段/标签 | 自绘 `Row` + `@State` | 0 处 `Tabs`：Git（变更/分支/历史）、模型（可用模型/渠道）、定时任务（全部/本会话）三页统一改自绘切换条（`Row` + `Text` + 2vp 下划线）——`SubTabBarStyle` 在中文标签 + 48vp 栏高下会把字裁掉/压住 |
 | 安全区 | 只有文件页 `expandSafeArea` | 11 个页面统一「`Stack` + 背景层 `.expandSafeArea([SYSTEM], [TOP, BOTTOM])`」：背景铺满到状态栏/导航栏，内容保持默认避让 |
 | 触控热区 | 图标按钮 24~30vp | 「惯例」≥40vp（`Theme.touchTarget`）；列表行 `Theme.rowHeight`(56)，密集行 48 |
@@ -228,6 +228,7 @@ grep -rn 'alignContent: Alignment.Bottom' entry/src/main/ets --include=*.ets | w
 grep -rnE '\.fontSize\([00-9]' entry/src/main/ets --include=*.ets | wc -l   # 0：没有写死的字号
 grep -rn 'SymbolGlyph' entry/src/main/ets --include=*.ets | wc -l           # 91（含 Icons.ets 的说明行）
 grep -rc 'bindSheet(' entry/src/main/ets --include=*.ets | awk -F: '{s+=$2} END {print s}'   # 8
+grep -rc 'bindPopup(' entry/src/main/ets --include=*.ets | awk -F: '{s+=$2} END {print s}'   # 2：模型/权限的上弹浮层
 grep -rc 'stateStyles' entry/src/main/ets --include=*.ets | awk -F: '{s+=$2} END {print s}'  # 153
 grep -rc 'expandSafeArea' entry/src/main/ets/pages --include=*.ets | grep -c ':1$'           # 11：每个页面恰好一处
 node scripts/check-contrast.cjs                                             # 29 令牌 / 111 对全部 ≥ 4.5:1
@@ -259,8 +260,8 @@ grep -rc 'app\.color\.dsw_' entry/src/main/ets/common/Theme.ets --include=*.ets 
 | [07-Git](docs/screenshots/07-Git.jpeg) | 分支、与 `origin/main` 的同步状态、暂存统计 |
 | [08-工作区文件](docs/screenshots/08-工作区文件.jpeg) | 目录树与「返回上一级」 |
 | [09-设置](docs/screenshots/09-设置.jpeg) | 当前宿主 / instanceId / 平台、连接线路、外观三选一 |
-| [10-工作台-会话](docs/screenshots/10-工作台-会话.jpeg) | 会话页：消息流、工具调用卡片、用量行（含 `缓存命中 N% · 缓存读`）；底部就是输入卡（截图是第十九轮前的版本，模型选择当时还在左下当 chip） |
-| [11-对话框里的模型选择](docs/screenshots/11-对话框里的模型选择.jpeg) | 长按输入卡右侧的模型下拉会弹出这个面板（第十九轮前是点 chip 直开）：清单打勾、上方「推理档位」分段仍然有效 |
+| [10-工作台-会话](docs/screenshots/10-工作台-会话.jpeg) | 会话页：消息流、工具调用卡片、用量行（含 `缓存命中 N% · 缓存读`）；底部就是输入卡（截图是第十九轮前的版本，模型选择当时还在左下当 chip；第二十一轮起选择器改成点开就在按钮上方弹两级菜单） |
+| [11-对话框里的模型选择](docs/screenshots/11-对话框里的模型选择.jpeg) | **已废弃的形态**：第二十一轮前的半模态模型面板（清单打勾 + 上方「推理档位」分段）。现在同一个入口点一下就在按钮上方弹两级浮层，面板本身已删，截图留作历史 |
 | [12-推理档位-已切到High](docs/screenshots/12-推理档位-已切到High.jpeg) | 点 `High` 后档位落库（`POST /session/select-model` 带 `reasoningEffort`），chip 与档位标签同步 |
 | [13-扇形快捷菜单](docs/screenshots/13-扇形快捷菜单.jpeg) | 长按左边缘摊开的四个圆钮：新会话 / 模型 / 定时 / 设置 |
 | [14-步骤详情-参数与输出](docs/screenshots/14-步骤详情-参数与输出.jpeg) | 点开一张工具卡后按需取回的正文：参数与输出（宿主的 wire-cut 不上线路，点开才打 `/session/step`） |
@@ -268,7 +269,7 @@ grep -rc 'app\.color\.dsw_' entry/src/main/ets/common/Theme.ets --include=*.ets 
 | [16-输入器更多](docs/screenshots/16-输入器更多.jpeg) | 「＋」展开的菜单（截图是改版前：当时含计划模式/权限模式两行，现在这两项移到工具行上，只剩图片 / 文件 / 引用文件 / 命令） |
 | [17-目录选择器](docs/screenshots/17-目录选择器.jpeg) | 新建会话时挑工作目录：盘符与子目录都从宿主 `/directory/*` 来，不用手打绝对路径 |
 
-> 10 / 11 / 16 三张是第十九轮之前的：那一版模型选择是「chip → 半模态面板」、`＋` 菜单里还有计划/权限两行。
+> 10 / 11 / 16 三张是第十九轮之前的：那一版模型选择是「chip → 半模态面板」、`＋` 菜单里还有计划/权限两行；其中 11 那张的半模态面板在第二十一轮已整个删除（改成按钮上方的两级浮层菜单），这张只作历史留档。
 > 改成 DSH 的 `.row` 后这三处界面变了，等设备回来重拍；数值与 DSH 源码的对照见 `docs/验证记录.md` §11.25。
 
 复现：`hdc -t 127.0.0.1:10005 install -r entry/build/default/outputs/default/entry-default-signed.hap`，
@@ -311,7 +312,7 @@ grep -rc 'app\.color\.dsw_' entry/src/main/ets/common/Theme.ets --include=*.ets 
 | 主区底色 | `bg-base` 浅 `#FFFFFF` / 深 `#151517` | `dsw_alias_bg_base` 同值 |
 | 消息留白 | 上下 16、左右 `side-clearance + 16`（窄屏 24） | 列表 16/12 + 消息组件 24 |
 | 输入卡 | `gap:12px`、`radius 28`、`input-major` 底、`elevation-soft` | 外层左右 8、卡片 `space:12`、新令牌 `Specific.inputMajor` |
-| 工具行 | `.row{padding:2px 8px 6px;gap:12px;justify-content:space-between}`，左 `+`/Plan/Read-only、右 model+send | 同数值；左 `＋`（28 圆、`Specific.selector`）+ 权限 + 计划 chip，右模型下拉 + 发送 |
+| 工具行 | `.row{padding:2px 8px 6px;gap:12px;justify-content:space-between}`，左 `+`/Plan/Read-only、右 model+send | 同数值；左 `＋`（28 圆、`Specific.selector`）+ 权限 + 计划 chip，右模型触发件（点开在它上方弹两级菜单）+ 发送 |
 | 侧栏行 | `padding-inline-start:9px`、`radius 12`、hover/选中 `interactive-bg-hover` | 行 `left:9/right:8`，选中态加底色 |
 | 助手消息 | `AssistantMarkdown` 无气泡底，只有 14/24 正文 | 助手气泡整块删除 |
 
@@ -340,7 +341,7 @@ Toolbar: attach + Plan + Read-only on the left; model + send on the right
 | --- | --- | --- |
 | 左侧 | `＋` + 模型 chip；计划/权限藏在「＋」面板里 | `＋`（28 圆 `Specific.selector`）+ 权限 chip + 计划 chip，顺序同 DSH 的 permission/plan 槽 |
 | 右侧 | 只有发送圆钮 | 模型下拉 + 发送圆钮，`SpaceBetween` 把右侧推到 `margin-left:auto` 的效果 |
-| 模型选择 | chip → 半模态面板（拉一次清单再弹） | 原生 `Select` 内联展开，13/20/500、高 28、圆角 8、透明底、尾部 12px chevron；长按仍可打开旧面板换推理档位 |
+| 模型选择 | chip → 半模态面板（拉一次清单再弹） | 本轮先换成原生 `Select`（13/20/500、高 28、圆角 8、透明底、尾部 12px chevron），**第二十一轮又改成锚在按钮上方的两级浮层菜单**，见下一节 |
 | 行内距 | `left/right:gap, top:10` | `2px 8px 6px`、组内 gap 12（`@container (max-width:560px)` 时收到 8） |
 
 「＋」面板里的「计划模式」「权限模式」两行同时删掉了 —— 两个入口做同一件事，只会让人猜哪个才是真的。
@@ -348,6 +349,40 @@ Toolbar: attach + Plan + Read-only on the left; model + send on the right
 
 一处必要的偏离：DSH 桌面把 `.select` 限到 `max-width:220px`，手机上一行还要同时放下权限/计划 chip 和两个
 圆钮，实测 220 会把这行挤到换行，所以收到 150。
+
+### 模型 / 权限的选择器改成上弹浮层（第二十一轮）
+
+第十九轮把模型选择换成了 ArkUI 原生 `Select`、权限还是半模态面板。对照 DSH 源码，这两处都不是「整块面板」：
+
+```
+/* ModelSelect.module.css 的 .menu —— 菜单用 CSS anchor 锚在触发器上 */
+position: fixed; position-anchor: var(--dsh-model-anchor);
+right: anchor(right);                    /* 右边缘对齐触发器右边缘 */
+bottom: calc(anchor(top) + 8px);         /* 底边 = 触发器顶边 + 8px，也就是往上弹 */
+min-width: min(240px, 100vw - 24px); max-width: min(420px, 100vw - 24px);
+max-height: min(360px, 100dvh - 96px); padding: 4px; z-index: 1100;
+```
+
+`PermissionSelect.tsx` 更直接：`<Menu side="top" portal anchor={<button className={trigger}/>}>`——`side="top"` 就是从上方弹。
+`ModelSelect.tsx` 是**两级**：根菜单两行 cell（「模型」/「推理档位」，右侧显示当前值 + `›`），点进去才是清单
+（按渠道分组、行尾 14px 勾）；模型超过 4 个才出搜索框；没选过模型时直接进清单。
+另外 `PlanModeControl` 并不是菜单：它只在计划模式**开启时**才渲染，点一下就是关掉（hover 时图标从「计划」换成「关闭圈」）。
+
+这轮落地：
+
+| | 之前 | 现在 |
+| --- | --- | --- |
+| 模型 | 原生 `Select` 下拉 | 触发件（当前模型 13/`labelSecondary` + 推理档位 13/`labelTertiary` + 12 的 chevron，展开时旋转 180°）+ `bindPopup` 浮层：根菜单「模型 / 推理档位」→ 清单，按渠道分组、当前项尾部勾、清单限高 320 内部滚动 |
+| 权限 | 半模态 sheet（带 description） | 同一个按钮上弹一级清单（`shortLabel` + 勾），行里不带描述——DSH 的行也只有 label |
+| 计划 | 常显 chip + 一键切 | 行为不变（DSH 里它本来也不是菜单） |
+
+浮层参数：`placement: Placement.Top`（上方）、`enableArrow: false`、`targetSpace: 8`（对应 DSH 的 8px 间距）、
+`popupColor: Theme.bgLayer1`、`backgroundBlurStyle: BlurStyle.NONE`（不显式关掉会带上系统毛玻璃）、
+`radius: Theme.radiusMd`、卡片 `padding 4`、宽 300（模型）/ 240（权限）、`autoCancel: true`，
+`onStateChange` 里把 `@State` 同步回 false（否则下一次点不开）。
+模型清单靠 `providerName` 分组——这个字段是这轮给 `ModelChoice` 加的，宿主没报渠道名就回退成 provider id。
+
+顺带删掉了 `ChatPage` 的 `modelSheet()`（约 100 行）和 `ChatComposer` 的 `permissionSheet()`、`modelSelect()`。
 
 ### 令牌键名照搬 DSH（第四轮）
 

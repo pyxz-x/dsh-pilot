@@ -1122,8 +1122,7 @@ export struct ChatPage {
       return;
     }
     api.selectModel(this.activeId, model.provider, model.model, '').then(() => {
-      this.closeSheet();
-      this.closeSheet();
+      // 模型面板已并入输入卡上方的浮层菜单，这里不再需要关 sheet。
       this.currentModel = model.name.length > 0 ? model.name : model.model;
       this.currentProvider = model.provider;
       this.currentModelId = model.model;
@@ -2017,117 +2016,6 @@ export struct ChatPage {
   }
 
   @Builder
-  modelSheet() {
-    Column() {
-      Text('选择模型')
-        .fontSize(Theme.fontTitle)
-        .fontColor(Theme.labelPrimary)
-        .fontWeight(FontWeight.Medium)
-        .width('100%')
-        .padding({ left: Theme.gutter, right: Theme.gutter, top: Theme.gapLg, bottom: Theme.gapSm })
-      Text('只对本会话生效；渠道与密钥在「全部会话」页的「模型与渠道」里配置。')
-        .fontSize(Theme.fontTiny)
-        .fontColor(Theme.labelTertiary)
-        .width('100%')
-        .padding({ left: Theme.gutter, right: Theme.gutter, bottom: Theme.gapSm })
-
-      // 推理档位：安卓版是 ReasoningEffortSlider，这里用等宽分段（更好点中）
-      if (this.currentEfforts.length > 1) {
-        Column() {
-          Row() {
-            Text('推理档位')
-              .fontSize(Theme.fontTiny)
-              .fontColor(Theme.labelTertiary)
-            Blank()
-            Text(this.currentEffort.length > 0 ? this.effortLabel(this.currentEffort) : '默认')
-              .fontSize(Theme.fontTiny)
-              .fontColor(Theme.labelSecondary)
-          }
-          .width('100%')
-          .padding({ left: Theme.gutter, right: Theme.gutter, top: Theme.gap, bottom: Theme.gapSm })
-
-          Row() {
-            ForEach(this.currentEfforts, (effort: string, index: number) => {
-              Text(this.currentEffortNames.length > index ? this.currentEffortNames[index] : effort)
-                .fontSize(Theme.fontSmall)
-                .fontColor(this.currentEffort === effort ? Theme.labelOnColor : Theme.labelSecondary)
-                .textAlign(TextAlign.Center)
-                .maxLines(1)
-                .textOverflow({ overflow: TextOverflow.Ellipsis })
-                .layoutWeight(1)
-                .height(Theme.controlSm)
-                .borderRadius(Theme.radiusSm)
-                .backgroundColor(this.currentEffort === effort ? Theme.brandPrimary : Theme.bgLayer3)
-                .margin({ left: index === 0 ? 0 : Theme.gapXs })
-                .stateStyles({ pressed: { .opacity(0.7) } })
-                .onClick(() => {
-                  this.pickEffort(effort, this.currentEffortNames.length > index ? this.currentEffortNames[index] : effort);
-                })
-            }, (effort: string, index: number) => `effort-${effort}-${index}`)
-          }
-          .width('100%')
-          .padding({ left: Theme.gutter, right: Theme.gutter })
-        }
-        .width('100%')
-        .padding({ top: Theme.gapSm })
-      }
-      if (this.models.length === 0) {
-        Text('还没有拿到模型清单，连上电脑后再试。')
-          .fontSize(Theme.fontSmall)
-          .fontColor(Theme.labelSecondary)
-          .width('100%')
-          .padding({ left: Theme.gutter, right: Theme.gutter, top: Theme.gap, bottom: Theme.gapLg })
-      } else {
-        List() {
-          ForEach(this.models, (model: ModelChoice, index: number) => {
-            ListItem() {
-              Row() {
-                Column() {
-                  Text(model.name.length > 0 ? model.name : model.model)
-                    .fontSize(Theme.fontBody)
-                    .fontColor(Theme.labelPrimary)
-                    .maxLines(1)
-                    .textOverflow({ overflow: TextOverflow.Ellipsis })
-                    .width('100%')
-                  Text(`${model.provider}/${model.model}`)
-                    .fontSize(Theme.fontTiny)
-                    .fontColor(Theme.labelTertiary)
-                    .maxLines(1)
-                    .textOverflow({ overflow: TextOverflow.Ellipsis })
-                    .width('100%')
-                    .margin({ top: 2 })
-                }
-                .alignItems(HorizontalAlign.Start)
-                .layoutWeight(1)
-
-                if (this.isCurrentModel(model)) {
-                  SymbolGlyph(Icons.check)
-                    .fontSize(Theme.iconSizeSm)
-                    .fontColor([Theme.brandPrimary])
-                    .accessibilityText('当前模型')
-                }
-              }
-              .width('100%')
-              .constraintSize({ minHeight: Theme.rowHeight })
-              .padding({ left: Theme.gutter, right: Theme.gutter })
-              .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
-              .onClick(() => {
-                this.pickModel(model);
-              })
-            }
-          }, (model: ModelChoice, index: number) => `${model.provider}/${model.model}`)
-        }
-        .width('100%')
-        .height(260)
-        .scrollBar(BarState.Off)
-        .edgeEffect(EdgeEffect.Spring)
-      }
-    }
-    .width('100%')
-    .padding({ bottom: Theme.gapLg })
-  }
-
-  @Builder
   noticeLine(text: string, color: ResourceColor) {
     Row() {
       Text(text)
@@ -2616,8 +2504,6 @@ export struct ChatPage {
   sheetContent() {
     if (this.sheetKind === 'step') {
       this.stepSheet()
-    } else if (this.sheetKind === 'model') {
-      this.modelSheet()
     } else if (this.sheetKind === 'new') {
       this.newSheet()
     } else {
@@ -2691,6 +2577,11 @@ export struct ChatPage {
               queueCount: this.queueCount,
               disabled: this.linkState === 'stale',
               modelLabel: this.currentModel,
+              modelKey: `${this.currentProvider}/${this.currentModelId}`,
+              effortLabel: this.currentEffort.length > 0 ? this.effortLabel(this.currentEffort) : '',
+              currentEffort: this.currentEffort,
+              efforts: this.currentEfforts,
+              effortNames: this.currentEffortNames,
               models: this.models,
               sessionId: this.activeId,
               statsLine: this.composerStats(),
@@ -2706,9 +2597,8 @@ export struct ChatPage {
               onPickModelAt: (provider: string, model: string) => {
                 this.pickModelAt(provider, model);
               },
-              onPickModel: () => {
-                this.loadModels();
-                this.openSheet('model');
+              onPickEffort: (effort: string, label: string) => {
+                this.pickEffort(effort, label);
               }
             })
           }
