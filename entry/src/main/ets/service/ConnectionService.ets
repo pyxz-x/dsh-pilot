@@ -85,8 +85,9 @@ export class ConnectionService {
     };
   }
 
-  /** 探一条线路：免鉴权的 /health，4 秒超时。 */
-  private async ping(url: string, transport: string, source: string): Promise<RouteCandidate> {
+  /** 探一条线路：免鉴权的 /health，4 秒超时；中转还要再验一次「隧道通没通」。 */
+  private async ping(url: string, transport: string, source: string,
+    instanceId: string = ''): Promise<RouteCandidate> {
     const started: number = Date.now();
     const result: RouteCandidate = {
       url: url,
@@ -121,6 +122,9 @@ export class ConnectionService {
       result.ok = obj.ok !== false;
       if (!result.ok) {
         result.error = '宿主返回 ok=false';
+      } else if (Parse.str((obj as Record<string, Object>)['service']) === 'dsh-mobile-relay') {
+        // 中转的 /health 是中转自己答的：隧道断着它照样回 200。必须再验一次转发。
+        await this.verifyRelayRoute(url, instanceId, result, started);
       }
     } catch (err) {
       result.latencyMs = Date.now() - started;
@@ -163,7 +167,7 @@ export class ConnectionService {
 
     const tasks: Promise<RouteCandidate>[] = [];
     for (let i = 0; i < list.length; i++) {
-      tasks.push(this.ping(list[i][0], list[i][1], list[i][2]));
+      tasks.push(this.ping(list[i][0], list[i][1], list[i][2], host.instanceId));
     }
     const results: RouteCandidate[] = await Promise.all(tasks);
     // tcp / p2p 通道客户端还没实现：如实列出来并写清原因，别让用户以为"没这条线"。
@@ -181,10 +185,48 @@ export class ConnectionService {
     const bestUrl: string = ConnectionService.pickBest(results);
     this.candidates = results;
     this.best = bestUrl;
+    // 探出来的「最快」必须落到宿主地址表上，否则它只是设置页里的一行字：
+    // DshClient 仍然从 baseUrls[0] 出发，离了局域网就会一条条超时。
+    ConnectionService.promote(host, bestUrl);
     this.updatedAt = Date.now();
     this.probing = false;
     Logger.info(TAG, `探测 ${results.length} 条线路，选中 ${bestUrl.length > 0 ? bestUrl : '（无）'}`);
     return this.snapshot();
+  }
+
+  /**
+   * 验证「中转是否真的把这台电脑接上了」。
+   *
+   * 中转发给自己的 /health 由中转回答，隧道断着也照样 200；而一条**不带凭据**的
+   * `/status` 只有被转发到那台电脑时才会回 401（宿主自己的 unauthorized）。
+   * 所以拿 401 当「路由通」的证据，别的状态码都算这条中转线现在不可用。
+   */
+  private async verifyRelayRoute(url: string, instanceId: string, result: RouteCandidate,
+    started: number): Promise<void> {
+    try {
+      const resp = await http.createHttp().request(url + P + '/status', {
+        method: http.RequestMethod.GET,
+        header: {
+          'Accept': 'application/json',
+          'Accept-Encoding': 'identity',
+          'X-Dsh-Instance': instanceId
+        },
+        expectDataType: http.HttpDataType.STRING,
+        connectTimeout: PROBE_TIMEOUT_MS,
+        readTimeout: PROBE_TIMEOUT_MS,
+        usingCache: false
+      });
+      if (resp.responseCode === 401) {
+        result.latencyMs = Date.now() - started;
+        return;
+      }
+      const text: string = typeof resp.result === 'string' ? resp.result as string : '';
+      result.ok = false;
+      result.error = `中转在线，但电脑那边的隧道没通（HTTP ${resp.responseCode}${text.length > 0 ? '：' + text.slice(0, 60) : ''}）`;
+    } catch (err) {
+      result.ok = false;
+      result.error = '中转在线，但转发到电脑失败：' + (err instanceof Error ? err.message : String(err));
+    }
   }
 
   /**
@@ -266,7 +308,7 @@ export class ConnectionService {
       if (added) {
         const tasks: Promise<RouteCandidate>[] = [];
         for (let i = 0; i < extra.length; i++) {
-          tasks.push(this.ping(extra[i][0], extra[i][1], extra[i][2]));
+          tasks.push(this.ping(extra[i][0], extra[i][1], extra[i][2], client.host.instanceId));
         }
         const fresh: RouteCandidate[] = await Promise.all(tasks);
         for (let i = 0; i < fresh.length; i++) {
@@ -280,7 +322,33 @@ export class ConnectionService {
     } catch (err) {
       Logger.warn(TAG, '拉取 connection-info 失败：' + (err instanceof Error ? err.message : String(err)));
     }
+    // 不管这一轮有没有发现新地址，都按当前结论把可用线路提到最前：这正是「换了网络之后
+    // 自动走中转」的那一步。
+    ConnectionService.promote(client.host, this.best);
     return this.snapshot();
+  }
+
+  /**
+   * 把一条可用线路放到 `host.baseUrls` 的最前面（必要时补进去）。
+   *
+   * `baseUrls` 就是 DshClient 的出发顺序，所以这一步等于「告诉客户端下次从这儿走」。
+   * 只改内存对象，不落盘：下次探测会把顺序重新算一遍。
+   */
+  private static promote(host: HostProfile | undefined, url: string): void {
+    const u: string = ConnectionService.trimSlash(url);
+    if (host === undefined || u.length === 0) {
+      return;
+    }
+    const urls: string[] = host.baseUrls;
+    const at: number = urls.indexOf(u);
+    if (at === 0) {
+      return;
+    }
+    if (at > 0) {
+      urls.splice(at, 1);
+    }
+    urls.unshift(u);
+    Logger.info(TAG, `可用线路提到最前 → ${u}`);
   }
 
   private static parseInfo(body: Record<string, Object>): ConnectionInfo {

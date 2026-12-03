@@ -8,7 +8,9 @@ import { Logger } from '../common/Logger';
 
 const TAG = 'DshClient';
 const PREFIX = '/api/mobile/v1';
-const MAX_BASE_SWITCH = 3;
+// 候选地址可能有好几条（局域网 / 直连 / IPv6 / 中转）：只给 3 次的话，离了局域网
+// 可能还没轮到中转就把「网络失败」抛给用户了。
+const MAX_BASE_SWITCH = 6;
 
 /** 宿主返回的结构化错误（401 未授权、400 e2ee-* 等）。 */
 export class RpcError extends Error {
@@ -105,6 +107,11 @@ export class DshClient {
           continue;
         }
         throw new RpcError(`无法连接宿主：${lastTransient}`, 0, 'network', 0);
+      }
+      // 换过地址才连上的话，把这条挪到最前面。否则每个请求都要先在旧地址上等到超时
+      // （连接超时 30 秒），人离了局域网就会表现成「中转连不上」。
+      if (this.baseIndex !== 0) {
+        this.promoteBase();
       }
       if (response.status === 401 || response.status === 403) {
         const body = this.readError(method, signedPath, ts, nonce, response.body);
@@ -236,6 +243,25 @@ export class DshClient {
       'X-Dsh-Nonce': signed.nonce,
       'X-Dsh-Sig': signed.sig
     };
+  }
+
+  /**
+   * 把「这次真正连上的地址」提到 baseUrls 最前面并归零游标。
+   *
+   * 只改内存里的顺序（host 就是 AppState 里那台宿主的同一个对象），下一次请求直接从
+   * 能用那条出发；不落盘是有意的：换回局域网后探测会再把它排回来。
+   */
+  private promoteBase(): void {
+    const urls = this.host.baseUrls;
+    if (this.baseIndex <= 0 || this.baseIndex >= urls.length) {
+      this.baseIndex = 0;
+      return;
+    }
+    const url = urls[this.baseIndex];
+    urls.splice(this.baseIndex, 1);
+    urls.unshift(url);
+    this.baseIndex = 0;
+    Logger.info(TAG, `把可用地址提到最前 → ${url}`);
   }
 
   private switchBase(): boolean {

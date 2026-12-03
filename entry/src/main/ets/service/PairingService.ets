@@ -99,8 +99,15 @@ export class PairingService {
       const url = PairingService.join(baseUrl, paths[i]);
       let response: RawResponse;
       try {
+        // X-Dsh-Instance 必须带：中转上同时有多台宿主在线时，中转靠它决定把这次握手转给谁；
+        // 不带的话实测直接 503「this relay has more than one host online」。
         response = await Http.request(url, 'POST',
-          { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-Dsh-Proto': '2' }, body);
+          {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'X-Dsh-Proto': '2',
+            'X-Dsh-Instance': qr.instanceId
+          }, body);
       } catch (err) {
         transient = `网络不可达：${err instanceof Error ? err.message : String(err)}`;
         continue;

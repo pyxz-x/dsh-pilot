@@ -183,9 +183,29 @@ export class HostStatus {
       }
       state.latencyMs = outcome.latencyMs;
       state.online = true;
+      // 抽屉一打开就探测，探通的那条顺手提到 baseUrls 最前：等于给整个 App 定好出发地址。
+      // 不做这一步的话，「离了局域网要等每条请求超时再换到中转」会一直存在。
+      HostStatus.promote(host, candidates[i]);
       return state;
     }
     return state;
+  }
+
+  /** 把一条可用地址放到 baseUrls 最前（只改内存顺序，DshClient 下次就从这儿出发）。 */
+  private static promote(host: HostProfile, url: string): void {
+    const u: string = HostStatus.trimSlash(url);
+    if (u.length === 0) {
+      return;
+    }
+    const urls: string[] = host.baseUrls;
+    const at: number = urls.indexOf(u);
+    if (at === 0) {
+      return;
+    }
+    if (at > 0) {
+      urls.splice(at, 1);
+    }
+    urls.unshift(u);
   }
 
   /** 打一条候选地址：3 秒超时，任何异常都吞掉并返回 ok=false。 */

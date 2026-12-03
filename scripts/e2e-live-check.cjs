@@ -52,7 +52,9 @@ async function main() {
   const pairAad = 'pair|v2|' + instanceId
   const pairPlain = JSON.stringify({ deviceKey: b64u(deviceKey), keyId, device: { name: 'e2e-live-check', platform: 'harmonyos' } })
   const pairRes = await fetch(BASE + '/api/mobile/v1/pair', {
-    method: 'POST', headers: { 'content-type': 'application/json' },
+    // X-Dsh-Instance 必带：中转上有多台宿主在线时靠它定位；不带会 503。
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-dsh-instance': instanceId },
     body: JSON.stringify({ instanceId, sealed: b64(seal(pairKey, pairPlain, pairAad)) }),
   })
   const pairText = await pairRes.text()
@@ -93,7 +95,20 @@ async function main() {
     const { headers, bodyText, ts, nonce } = signedHeaders(method, p, q)
     const res = await fetch(BASE + apiPath, { method, headers, body: bodyText || undefined })
     const text = await res.text()
-    if (res.status !== 200) return { status: res.status, error: text.slice(0, 300) }
+    if (res.status !== 200) {
+      // 宿主的 4xx 同样是 v2 信封：解出来才能看到 code/message，不然只是一串 base64。
+      try {
+        const env = JSON.parse(text)
+        const wrap = env && env.c && env.n ? env : (env && env.env && env.env.c ? env.env : null)
+        if (wrap) {
+          let plain = openSealed(keys.down, Buffer.concat([Buffer.from(wrap.n, 'base64url'), Buffer.from(wrap.c, 'base64')]),
+            `v2|down|${method}|${p}|${ts}|${nonce}`).toString('utf8')
+          if (wrap.z) plain = zlib.gunzipSync(Buffer.from(plain, 'latin1')).toString('utf8')
+          return { status: res.status, body: JSON.parse(plain) }
+        }
+      } catch (e) {}
+      return { status: res.status, error: text.slice(0, 300) }
+    }
     const env = JSON.parse(text)
     const wrap = env.c && env.n ? env : (env.env && env.env.c ? env.env : null)
     if (!wrap) return { status: res.status, plain: text }
@@ -127,21 +142,28 @@ async function main() {
     // 清单（turnProcess.steps）只带摘要与位置，工具参数/输出被宿主的 wire-cut 砍掉了；
     // 安卓版和本 App 都是「点开某一步才打 /session/step」，这里照样验一次按需取正文。
     const wide = await call('GET', `/api/mobile/v1/session/messages?sessionId=${encodeURIComponent(sessionId)}&limit=40`)
+    const wideItems = (wide.body && wide.body.items) || []
     let toolStep = null
-    for (const it of (wide.body && wide.body.items) || []) {
+    let toolSeq = 0
+    for (let i = 0; i < wideItems.length; i++) {
+      const it = wideItems[i]
       for (const s of (it.turnProcess && it.turnProcess.steps) || []) {
-        if (s.kind === 'tool' && s.callId) { toolStep = s; break }
+        if (s.kind === 'tool' && s.callId) { toolStep = s; toolSeq = s.seq; break }
       }
       if (!toolStep) {
         for (const blk of it.blocks || []) {
           if (blk.type === 'tool-call' && blk.callId) { toolStep = blk; break }
         }
+        // 调用块本身没有 seq：宿主按「seq + 1 之前」开区间取窗，所以要用**下一条**消息的 seq
+        // 才能把 tool/result 一起框进来（用本条的对端会只剩 running、没有输出）。
+        if (toolStep) toolSeq = (wideItems[i + 1] && wideItems[i + 1].seq) || it.seq || 0
       }
       if (toolStep) break
     }
     if (toolStep) {
+      const seq = toolStep.seq || toolSeq
       const q = `?sessionId=${encodeURIComponent(sessionId)}&kind=tool&callId=${encodeURIComponent(toolStep.callId)}` +
-        `${toolStep.seq ? '&seq=' + toolStep.seq : ''}${toolStep.resultSeq ? '&resultSeq=' + toolStep.resultSeq : ''}`
+        `${seq ? '&seq=' + seq : ''}${toolStep.resultSeq ? '&resultSeq=' + toolStep.resultSeq : ''}`
       const detail = await call('GET', `/api/mobile/v1/session/step${q}`)
       const step = detail.body && detail.body.step
       if (step && (step.argsRaw || step.output)) {
