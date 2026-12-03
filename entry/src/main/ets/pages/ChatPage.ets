@@ -87,6 +87,13 @@ const VIEWS: string[] = ['对话'];
 const FAN_ANGLES: number[] = [-47, -16, 16, 47];
 /** 宿主指纹的轮询周期（毫秒）：appState 不是 @State，只能靠轮询发现变化。 */
 const HOST_TICK: number = 1000;
+/** 右侧轮次横杠：热区 16×16、2vp 间距，和 DSH 的 TURN_SPACING 一个量级。 */
+const RAIL_HIT: number = 16;
+const RAIL_MARK_H: number = 16;
+const RAIL_MARK_GAP: number = 2;
+/** 按住横杠时弹出的指令提示卡（DSH 是 `.preview`：宽 min(300, 100cqw-120)、高 ≤100）。 */
+const RAIL_CARD_W: number = 260;
+const RAIL_CARD_GAP: number = 10;
 /** 超过这么久没心跳就当掉线（心跳 15s 一拍）。 */
 const BEAT_STALE: number = 45000;
 /** 已读上报的节流间隔，别每个 chunk 都打一次。 */
@@ -197,6 +204,11 @@ export struct ChatPage {
   @State turnAnchors: number[] = [];
   /** 当前停在第一屏的那一轮（下标指向 turnAnchors）。 */
   @State activeTurn: number = 0;
+  /** 手指按住 / 鼠标悬停的那一根横杠（下标指向 turnAnchors）；-1 表示不出提示卡。 */
+  @State railPreview: number = -1;
+  /** 消息区实测高度与提示卡实测高度：用来把提示卡夹在可视区，别顶出上下边。 */
+  @State railAreaH: number = 0;
+  @State railCardH: number = 0;
   // 新建会话（半模态）
   @State newCwd: string = '';
   @State pickerOpen: boolean = false;
@@ -340,6 +352,7 @@ export struct ChatPage {
    * 下标是 List 里的真实位置（`hasMore` 时开头多一条「加载更早」）。
    */
   private rebuildTurns(): void {
+    this.railPreview = -1;
     const offset: number = this.hasMore ? 1 : 0;
     const list: number[] = [];
     for (let i = 0; i < this.items.length; i++) {
@@ -359,6 +372,74 @@ export struct ChatPage {
     }
     this.activeTurn = index;
     this.scroller.scrollToIndex(this.turnAnchors[index]);
+  }
+
+  /** 抬起手指后让提示卡再留一会儿，够看清一行指令 + 三行回复。 */
+  private laterRailPreviewOff(index: number): void {
+    setTimeout(() => {
+      if (this.railPreview === index) {
+        this.railPreview = -1;
+      }
+    }, 1200);
+  }
+
+  /** 横杠下标 → 那一轮的用户指令（提示卡第一行，照 DSH 的 previewPrompt）。 */
+  private turnPrompt(index: number): string {
+    if (index < 0 || index >= this.turnAnchors.length) {
+      return '';
+    }
+    const at: number = this.turnAnchors[index] - (this.hasMore ? 1 : 0);
+    if (at < 0 || at >= this.items.length) {
+      return '';
+    }
+    const item: HistoryItem = this.items[at];
+    const flat: string = item.text.split('\r').join(' ').split('\n').join(' ').trim();
+    if (flat.length > 0) {
+      return flat;
+    }
+    if (item.images.length > 0) {
+      return '[图片]';
+    }
+    return `第 ${index + 1} 轮提问`;
+  }
+
+  /** 那一轮的回复首段（提示卡第二块，照 DSH 的 previewResponse）。 */
+  private turnReply(index: number): string {
+    if (index < 0 || index >= this.turnAnchors.length) {
+      return '';
+    }
+    const offset: number = this.hasMore ? 1 : 0;
+    const start: number = this.turnAnchors[index] - offset + 1;
+    const end: number = index + 1 < this.turnAnchors.length
+      ? this.turnAnchors[index + 1] - offset : this.items.length;
+    for (let i = start; i < end; i++) {
+      if (i < 0 || i >= this.items.length) {
+        continue;
+      }
+      const item: HistoryItem = this.items[i];
+      if (item.kind === ITEM_MESSAGE && item.role === 'assistant') {
+        const flat: string = item.text.split('\r').join(' ').split('\n').join(' ').trim();
+        if (flat.length > 0) {
+          return flat;
+        }
+      }
+    }
+    return '';
+  }
+
+  /**
+   * 提示卡顶边：竖直居中到那一根横杠（横杠高 16 + 间距 2，起于 padding-top 20），
+   * 再夹进可视区——DSH 的 `.preview` 用 clamp(0, center - h/2, 100% - h) 也是这个意思。
+   */
+  private previewTop(): number {
+    const cardH: number = this.railCardH > 0 ? this.railCardH : 64;
+    const markTop: number = 20 + this.railPreview * (RAIL_MARK_H + RAIL_MARK_GAP);
+    let y: number = markTop + RAIL_MARK_H / 2 - cardH / 2;
+    const bottomLimit: number = this.railAreaH - cardH - Theme.gapSm;
+    if (bottomLimit > Theme.gapSm && y > bottomLimit) {
+      y = bottomLimit;
+    }
+    return y < Theme.gapSm ? Theme.gapSm : y;
   }
 
   private loadCwd(): void {
@@ -2078,26 +2159,47 @@ export struct ChatPage {
 
   /**
    * 右侧轮次导航：每条用户提问一根小横杠（对齐 DSH 会话右侧的轮次条）。
-   * 当前停的那一根长一点、用主色；点一根直接滚到那一轮。
+   * 当前停的那一根最长、用主色；手按住或鼠标悬停一根，左边浮出那一轮的指令；
+   * 点一根直接滚到那一轮。
    */
   @Builder
   turnRail() {
     Column({ space: 2 }) {
       ForEach(this.turnAnchors, (anchor: number, index: number) => {
         // 2vp 的横杠本身点不着，外面套一层 16vp 高的热区
+        // 长度照 DSH：静止 scaleX(0.6)、按住预览 0.9、当前 1.0（基准 20vp）
         Column() {
           Row()
-            .width(index === this.activeTurn ? 14 : 9)
+            .width(index === this.activeTurn ? 20 : (index === this.railPreview ? 18 : 12))
             .height(2)
-            .borderRadius(1)
-            .backgroundColor(index === this.activeTurn ? Theme.brandPrimary : Theme.borderL4)
+            .borderRadius(2)
+            .backgroundColor(index === this.activeTurn ? Theme.labelPrimary
+              : (index === this.railPreview ? Theme.labelTertiary : Theme.borderL4))
         }
         .width(16)
         .height(16)
         .justifyContent(FlexAlign.Center)
         .alignItems(HorizontalAlign.End)
-        .stateStyles({ pressed: { .opacity(0.5) } })
         .accessibilityText(`跳到第 ${index + 1} 轮提问`)
+        .onTouch((event: TouchEvent) => {
+          if (event.type === TouchType.Down) {
+            // 手一放上去就出提示卡，不用等长按判定
+            this.railPreview = index;
+          } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
+            setTimeout(() => {
+              if (this.railPreview === index) {
+                this.railPreview = -1;
+              }
+            }, 1200);
+          }
+        })
+        .onHover((isHover: boolean) => {
+          if (isHover) {
+            this.railPreview = index;
+          } else if (this.railPreview === index) {
+            this.railPreview = -1;
+          }
+        })
         .onClick(() => {
           this.jumpToTurn(index);
         })
@@ -2106,6 +2208,50 @@ export struct ChatPage {
     .width(16)
     .alignItems(HorizontalAlign.End)
     .padding({ top: 20, right: 4 })
+  }
+
+  /**
+   * 轮次提示卡：手指按住 / 鼠标悬停在某根横杠上时，把那一轮的用户指令显示出来
+   * （对齐 DSH `TurnNavigator` 的 `.preview`：第一行是提问，下面最多三行回复）。
+   * 触屏没有 hover，所以按住即出；松手后停 1.2s 再收，够看清一行。
+   */
+  @Builder
+  railPreviewCard() {
+    if (this.railPreview >= 0 && this.railPreview < this.turnAnchors.length) {
+      Column() {
+        Text(this.turnPrompt(this.railPreview))
+          .fontSize(Theme.fontChip)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(Theme.labelPrimary)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .width('100%')
+        if (this.turnReply(this.railPreview).length > 0) {
+          Text(this.turnReply(this.railPreview))
+            .fontSize(Theme.fontSmall)
+            .fontColor(Theme.labelTertiary)
+            .maxLines(3)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .width('100%')
+            .margin({ top: Theme.gapXs })
+        }
+      }
+      .width(RAIL_CARD_W)
+      .alignItems(HorizontalAlign.Start)
+      .padding({ left: Theme.gap, right: Theme.gap, top: 10, bottom: 10 })
+      .borderRadius(Theme.radiusLg)
+      .backgroundColor(Theme.bgLayer1)
+      .shadow({ radius: 16, color: '#1F000000', offsetY: 4 })
+      .constraintSize({ maxHeight: 100 })
+      .hitTestBehavior(HitTestMode.None)
+      .transition(TransitionEffect.OPACITY.animation({ duration: 120, curve: Curve.EaseOut }))
+      .onAreaChange((oldValue: Area, newValue: Area) => {
+        const h: number = Number(newValue.height);
+        if (h > 0 && Math.abs(h - this.railCardH) > 1) {
+          this.railCardH = h;
+        }
+      })
+    }
   }
 
   @Builder
@@ -2390,9 +2536,27 @@ export struct ChatPage {
             if (this.turnAnchors.length > 1) {
               this.turnRail()
             }
+            if (this.turnAnchors.length > 1 && this.railPreview >= 0) {
+              Column() {
+                this.railPreviewCard()
+              }
+              .width('100%')
+              .height('100%')
+              .alignItems(HorizontalAlign.End)
+              .justifyContent(FlexAlign.Start)
+              .padding({ top: this.previewTop(), right: RAIL_HIT + RAIL_CARD_GAP })
+              .hitTestBehavior(HitTestMode.None)
+              .accessibilityLevel('no')
+            }
           }
           .width('100%')
           .layoutWeight(1)
+          .onAreaChange((oldValue: Area, newValue: Area) => {
+            const h: number = Number(newValue.height);
+            if (h > 0 && Math.abs(h - this.railAreaH) > 1) {
+              this.railAreaH = h;
+            }
+          })
           if (this.running && this.liveSteps.length > 0) {
             LiveStepsBar({
               steps: this.liveSteps,
