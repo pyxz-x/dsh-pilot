@@ -241,6 +241,8 @@ export struct ChatPage {
   /** 是否已经配对过：welcomeView 的按钮分支必须挂在 @State 上才会跟着换（appState 不是状态）。 */
   @State hostReady: boolean = false;
   private hostTimer: number = -1;
+  /** 当前宿主的 instanceId：变了说明切了设备，旧会话 id 不再属于这台电脑。 */
+  private activeInstance: string = '';
 
   // ------------------------------------------------------------ 生命周期
 
@@ -252,6 +254,7 @@ export struct ChatPage {
     // 轮询指纹，配对成功回到工作台时立刻变成设备名与新建 / 选择按钮。
     this.hostSig = this.hostSignature();
     this.hostReady = appState.hasHost();
+    this.activeInstance = this.activeInstanceId();
     this.hostTimer = setInterval(() => {
       this.watchHost();
     }, HOST_TICK);
@@ -309,6 +312,10 @@ export struct ChatPage {
   private loadInitial(): void {
     this.loadCwd();
     this.loadMessages(FIRST_PAGE, 0).then((page: MessagesPage | undefined) => {
+      if (this.activeId.length === 0) {
+        // 会话在宿主侧已经没了：不再开流，停在欢迎页。
+        return;
+      }
       if (page !== undefined) {
         this.applyPage(page);
       }
@@ -547,6 +554,59 @@ export struct ChatPage {
     });
   }
 
+  /** 当前宿主的 instanceId（没配对就是空串）。 */
+  private activeInstanceId(): string {
+    const host = appState.activeHost();
+    return host === undefined ? '' : host.instanceId;
+  }
+
+  /**
+   * 宿主已经不认识这条会话了（被删 / 同步到别的电脑）。
+   * 继续拿着这个 id 轮询只会满屏「拉取失败」，所以清掉指针退回欢迎页。
+   */
+  private isSessionGone(text: string): boolean {
+    const lower: string = text.toLowerCase();
+    return lower.indexOf('session') >= 0 && lower.indexOf('not found') >= 0;
+  }
+
+  private dropSession(reason: string): void {
+    Logger.warn(TAG, `会话已不可用（${reason}），回到欢迎页`);
+    this.saveReadMark();
+    if (this.handle !== undefined) {
+      this.handle.close();
+      this.handle = undefined;
+    }
+    this.activeId = '';
+    this.activeTitle = '';
+    this.activeCwd = '';
+    this.items = [];
+    this.approvals = [];
+    this.questions = [];
+    this.liveSteps = [];
+    this.hasMore = false;
+    this.loadingMore = false;
+    this.loaded = false;
+    this.lastSeq = 0;
+    this.queueCount = 0;
+    this.running = false;
+    this.turnAnchors = [];
+    this.railPreview = -1;
+    LastSession.set('');
+    toast(reason);
+  }
+
+  /** 宿主换了（切换设备 / 解绑）：旧会话 id 属于旧电脑，清掉。 */
+  private syncActiveHost(): void {
+    const instance: string = this.activeInstanceId();
+    if (instance === this.activeInstance) {
+      return;
+    }
+    this.activeInstance = instance;
+    if (this.activeId.length > 0) {
+      this.dropSession('已切到另一台电脑');
+    }
+  }
+
   /** 拉一页历史；失败返回 undefined（错误已 toast）。 */
   private async loadMessages(limit: number, beforeSeq: number): Promise<MessagesPage | undefined> {
     const api = appState.api;
@@ -558,8 +618,13 @@ export struct ChatPage {
       const page: MessagesPage = await api.messages(this.activeId, limit, beforeSeq, 0);
       return page;
     } catch (err) {
-      Logger.warn(`${TAG} 拉历史失败: ${errorText(err)}`);
-      toast(`拉历史失败：${errorText(err)}`);
+      const text: string = errorText(err);
+      Logger.warn(`${TAG} 拉历史失败: ${text}`);
+      if (this.isSessionGone(text)) {
+        this.dropSession('这条会话在电脑上已经没了');
+        return undefined;
+      }
+      toast(`拉历史失败：${text}`);
       return undefined;
     }
   }
@@ -1058,7 +1123,7 @@ export struct ChatPage {
 
   private loadModels(): void {
     const api = appState.api;
-    if (api === undefined) {
+    if (api === undefined || this.activeId.length === 0) {
       return;
     }
     api.modelCatalog(this.activeId).then((catalog: ModelCatalog) => {
@@ -1346,6 +1411,7 @@ export struct ChatPage {
 
   /** 宿主列表变了（配对 / 切换设备 / 解绑）：抽屉重拉数据，顶栏标题也跟着重算。 */
   private onHostTick(): void {
+    this.syncActiveHost();
     this.hostSig = this.hostSignature();
     this.hostReady = appState.hasHost();
     this.drawerTick = this.drawerTick + 1;
@@ -1365,6 +1431,7 @@ export struct ChatPage {
 
   /** 每 HOST_TICK 比一次指纹，变了就把 @State 推一下，触发重绘。 */
   private watchHost(): void {
+    this.syncActiveHost();
     const sig: string = this.hostSignature();
     if (sig !== this.hostSig) {
       this.hostSig = sig;
@@ -2599,6 +2666,9 @@ export struct ChatPage {
               },
               onPickEffort: (effort: string, label: string) => {
                 this.pickEffort(effort, label);
+              },
+              onRequestModels: () => {
+                this.loadModels();
               }
             })
           }

@@ -167,7 +167,9 @@ node "D:/app/DevEco Studio/tools/hvigor/bin/hvigorw.js" \
 产物：`entry/build/default/outputs/default/entry-default-unsigned.hap`。真机安装前需要在 DevEco Studio 里
 配置签名（自动签名即可）。电脑侧不需要额外设置：打开插件「移动端」页的配对二维码，手机「扫码配对」即可；
 同一 Wi-Fi 时优先局域网直连，离开局域网自动落到中转（**不用手动切**：`ConnectionService` 探通哪条就把
-哪条提到 `baseUrls` 最前，`DshClient` 换地址成功一次也会把它固定到最前，见 §9 第一条）。
+哪条提到 `baseUrls` 最前，`DshClient` 换地址成功一次也会把它固定到最前，见 §9 第一条）。换过的地址是**真的**换来发请求：
+`DshClient.baseUrl` 认游标，连不上的地址进 60 秒冷却，建连超时 6 秒（读仍 30 秒）——这三条一起保证「离开局域网」时
+最多几秒就落到中转，而不是每条请求都先在死掉的局域网地址上等满 30 秒。
 
 ---
 

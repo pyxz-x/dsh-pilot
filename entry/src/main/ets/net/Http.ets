@@ -19,7 +19,10 @@ export interface StreamTask {
  * 加密/签名在 Client 层，流式 SSE 单独走 requestInStream。
  */
 export class Http {
-  private static readonly TIMEOUT_MS: number = 30000;
+  /** 建连超时：候选地址要能快速轮换，死地址不该拖满 30 秒。 */
+  private static readonly CONNECT_TIMEOUT_MS: number = 6000;
+  /** 读超时：宿主处理慢（拉历史、建会话）时留足时间。 */
+  private static readonly READ_TIMEOUT_MS: number = 30000;
 
   static async request(url: string, method: string, headers: Record<string, string>, body: string): Promise<RawResponse> {
     const req: http.HttpRequest = http.createHttp();
@@ -27,8 +30,8 @@ export class Http {
       method: Http.methodOf(method),
       header: Http.withIdentity(headers),
       expectDataType: http.HttpDataType.STRING,
-      connectTimeout: Http.TIMEOUT_MS,
-      readTimeout: Http.TIMEOUT_MS,
+      connectTimeout: Http.CONNECT_TIMEOUT_MS,
+      readTimeout: Http.READ_TIMEOUT_MS,
       usingCache: false
     };
     if (body.length > 0) {
@@ -75,7 +78,7 @@ export class Http {
       method: Http.methodOf(method),
       header: Http.withIdentity(headers),
       expectDataType: http.HttpDataType.STRING,
-      connectTimeout: Http.TIMEOUT_MS,
+      connectTimeout: Http.CONNECT_TIMEOUT_MS,
       readTimeout: 0,
       usingCache: false
     };

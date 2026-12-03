@@ -111,6 +111,9 @@ export struct ChatComposer {
   /** 选中某个推理档位（模型不变）。 */
   onPickEffort: (effort: string, label: string) => void = () => {
   };
+  /** 打开模型菜单时请上层拉一次清单（菜单自己不缓存模型目录）。 */
+  onRequestModels: () => void = () => {
+  };
   /** 当前模型的 `provider/model`：菜单里打勾用。 */
   @Prop modelKey: string = '';
   /** 当前推理档位的显示名（空串 = 默认档）。 */
@@ -138,6 +141,9 @@ export struct ChatComposer {
   @State permRevision: number = 0;
   @State permPresets: PermissionPreset[] = [];
   @State permLoading: boolean = false;
+  /** 权限请求 8 秒还没回：菜单里换成可点的重试入口。 */
+  @State permSlow: boolean = false;
+  private permTimer: number = -1;
 
   // 计划模式
   @State planActive: boolean = false;
@@ -204,6 +210,10 @@ export struct ChatComposer {
     this.onSend(body, id);
   }
 
+  aboutToDisappear(): void {
+    this.clearPermTimer();
+  }
+
   // ---------------------------------------------------------------- 面板动作
 
   private openSheet(kind: string): void {
@@ -239,15 +249,34 @@ export struct ChatComposer {
       return;
     }
     this.permLoading = true;
+    this.permSlow = false;
+    this.clearPermTimer();
+    // 请求挂着时菜单会一直停在「正在读取」，8 秒后放一枚重试入口。
+    this.permTimer = setTimeout(() => {
+      this.permTimer = -1;
+      if (this.permLoading) {
+        this.permSlow = true;
+      }
+    }, 8000) as number;
     composer.permissionState().then((state: PermissionState) => {
+      this.clearPermTimer();
       this.permCurrent = state.current;
       this.permRevision = state.revision;
       this.permPresets = state.presets;
       this.permLoading = false;
+      this.permSlow = false;
     }).catch((err: Error) => {
+      this.clearPermTimer();
       this.permLoading = false;
       this.toastLine(`读权限模式失败：${err.message}`);
     });
+  }
+
+  private clearPermTimer(): void {
+    if (this.permTimer !== -1) {
+      clearTimeout(this.permTimer);
+      this.permTimer = -1;
+    }
   }
 
   private loadPlan(): void {
@@ -468,7 +497,6 @@ export struct ChatComposer {
     .enabled(!this.disabled)
     .stateStyles({ pressed: { .backgroundColor(Theme.interactiveBgHover) } })
     .accessibilityText('切换权限档位，菜单在按钮上方弹出')
-    .stateStyles({ pressed: { .backgroundColor(Theme.interactiveBgHover) } })
     .onClick(() => {
       this.openPermMenu();
     })
@@ -487,10 +515,19 @@ export struct ChatComposer {
 
   // ------------------------------------------------------------ 上弹菜单（模型 / 权限）
 
-  /** 菜单外壳的公共参数：DSH `.menu` 的 padding 4 / radius-md / elevation-prominent。 */
-  private popupBase(builder: CustomBuilder, width: number, onHide: () => void): CustomPopupOptions {
+  /**
+   * 菜单外壳的公共参数：DSH `.menu` 的 padding 4 / radius-md / elevation-prominent。
+   *
+   * 注意 `builder` 必须用箭头函数包一层：直接把 `this.modelMenuCard` 当函数引用传进去，
+   * 调用时 `this` 是 undefined，@Builder 展开的第一句 `this.observeComponentCreation2(...)`
+   * 会抛 `TypeError: Cannot read property observeComponentCreation2 of undefined`，
+   * 在真机上表现为「点一下菜单，整个应用退出」（AMS 记 exit_msg=TypeError）。
+   */
+  private popupBase(build: () => void, width: number, onHide: () => void): CustomPopupOptions {
     return {
-      builder: builder,
+      builder: (): void => {
+        build();
+      },
       placement: Placement.Top,
       showInSubWindow: false,
       enableArrow: false,
@@ -512,13 +549,17 @@ export struct ChatComposer {
   }
 
   private modelPopup(): CustomPopupOptions {
-    return this.popupBase(this.modelMenuCard, MENU_W_MODEL, () => {
+    return this.popupBase(() => {
+      this.modelMenuCard();
+    }, MENU_W_MODEL, () => {
       this.modelMenuOpen = false;
     });
   }
 
   private permPopup(): CustomPopupOptions {
-    return this.popupBase(this.permMenuCard, MENU_W_PERM, () => {
+    return this.popupBase(() => {
+      this.permMenuCard();
+    }, MENU_W_PERM, () => {
       this.permMenuOpen = false;
     });
   }
@@ -560,6 +601,8 @@ export struct ChatComposer {
     this.permMenuOpen = false;
     // DSH：还没选过模型就直接进清单，选过就先进根菜单。
     this.modelPane = (this.modelKey.length > 0 && this.efforts.length > 1) ? 'root' : 'model';
+    // 清单是页面持有的：菜单每次打开都请它拉一遍，否则永远是上次的（或空白）。
+    this.onRequestModels();
     this.modelMenuOpen = true;
   }
 
@@ -756,7 +799,11 @@ export struct ChatComposer {
   @Builder
   permMenuCard() {
     Column() {
-      if (this.permLoading) {
+      if (this.permLoading && this.permSlow) {
+        this.menuRow('读取超时了，点一下重试', false, () => {
+          this.loadPermission();
+        })
+      } else if (this.permLoading) {
         this.menuStatus('正在读取权限档位…')
       } else if (this.permPresets.length === 0) {
         this.menuStatus('这台电脑没报出权限预设')

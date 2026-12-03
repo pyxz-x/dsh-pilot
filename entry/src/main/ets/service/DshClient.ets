@@ -11,6 +11,8 @@ const PREFIX = '/api/mobile/v1';
 // 候选地址可能有好几条（局域网 / 直连 / IPv6 / 中转）：只给 3 次的话，离了局域网
 // 可能还没轮到中转就把「网络失败」抛给用户了。
 const MAX_BASE_SWITCH = 6;
+/** 地址连不上后的冷却时长：期间先试别的地址，别每条请求都先在死地址上等一次超时。 */
+const BASE_DEAD_MS: number = 60000;
 
 /** 宿主返回的结构化错误（401 未授权、400 e2ee-* 等）。 */
 export class RpcError extends Error {
@@ -58,6 +60,8 @@ export class DshClient {
   host: HostProfile;
   private keys: SessionKeys;
   private baseIndex: number = 0;
+  /** 连不上的地址 → 冷却截止时刻；命中就跳过（全都在冷却时清空重来）。 */
+  private deadUntil: Map<string, number> = new Map<string, number>();
   private closed: boolean = false;
 
   constructor(host: HostProfile) {
@@ -65,9 +69,22 @@ export class DshClient {
     this.keys = Protocol.sessionKeys(Bytes.fromB64url(host.deviceKeyB64));
   }
 
-  /** 当前主地址（baseUrls 空时退回 relay）。 */
+  /**
+   * 当前出发地址：取 baseUrls 里游标指向的那条。
+   *
+   * 这里必须认 baseIndex——之前写死取 baseUrls[0]，switchBase() 只挪了游标，
+   * 实际请求一直打在第一条上：离开局域网后每条请求都在死地址上等 30 秒，
+   * 表现就是「会话等信息都拉取失败」。
+   */
   get baseUrl(): string {
-    return this.host.primaryUrl();
+    const urls: string[] = this.host.baseUrls;
+    if (urls.length === 0) {
+      return this.host.primaryUrl();
+    }
+    if (this.baseIndex < 0 || this.baseIndex >= urls.length) {
+      this.baseIndex = 0;
+    }
+    return urls[this.baseIndex];
   }
 
   // ------------------------------------------------------------------ RPC
@@ -95,23 +112,27 @@ export class DshClient {
       const signed: SignedHeaders = Protocol.signRequest(this.keys, this.host.keyId, method, signedPath, query,
         bodyText, ts, nonce);
       const headers = this.headers(signed);
-      const url = this.baseUrl + signedPath + query;
+      const base: string = this.baseUrl;
+      const url = base + signedPath + query;
       let response: RawResponse;
       try {
         response = await Http.request(url, method, headers, signed.body);
       } catch (err) {
         lastTransient = err instanceof Error ? err.message : String(err);
         Logger.warn(TAG, `网络失败 ${url}：${lastTransient}`);
+        this.markDead(base);
         if (this.switchBase()) {
           switches++;
           continue;
         }
         throw new RpcError(`无法连接宿主：${lastTransient}`, 0, 'network', 0);
       }
-      // 换过地址才连上的话，把这条挪到最前面。否则每个请求都要先在旧地址上等到超时
-      // （连接超时 30 秒），人离了局域网就会表现成「中转连不上」。
+      // 真正把响应带回来的是 base 这一条：清掉坏记录并提到最前。
+      // 不能按 baseIndex 去取——换过地址之后那样会把没验证过的地址顶到最前，
+      // 后面每个请求就又开始在死地址上等超时。
+      this.markAlive(base);
       if (this.baseIndex !== 0) {
-        this.promoteBase();
+        this.promoteBase(base);
       }
       if (response.status === 401 || response.status === 403) {
         const body = this.readError(method, signedPath, ts, nonce, response.body);
@@ -251,26 +272,57 @@ export class DshClient {
    * 只改内存里的顺序（host 就是 AppState 里那台宿主的同一个对象），下一次请求直接从
    * 能用那条出发；不落盘是有意的：换回局域网后探测会再把它排回来。
    */
-  private promoteBase(): void {
-    const urls = this.host.baseUrls;
-    if (this.baseIndex <= 0 || this.baseIndex >= urls.length) {
-      this.baseIndex = 0;
+  private promoteBase(used: string): void {
+    this.baseIndex = 0;
+    this.deadUntil.delete(used);
+    const urls: string[] = this.host.baseUrls;
+    const at: number = urls.indexOf(used);
+    if (at <= 0) {
       return;
     }
-    const url = urls[this.baseIndex];
-    urls.splice(this.baseIndex, 1);
-    urls.unshift(url);
-    this.baseIndex = 0;
-    Logger.info(TAG, `把可用地址提到最前 → ${url}`);
+    urls.splice(at, 1);
+    urls.unshift(used);
+    Logger.info(TAG, `把可用地址提到最前 → ${used}`);
   }
 
+  /** 记下这条地址刚失败过，冷却期内先试别的。 */
+  private markDead(url: string): void {
+    this.deadUntil.set(url, Date.now() + BASE_DEAD_MS);
+  }
+
+  private markAlive(url: string): void {
+    this.deadUntil.delete(url);
+  }
+
+  private isDead(url: string): boolean {
+    const until: number | undefined = this.deadUntil.get(url);
+    if (until === undefined) {
+      return false;
+    }
+    if (Date.now() >= until) {
+      this.deadUntil.delete(url);
+      return false;
+    }
+    return true;
+  }
+
+  /** 换到下一条不在冷却里的地址；全都在冷却里就清空冷却按顺序轮。 */
   private switchBase(): boolean {
-    const urls = this.host.baseUrls;
+    const urls: string[] = this.host.baseUrls;
     if (urls.length <= 1) {
       return false;
     }
+    for (let step = 1; step <= urls.length; step++) {
+      const at: number = (this.baseIndex + step) % urls.length;
+      if (!this.isDead(urls[at])) {
+        this.baseIndex = at;
+        Logger.info(TAG, `切换连接地址 → ${urls[at]}`);
+        return true;
+      }
+    }
+    this.deadUntil.clear();
     this.baseIndex = (this.baseIndex + 1) % urls.length;
-    Logger.info(TAG, `切换连接地址 → ${this.baseUrl}`);
+    Logger.info(TAG, `切换连接地址（都在冷却，清空重来） → ${this.baseUrl}`);
     return true;
   }
 
@@ -369,7 +421,8 @@ export class DshClient {
       headers['Last-Event-ID'] = `${sessionId}:${state.lastSeq}`;
     }
     const parser = new SseParser();
-    const url = this.baseUrl + path + query;
+    const base: string = this.baseUrl;
+    const url = base + path + query;
     state.seq = 0;
     const armWatchdog = (): void => {
       this.clearTimer(state.watchdog);
@@ -406,6 +459,9 @@ export class DshClient {
           handlers.onError('设备凭据已失效，请重新扫描二维码配对');
           return;
         }
+        // 流断多半也是这条地址不通：冷却它、换下一条，重连才有意义。
+        this.markDead(base);
+        this.switchBase();
         reconnect(false);
       });
   }
