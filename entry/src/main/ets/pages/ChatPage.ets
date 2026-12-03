@@ -139,9 +139,10 @@ export struct ChatPage {
   @State loadingMore: boolean = false;
   @State loaded: boolean = false;
   @State liveSteps: StepInfo[] = [];
-  @State menuOpen: boolean = false;
+  /** 半模态：整页只有一个 bindSheet（嵌套挂多个会留下残留遮罩），用 sheetKind 分发内容。 */
+  @State sheetOpen: boolean = false;
+  @State sheetKind: string = '';
   @State models: ModelChoice[] = [];
-  @State modelOpen: boolean = false;
   @State currentModel: string = '';
   /** 当前模型的 provider/model/推理档位（安卓版把档位放在模型面板里做滑块）。 */
   @State currentProvider: string = '';
@@ -153,7 +154,6 @@ export struct ChatPage {
 
   // 一步的过程详情（参数 / 输出 / 思考全文）。手机线路上这些正文被宿主的 wire-cut 砍掉了，
   // 安卓版也是「点开某一步才打 /session/step」；所以这里是按需取，不在消息里预取。
-  @State stepOpen: boolean = false;
   @State stepLoading: boolean = false;
   @State stepError: string = '';
   @State stepKind: string = '';
@@ -198,7 +198,6 @@ export struct ChatPage {
   /** 当前停在第一屏的那一轮（下标指向 turnAnchors）。 */
   @State activeTurn: number = 0;
   // 新建会话（半模态）
-  @State newOpen: boolean = false;
   @State newCwd: string = '';
   @State pickerOpen: boolean = false;
   @State creating: boolean = false;
@@ -847,7 +846,7 @@ export struct ChatPage {
     if (api === undefined) {
       return;
     }
-    this.menuOpen = false;
+    this.closeSheet();
     api.fork(this.activeId, this.lastSeq).then((newId: string) => {
       if (newId.length === 0) {
         toast('宿主没有返回新会话');
@@ -866,7 +865,7 @@ export struct ChatPage {
     if (api === undefined) {
       return;
     }
-    this.menuOpen = false;
+    this.closeSheet();
     api.pinSession(this.activeId, pinned).then(() => {
       toast(pinned ? '已置顶' : '已取消置顶');
     }).catch((err: Error) => {
@@ -879,7 +878,7 @@ export struct ChatPage {
     if (api === undefined) {
       return;
     }
-    this.menuOpen = false;
+    this.closeSheet();
     api.archiveSession(this.activeId, true).then(() => {
       toast('已归档');
       this.nav.pop();
@@ -945,8 +944,8 @@ export struct ChatPage {
       return;
     }
     api.selectModel(this.activeId, model.provider, model.model, '').then(() => {
-      this.menuOpen = false;
-      this.modelOpen = false;
+      this.closeSheet();
+      this.closeSheet();
       this.currentModel = model.name.length > 0 ? model.name : model.model;
       this.currentProvider = model.provider;
       this.currentModelId = model.model;
@@ -1132,7 +1131,7 @@ export struct ChatPage {
 
   private openNewSheet(): void {
     this.newCwd = '';
-    this.newOpen = true;
+    this.openSheet('new');
   }
 
   /** 新建会话：给一个电脑上的绝对路径，交给宿主开一条。 */
@@ -1157,7 +1156,7 @@ export struct ChatPage {
         toast('宿主没有返回会话 id');
         return;
       }
-      this.newOpen = false;
+      this.closeSheet();
       this.drawerTick = this.drawerTick + 1;
       toast('会话已创建');
       this.switchToSession(newId, '');
@@ -1328,7 +1327,7 @@ export struct ChatPage {
           .fontColor(Theme.labelPrimary)
           .backgroundColor(Theme.bgLayer3)
           .onClick(() => {
-            this.newOpen = false;
+            this.closeSheet();
           })
         Button(this.creating ? '创建中…' : '创建')
           .type(ButtonType.Capsule)
@@ -1402,9 +1401,11 @@ export struct ChatPage {
             .accessibilityText('更多操作')
             .stateStyles({ pressed: { .opacity(0.6) } })
             .onClick(() => {
-              this.menuOpen = !this.menuOpen;
-              if (this.menuOpen) {
+              if (this.sheetOpen && this.sheetKind === 'menu') {
+                this.closeSheet();
+              } else {
                 this.loadModels();
+                this.openSheet('menu');
               }
             })
         }
@@ -1488,7 +1489,7 @@ export struct ChatPage {
       .constraintSize({ minHeight: 48 })
       .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
       .onClick(() => {
-        this.menuOpen = false;
+        this.closeSheet();
         this.stopTurn();
       })
       Row() {
@@ -1498,7 +1499,7 @@ export struct ChatPage {
       .constraintSize({ minHeight: 48 })
       .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
       .onClick(() => {
-        this.menuOpen = false;
+        this.closeSheet();
         this.resync();
       })
       Row() {
@@ -1547,7 +1548,7 @@ export struct ChatPage {
       .constraintSize({ minHeight: 48 })
       .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
       .onClick(() => {
-        this.menuOpen = false;
+        this.closeSheet();
         const sub: Record<string, string> = { 'sessionId': this.activeId };
         this.nav.pushPathByName('subagents', sub);
       })
@@ -1558,7 +1559,7 @@ export struct ChatPage {
       .constraintSize({ minHeight: 48 })
       .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
       .onClick(() => {
-        this.menuOpen = false;
+        this.closeSheet();
         const sch: Record<string, string> = { 'sessionId': this.activeId };
         this.nav.pushPathByName('schedules', sch);
       })
@@ -1569,7 +1570,7 @@ export struct ChatPage {
       .constraintSize({ minHeight: 48 })
       .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
       .onClick(() => {
-        this.menuOpen = false;
+        this.closeSheet();
         // 带上当前会话的 cwd：Git 页会直接定位到那个仓库，不用再选一遍工作区
         const gitParams: Record<string, string> = { 'cwd': this.activeCwd, 'sessionId': this.activeId };
         this.nav.pushPathByName('git', gitParams);
@@ -1581,7 +1582,7 @@ export struct ChatPage {
       .constraintSize({ minHeight: 48 })
       .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
       .onClick(() => {
-        this.menuOpen = false;
+        this.closeSheet();
         this.nav.pushPathByName('files', '');
       })
       Row() {
@@ -1591,7 +1592,7 @@ export struct ChatPage {
       .constraintSize({ minHeight: 48 })
       .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
       .onClick(() => {
-        this.menuOpen = false;
+        this.closeSheet();
         this.nav.pushPathByName('settings', '');
       })
       Divider()
@@ -1604,7 +1605,7 @@ export struct ChatPage {
       .constraintSize({ minHeight: 48 })
       .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
       .onClick(() => {
-        this.menuOpen = false;
+        this.closeSheet();
         this.nav.pop();
       })
       }
@@ -1698,7 +1699,7 @@ export struct ChatPage {
     this.stepDiff = '';
     this.stepError = '';
     this.stepTruncated = false;
-    this.stepOpen = true;
+    this.openSheet('step');
     this.stepLoading = true;
     const api = appState.api;
     if (api === undefined) {
@@ -2259,11 +2260,11 @@ export struct ChatPage {
   @Builder
   fanMenu() {
     Stack({ alignContent: Alignment.TopStart }) {
+      // 只做「点空白处收起」的点击层，不铺黑色：长按误触时不会把整屏压黑一下
       Column()
         .width('100%')
         .height('100%')
-        .backgroundColor(Theme.bgMask1)
-        .opacity(this.fanProgress * 0.7)
+        .backgroundColor(Color.Transparent)
 
       this.fanItem(0, Icons.add, '新会话', () => {
         this.openNewSheet();
@@ -2331,6 +2332,34 @@ export struct ChatPage {
     .hitTestBehavior(HitTestMode.Transparent)
   }
 
+  /**
+   * 打开半模态：整页只有一个 bindSheet，靠 sheetKind 决定内容。
+   * 之前四个 bindSheet 分别挂在背景层 / 内容 Column / 输入器 Column / 内层 Stack 上，
+   * 嵌套挂载时 ArkUI 偶尔会留下没有回收的遮罩层（表现为「点一下之后屏幕上多一层黑」）。
+   */
+  private openSheet(kind: string): void {
+    this.sheetKind = kind;
+    this.sheetOpen = true;
+  }
+
+  private closeSheet(): void {
+    this.sheetOpen = false;
+  }
+
+  /** 半模态内容分发。 */
+  @Builder
+  sheetContent() {
+    if (this.sheetKind === 'step') {
+      this.stepSheet()
+    } else if (this.sheetKind === 'model') {
+      this.modelSheet()
+    } else if (this.sheetKind === 'new') {
+      this.newSheet()
+    } else {
+      this.menuSheet()
+    }
+  }
+
   build() {
     // 外层 Stack：内容层 → 遮罩层 → 抽屉面板 → 边缘热区，自下而上叠
     Stack({ alignContent: Alignment.TopStart }) {
@@ -2341,15 +2370,6 @@ export struct ChatPage {
         .height('100%')
         .backgroundColor(Theme.bgLayer1)
         .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
-        .bindSheet($$this.stepOpen, this.stepSheet(), {
-          height: SheetSize.MEDIUM,
-          dragBar: true,
-          showClose: false,
-          backgroundColor: Theme.bgLayer1,
-          onDisappear: () => {
-            this.stepOpen = false;
-          }
-        })
 
       Column() {
         this.topBar()
@@ -2401,47 +2421,30 @@ export struct ChatPage {
               },
               onPickModel: () => {
                 this.loadModels();
-                this.modelOpen = true;
+                this.openSheet('model');
               }
             })
           }
           .width('100%')
-          .bindSheet($$this.modelOpen, this.modelSheet(), {
-            height: SheetSize.MEDIUM,
-            dragBar: true,
-            showClose: false,
-            backgroundColor: Theme.bgLayer1,
-            onDisappear: () => {
-              this.modelOpen = false;
-            }
-          })
         } else {
           this.welcomeView()
         }
       }
       .width('100%')
       .height('100%')
-      .bindSheet($$this.newOpen, this.newSheet(), {
-        height: SheetSize.FIT_CONTENT,
-        dragBar: true,
-        showClose: false,
-        backgroundColor: Theme.bgLayer1,
-        onDisappear: () => {
-          this.newOpen = false;
-        }
-      })
 
     }
     .width('100%')
     .height('100%')
     .backgroundColor(Theme.bgBase)
-    .bindSheet($$this.menuOpen, this.menuSheet(), {
+    .bindSheet($$this.sheetOpen, this.sheetContent(), {
       height: SheetSize.MEDIUM,
       dragBar: true,
       showClose: false,
       backgroundColor: Theme.bgLayer1,
       onDisappear: () => {
-        this.menuOpen = false;
+        this.sheetOpen = false;
+        this.sheetKind = '';
       }
     })
       // 遮罩：透明度跟手（0 时整层不渲染，避免吃掉点击）
@@ -2468,6 +2471,14 @@ export struct ChatPage {
         },
         onNewSession: () => {
           this.openNewSheet();
+        },
+        onNewSessionAt: (cwd: string) => {
+          // 工作区行尾的「＋」：直接带着那个目录开新建面板（DSH 的做法，底部不再有独立按钮）
+          this.newCwd = cwd;
+          this.closeDrawer();
+          setTimeout(() => {
+            this.openSheet('new');
+          }, 240);
         },
         onClose: () => {
           this.closeDrawer();
@@ -2562,7 +2573,7 @@ export struct ChatPage {
               this.pickerOpen = false;
               // 选完目录把「新建会话」面板重新拉起来，路径已经在输入框里
               setTimeout(() => {
-                this.newOpen = true;
+                this.openSheet('new');
               }, 240);
             },
             onClose: () => {

@@ -93,6 +93,8 @@ function lineNo(n: number): string {
  * Git 页：仓库概览 / 状态三段 / diff / 暂存 / 提交（可让模型写信息）/ 推送 / 分支 / 日志。
  * 只做本地仓库；PR、forge、worktree 不在范围内。
  */
+const PANE_LABELS: string[] = [];
+
 @Component
 export struct GitPage {
   nav: NavPathStack = new NavPathStack();
@@ -756,46 +758,19 @@ export struct GitPage {
         } else {
           this.PickerBar()
           this.OverviewCard()
-          Tabs({ barPosition: BarPosition.Start, index: this.paneIndex }) {
-            TabContent() {
-              Column() {
-                this.ChangesPane()
-                this.CommitBar()
-              }
-              .width('100%')
-              .height('100%')
+          this.paneBar()
+          Column() {
+            if (this.paneIndex === 0) {
+              this.ChangesPane()
+              this.CommitBar()
+            } else if (this.paneIndex === 1) {
+              this.BranchesPane()
+            } else {
+              this.LogPane()
             }
-            .tabBar(new SubTabBarStyle('变更'))
-
-            TabContent() {
-              Column() {
-                this.BranchesPane()
-              }
-              .width('100%')
-              .height('100%')
-            }
-            .tabBar(new SubTabBarStyle('分支'))
-
-            TabContent() {
-              Column() {
-                this.LogPane()
-              }
-              .width('100%')
-              .height('100%')
-            }
-            .tabBar(new SubTabBarStyle('历史'))
           }
-          .barMode(BarMode.Fixed)
-          .barHeight(48)
-          .animationDuration(Theme.motionBase)
           .width('100%')
           .layoutWeight(1)
-          .onChange((index: number) => {
-            this.paneIndex = index;
-            if (index === 2 && this.logRows.length === 0) {
-              this.loadLog(true);
-            }
-          })
         }
       }
       .width('100%')
@@ -811,6 +786,32 @@ export struct GitPage {
     .width('100%')
     .height('100%')
     .backgroundColor(Theme.bgBase)
+  }
+
+
+  /** 分区的切换条：自绘（SubTabBarStyle 在中文标签 + 固定 barHeight 下会把字压扁/盖住）。 */
+  @Builder
+  paneBar() {
+    Row({ space: Theme.gapLg }) {
+      ForEach(PANE_LABELS, (label: string, index: number) => {
+        Text(label)
+          .fontSize(Theme.fontSmall)
+          .fontWeight(this.paneIndex === index ? FontWeight.Medium : FontWeight.Normal)
+          .fontColor(this.paneIndex === index ? Theme.labelPrimary : Theme.labelSecondary)
+          .maxLines(1)
+          .padding({ left: 2, right: 2, top: 6, bottom: 6 })
+          .border({ width: { bottom: 2 }, color: this.paneIndex === index ? Theme.brandPrimary : Color.Transparent })
+          .stateStyles({ pressed: { .opacity(0.6) } })
+          .onClick(() => {
+            this.paneIndex = index;
+            if (index === 2 && this.logRows.length === 0) {
+              this.loadLog(true);
+            }
+          })
+      }, (label: string) => label)
+    }
+    .width('100%')
+    .padding({ left: Theme.gutter, right: Theme.gutter, top: Theme.gapSm })
   }
 
   @Builder

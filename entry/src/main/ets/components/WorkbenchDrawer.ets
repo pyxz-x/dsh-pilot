@@ -102,6 +102,8 @@ export struct WorkbenchDrawer {
 
   onPickSession: (sessionId: string, title: string) => void = (sessionId: string, title: string): void => {};
   onNewSession: () => void = (): void => {};
+  /** 在工作区文件夹里直接新建会话（DSH 的做法）：带该工作区的路径当 cwd。 */
+  onNewSessionAt: (cwd: string) => void = (): void => {};
   onClose: () => void = (): void => {};
   /** 会话被改名 / 置顶 / 归档后通知父组件（父组件用它同步标题与刷新）。 */
   onSessionChanged: () => void = (): void => {};
@@ -135,6 +137,10 @@ export struct WorkbenchDrawer {
   /** 「需要注意」区域是否展开（安卓 DrawerAttentionArea 的展开态）。 */
   @State attentionOpen: boolean = false;
   /** 正在行内重命名的会话 id（空串=没有）。 */
+  /** 会话行尾「⋯」的兜底面板（bindMenu 在抽屉这种被 translate 的容器里会显示不全）。 */
+  @State actionOpen: boolean = false;
+  private actionTarget: SessionRow | undefined = undefined;
+  private actionArchived: boolean = false;
   @State renamingId: string = '';
   /** 行内重命名的草稿标题。 */
   @State renameText: string = '';
@@ -614,6 +620,8 @@ export struct WorkbenchDrawer {
         if (item.active) {
           this.toggleDevice(item.instanceId);
         } else {
+          // 一次点击就切过去：先把它的树展开（立刻有视觉反馈），再换宿主重拉数据
+          this.openDeviceIds = [item.instanceId];
           this.pickHost(item);
         }
       })
@@ -641,7 +649,7 @@ export struct WorkbenchDrawer {
     .padding({ bottom: Theme.gapXs })
   }
 
-  /** 工作区 = 一个文件夹：点一下展开它下面的会话；行尾的 Git 图标直接进这个目录的 Git 页。 */
+  /** 工作区 = 一个文件夹：点一下展开它下面的会话；行尾「＋」在这个目录里新建会话。 */
   @Builder
   workspaceFolder(row: WorkspaceRow) {
     Column() {
@@ -667,15 +675,15 @@ export struct WorkbenchDrawer {
           .fontColor(Theme.labelTertiary)
           .maxLines(1)
           .margin({ left: Theme.gapXs })
-        SymbolGlyph(Icons.git)
+        SymbolGlyph(Icons.add)
           .fontSize(Theme.iconSizeSm)
           .fontColor([Theme.labelSecondary])
           .width(32)
           .height(32)
-          .accessibilityText(`打开「${this.workspaceTitle(row)}」的 Git`)
-          .stateStyles({ pressed: { .opacity(0.6) } })
+          .accessibilityText(`在「${this.workspaceTitle(row)}」里新建会话`)
+          .stateStyles({ pressed: { .backgroundColor(Theme.interactiveBgHover) } })
           .onClick(() => {
-            this.openGit(row.path);
+            this.onNewSessionAt(row.path);
           })
       }
       .width('100%')
@@ -869,7 +877,11 @@ export struct WorkbenchDrawer {
           .height(28)
           .accessibilityText('会话操作')
           .stateStyles({ pressed: { .backgroundColor(Theme.interactiveBgHover) } })
-          .bindMenu(this.sessionMenu(row, archived))
+          .onClick(() => {
+            this.actionTarget = row;
+            this.actionArchived = archived;
+            this.actionOpen = true;
+          })
       }
     }
     .width('100%')
@@ -887,27 +899,85 @@ export struct WorkbenchDrawer {
     })
   }
 
-  /** 会话行尾的「⋯」：置顶 / 重命名 / 分叉 / 归档（对齐安卓抽屉里的行内操作）。 */
+  /**
+   * 会话操作面板：置顶 / 重命名 / 分叉 / 归档。
+   * 原来用 bindMenu 挂在行尾图标上，但抽屉整体带 translate，弹出的菜单会被裁掉一半，
+   * 所以改成抽屉内部自绘的一块底部面板（宽度就是抽屉宽度，四个选项一定都在屏幕里）。
+   */
   @Builder
-  sessionMenu(row: SessionRow, archived: boolean) {
-    Menu() {
-      MenuItem({ content: row.pinned ? '取消置顶' : '置顶会话' })
+  sessionActionPanel() {
+    Stack({ alignContent: Alignment.Bottom }) {
+      Column()
+        .width('100%')
+        .height('100%')
+        .backgroundColor(Theme.bgMask1)
         .onClick(() => {
-          this.togglePin(row);
+          this.actionOpen = false;
         })
-      MenuItem({ content: '重命名会话' })
-        .onClick(() => {
-          this.startRename(row);
+      Column({ space: Theme.gapXs }) {
+        Row() {
+          Text(this.actionTarget !== undefined && this.actionTarget.title.length > 0 ? this.actionTarget.title : '未命名会话')
+            .fontSize(Theme.fontTiny)
+            .fontColor(Theme.labelSecondary)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .layoutWeight(1)
+        }
+        .width('100%')
+        .padding({ left: 9, right: 8, top: Theme.gapSm, bottom: Theme.gapSm })
+
+        this.panelItem(this.actionTarget !== undefined && this.actionTarget.pinned ? '取消置顶' : '置顶会话', () => {
+          const target = this.actionTarget;
+          this.actionOpen = false;
+          if (target !== undefined) {
+            this.togglePin(target);
+          }
         })
-      MenuItem({ content: '分叉成新会话' })
-        .onClick(() => {
-          this.forkSession(row);
+        this.panelItem('重命名会话', () => {
+          const target = this.actionTarget;
+          this.actionOpen = false;
+          if (target !== undefined) {
+            this.startRename(target);
+          }
         })
-      MenuItem({ content: archived ? '取消归档' : '归档会话' })
-        .onClick(() => {
-          this.setArchived(row, !archived);
+        this.panelItem('分叉成新会话', () => {
+          const target = this.actionTarget;
+          this.actionOpen = false;
+          if (target !== undefined) {
+            this.forkSession(target);
+          }
         })
+        this.panelItem(this.actionArchived ? '取消归档' : '归档会话', () => {
+          const target = this.actionTarget;
+          const archived = this.actionArchived;
+          this.actionOpen = false;
+          if (target !== undefined) {
+            this.setArchived(target, !archived);
+          }
+        })
+      }
+      .width('100%')
+      .alignItems(HorizontalAlign.Start)
+      .padding({ left: Theme.gapSm, right: Theme.gapSm, top: Theme.gapSm, bottom: Theme.gap })
+      .backgroundColor(Specific.sidebarFill)
+      .borderRadius({ topLeft: Theme.radiusLg, topRight: Theme.radiusLg })
     }
+    .width('100%')
+    .height('100%')
+  }
+
+  @Builder
+  panelItem(label: string, action: () => void) {
+    Text(label)
+      .fontSize(Theme.fontBody)
+      .fontColor(Theme.labelPrimary)
+      .width('100%')
+      .constraintSize({ minHeight: 46 })
+      .padding({ left: 9, right: 8 })
+      .textAlign(TextAlign.Start)
+      .borderRadius(Theme.radiusMd)
+      .stateStyles({ pressed: { .backgroundColor(Theme.interactiveBgHover) } })
+      .onClick(action)
   }
 
   /** 需要注意的会话（对齐安卓 `DrawerAttentionArea`）：有就露一条窄带，点开才铺开。 */
@@ -1014,9 +1084,6 @@ export struct WorkbenchDrawer {
   @Builder
   toolsSection() {
     Column() {
-      this.actionRow(Icons.add, '新建会话', () => {
-        this.onNewSession();
-      })
       this.actionRow(Icons.clock, '定时任务', () => {
         this.nav.pushPathByName('schedules', '');
       })
@@ -1029,6 +1096,7 @@ export struct WorkbenchDrawer {
   }
 
   build() {
+    Stack({ alignContent: Alignment.Bottom }) {
     Column() {
       this.headerBar()
 
@@ -1069,6 +1137,14 @@ export struct WorkbenchDrawer {
     // 底部手势条那块安全区也要画上抽屉底色，否则抽屉下缘会露出一条底色（深色模式下像一条黑边）
     .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
     .padding({ left: Theme.gutter, right: Theme.gutter })
+    .opacity(this.reveal)
+
+      if (this.actionOpen) {
+        this.sessionActionPanel()
+      }
+    }
+    .width(DRAWER_WIDTH)
+    .height('100%')
     .opacity(this.reveal)
   }
 }

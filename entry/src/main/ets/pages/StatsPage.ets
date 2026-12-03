@@ -607,6 +607,7 @@ export struct StatsPage {
     .onRefreshing(() => {
       this.load(true);
     })
+    .backgroundColor(Theme.bgBase)
     .width('100%')
     .layoutWeight(1)
   }
@@ -1027,7 +1028,6 @@ export struct StatsPage {
       }
       .width('100%')
       .height('100%')
-      .backgroundColor(Theme.bgBase)
     }
     .width('100%')
     .height('100%')

@@ -40,6 +40,8 @@ const KINDS: KindOption[] = [
 
 const WEEK_LABELS: string[] = ['一', '二', '三', '四', '五', '六', '日'];
 
+const SCHED_PANE_LABELS: string[] = [];
+
 @Component
 export struct SchedulesPage {
   nav: NavPathStack = new NavPathStack();
@@ -507,27 +509,37 @@ export struct SchedulesPage {
 
   @Builder
   body() {
-    Tabs({ barPosition: BarPosition.Start, index: this.sessionId.length > 0 ? this.tab : 0 }) {
-      TabContent() {
-        this.tabBody()
-      }
-      .tabBar(new SubTabBarStyle('全部'))
-
-      if (this.sessionId.length > 0) {
-        TabContent() {
-          this.tabBody()
-        }
-        .tabBar(new SubTabBarStyle('本会话'))
-      }
+    if (this.sessionId.length > 0) {
+      this.paneBar()
     }
-    .barMode(BarMode.Fixed)
-    .barHeight(48)
-    .animationDuration(Theme.motionBase)
+    Column() {
+      this.tabBody()
+    }
     .width('100%')
     .layoutWeight(1)
-    .onChange((index: number) => {
-      this.tab = index;
-    })
+  }
+
+
+  /** 分区的切换条：自绘（SubTabBarStyle 在中文标签 + 固定 barHeight 下会把字压扁/盖住）。 */
+  @Builder
+  paneBar() {
+    Row({ space: Theme.gapLg }) {
+      ForEach(SCHED_PANE_LABELS, (label: string, index: number) => {
+        Text(label)
+          .fontSize(Theme.fontSmall)
+          .fontWeight(this.tab === index ? FontWeight.Medium : FontWeight.Normal)
+          .fontColor(this.tab === index ? Theme.labelPrimary : Theme.labelSecondary)
+          .maxLines(1)
+          .padding({ left: 2, right: 2, top: 6, bottom: 6 })
+          .border({ width: { bottom: 2 }, color: this.tab === index ? Theme.brandPrimary : Color.Transparent })
+          .stateStyles({ pressed: { .opacity(0.6) } })
+          .onClick(() => {
+            this.tab = index;
+          })
+      }, (label: string) => label)
+    }
+    .width('100%')
+    .padding({ left: Theme.gutter, right: Theme.gutter, top: Theme.gapSm })
   }
 
   /** 列表主体：说明条 + 加载 / 空态 / 列表，两个标签页共用。 */

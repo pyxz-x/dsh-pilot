@@ -30,6 +30,8 @@ function errorText(err: Error): string {
  * 只读为主：切换模型走 /session/select-model；渠道的新增/编辑没有封装写接口，
  * 页面里只给一句「请在电脑端配置」，不自己编 API。
  */
+const MODEL_PANE_LABELS: string[] = [];
+
 @Component
 export struct ModelsPage {
   nav: NavPathStack = new NavPathStack();
@@ -372,25 +374,39 @@ header() {
 
   @Builder
 body() {
-    Tabs({ barPosition: BarPosition.Start, index: this.tab }) {
-      TabContent() {
+    this.paneBar()
+    Column() {
+      if (this.tab === 0) {
         this.modelsBody()
-      }
-      .tabBar(new SubTabBarStyle('可用模型'))
-
-      TabContent() {
+      } else {
         this.channelsBody()
       }
-      .tabBar(new SubTabBarStyle('渠道'))
     }
-    .barMode(BarMode.Fixed)
-    .barHeight(48)
-    .animationDuration(Theme.motionBase)
     .width('100%')
     .layoutWeight(1)
-    .onChange((index: number) => {
-      this.switchTab(index);
-    })
+  }
+
+
+  /** 分区的切换条：自绘（SubTabBarStyle 在中文标签 + 固定 barHeight 下会把字压扁/盖住）。 */
+  @Builder
+  paneBar() {
+    Row({ space: Theme.gapLg }) {
+      ForEach(MODEL_PANE_LABELS, (label: string, index: number) => {
+        Text(label)
+          .fontSize(Theme.fontSmall)
+          .fontWeight(this.tab === index ? FontWeight.Medium : FontWeight.Normal)
+          .fontColor(this.tab === index ? Theme.labelPrimary : Theme.labelSecondary)
+          .maxLines(1)
+          .padding({ left: 2, right: 2, top: 6, bottom: 6 })
+          .border({ width: { bottom: 2 }, color: this.tab === index ? Theme.brandPrimary : Color.Transparent })
+          .stateStyles({ pressed: { .opacity(0.6) } })
+          .onClick(() => {
+            this.switchTab(index);
+          })
+      }, (label: string) => label)
+    }
+    .width('100%')
+    .padding({ left: Theme.gutter, right: Theme.gutter, top: Theme.gapSm })
   }
 
   // ================================================================ 可用模型

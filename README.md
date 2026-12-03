@@ -211,8 +211,8 @@ DSH 前端的语义键名（`labelPrimary` / `bgLayer1` / `borderL2` / `stateWar
 | 图标 | 27 个 Unicode 字形（`Text('←')`、`Text('✕')`、`Text('📁')`…）与 `Text('●')` 状态点 | 91 处 `SymbolGlyph(Icons.*)`，符号名集中在 `common/Icons.ets`，**逐个在 SDK 符号表（4042 个）里核对过**；状态点改成 `Circle()` 形状；只剩纯文本分隔符（`—`、`·`）与文案里的方向语义（`↑2 ↓1`）保留为文字 |
 | 字号 | 11fp 起、取值随意，另有 20 处写死数字 | 七档令牌 `fontMicro 10 / fontTiny 11 / fontSmall 12 / fontBody 14 / fontTitle 15 / fontLarge 17 / fontH2 19`（对齐 DSH 前端实测层级：行标题 14 / 副标题 12 / 行内时间 10），裸数字 0 处，长文本统一 `maxLines` + 省略号 |
 | 对比度 | 次要文字与状态色部分低于 4.5:1 | 29 个令牌 × 111 对全部 ≥ 4.5:1，最低一对浅 4.69 / 深 8.20（`scripts/check-contrast.cjs` 可复算） |
-| 弹层 | 19 处自绘 `Stack` 底对齐 + `#B3000000` 遮罩，无进出场动画 | 11 处 `bindSheet`（系统给遮罩、转场与下滑关闭）；确认框用 `getUIContext().showAlertDialog` |
-| 分段/标签 | 自绘 `Row` + `@State` | 3 处 `Tabs` + `SubTabBarStyle`：Git（变更/分支/历史）、模型（可用模型/渠道）、定时任务（全部/本会话） |
+| 弹层 | 19 处自绘 `Stack` 底对齐 + `#B3000000` 遮罩，无进出场动画 | 8 处 `bindSheet`（系统给遮罩、转场与下滑关闭）；**一个页面只挂一个 `bindSheet`**，多弹层用 `sheetKind` 分发（会话页原来在四个嵌套节点各挂一个，会留下没回收的遮罩，表现为「点一下屏幕上多一层黑」）；确认框用 `getUIContext().showAlertDialog` |
+| 分段/标签 | 自绘 `Row` + `@State` | 0 处 `Tabs`：Git（变更/分支/历史）、模型（可用模型/渠道）、定时任务（全部/本会话）三页统一改自绘切换条（`Row` + `Text` + 2vp 下划线）——`SubTabBarStyle` 在中文标签 + 48vp 栏高下会把字裁掉/压住 |
 | 安全区 | 只有文件页 `expandSafeArea` | 11 个页面统一「`Stack` + 背景层 `.expandSafeArea([SYSTEM], [TOP, BOTTOM])`」：背景铺满到状态栏/导航栏，内容保持默认避让 |
 | 触控热区 | 图标按钮 24~30vp | 「惯例」≥40vp（`Theme.touchTarget`）；列表行 `Theme.rowHeight`(56)，密集行 48 |
 | 按压与动效 | 零动效 | `stateStyles` 153 处按压/禁用反馈，`animateTo` 13 处展开收起与切页 |
@@ -226,7 +226,7 @@ grep -rnoE "'#[00-9A-Fa-f]{6}'" entry/src/main/ets --include=*.ets | wc -l   # 0
 grep -rn 'alignContent: Alignment.Bottom' entry/src/main/ets --include=*.ets | wc -l   # 0：没有自绘底部弹层
 grep -rnE '\.fontSize\([00-9]' entry/src/main/ets --include=*.ets | wc -l   # 0：没有写死的字号
 grep -rn 'SymbolGlyph' entry/src/main/ets --include=*.ets | wc -l           # 91（含 Icons.ets 的说明行）
-grep -rc 'bindSheet(' entry/src/main/ets --include=*.ets | awk -F: '{s+=$2} END {print s}'   # 11
+grep -rc 'bindSheet(' entry/src/main/ets --include=*.ets | awk -F: '{s+=$2} END {print s}'   # 8
 grep -rc 'stateStyles' entry/src/main/ets --include=*.ets | awk -F: '{s+=$2} END {print s}'  # 153
 grep -rc 'expandSafeArea' entry/src/main/ets/pages --include=*.ets | grep -c ':1$'           # 11：每个页面恰好一处
 node scripts/check-contrast.cjs                                             # 29 令牌 / 111 对全部 ≥ 4.5:1
