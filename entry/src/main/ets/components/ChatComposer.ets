@@ -6,8 +6,9 @@
  *  - 外层只有左右留白，卡片自己圆角 28（--dsw-radius-panel）；
  *  - 卡片里上边是输入区（min-height 36、内距 4/8/0/14，字号 14/行高 24），
  *    下边是工具行（内距 2/8/6、左右分布、间隔 12）；
- *  - 工具行左侧是「+」与模型选择 chip（DSH 的 .select：高 28、圆角 8、13/20 medium），
- *    右侧是发送圆钮（DSH 的 .primary：34 圆、蓝底、白箭头、禁用时 0.4 不透明度）。
+ *  - 工具行左侧是「+」（28 圆、底 Specific.selector）、「计划」chip、「权限」chip；
+ *    右侧（margin-left:auto）是模型 Select（13/20/500、高 28、圆角 8、透明底 + 尾部 chevron）
+ *    与发送圆钮（DSH 的 .primary：34 圆、蓝底、白箭头、禁用时 0.4 不透明度）。
  *
  * ArkUI 没有「高度自适应且限行」的现成控件，所以用 TextArea + constraintSize 的
  * maxHeight 做视觉上限（约 6 行），超过就内部滚动。
@@ -21,6 +22,7 @@ import { Icons } from '../common/Icons';
 import { appState } from '../common/AppState';
 import { Logger } from '../common/Logger';
 import { ApiFiles } from '../service/ApiFiles';
+import { ModelChoice } from '../model/Session';
 import {
   ApiComposer, CommandItem, FileRefItem, PermissionPreset, PermissionState
 } from '../service/ApiComposer';
@@ -34,6 +36,15 @@ function shortPath(path: string): string {
     return path;
   }
   return `…/${parts[parts.length - 2]}/${parts[parts.length - 1]}`;
+}
+
+/** 预设名的短标签：「只读（read-only）」→「只读」。 */
+function shortLabel(text: string): string {
+  const cut: number = text.indexOf('（');
+  if (cut > 0) {
+    return text.slice(0, cut);
+  }
+  return text;
 }
 
 /** 由文件名猜媒体类型（宿主只要 image/*）。 */
@@ -86,8 +97,13 @@ export struct ChatComposer {
   /** 停止本轮。 */
   onStop: () => void = () => {
   };
-  /** 请求打开模型选择面板（页面负责拉清单并弹半模态）。 */
+  /** 请求打开模型选择面板（长按模型下拉时用，里面还有推理档位）。 */
   onPickModel: () => void = () => {
+  };
+  /** 模型清单：DSH 的 .select 就在工具行里内联展开，不再弹面板。 */
+  models: ModelChoice[] = [];
+  /** 选中某个模型：页面负责去调宿主。 */
+  onPickModelAt: (provider: string, model: string) => void = () => {
   };
 
   @State text: string = '';
@@ -367,47 +383,142 @@ export struct ChatComposer {
   plusButton() {
     Stack() {
       SymbolGlyph(Icons.add)
-        .fontSize(Theme.iconSizeSm)
-        .fontColor([Theme.labelSecondary])
+        .fontSize(14)
+        .fontColor([Theme.labelPrimary])
     }
     .width(Theme.controlSm)
     .height(Theme.controlSm)
-    .borderRadius(Theme.radiusSm)
+    .borderRadius(Theme.radiusPill)
+    .backgroundColor(Specific.selector)
     .enabled(!this.disabled)
-    .accessibilityText('更多：图片、文件、命令、计划模式')
-    .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
+    .accessibilityText('更多：图片、文件、引用文件、命令')
+    .stateStyles({ pressed: { .opacity(0.6) } })
     .onClick(() => {
       this.loadPlan();
       this.openSheet('attach');
     })
   }
 
-  /** 工具行左侧的模型 chip：对应 DSH 的 `.select`。 */
+  /** 计划模式 chip：DSH 工具行左侧的 Plan（点一下发 /plan 或 /plan off）。 */
   @Builder
-  modelChip() {
+  planChip() {
     Row() {
-      SymbolGlyph(Icons.grid)
-        .fontSize(Theme.fontSmall)
-        .fontColor([Theme.labelTertiary])
-      Text(this.modelLabel.length > 0 ? this.modelLabel : '选择模型')
-        .fontSize(Theme.fontSmall)
+      Text(this.planActive ? '计划中' : '计划')
+        .fontSize(Theme.fontChip)
+        .lineHeight(Theme.lineHeightChip)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(this.planActive ? Theme.brandPrimary : Theme.labelSecondary)
+        .maxLines(1)
+      SymbolGlyph(Icons.chevronDown)
+        .fontSize(12)
+        .fontColor([Theme.labelSecondary])
+        .margin({ left: 2 })
+    }
+    .height(Theme.controlSm)
+    .padding({ left: Theme.gapSm, right: 6 })
+    .borderRadius(Theme.radiusSm)
+    .backgroundColor(this.planActive ? Theme.stateBusinessTertiary : Color.Transparent)
+    .enabled(!this.disabled)
+    .stateStyles({ pressed: { .backgroundColor(Theme.interactiveBgHover) } })
+    .accessibilityText(this.planActive ? '关闭计划模式' : '打开计划模式')
+    .onClick(() => {
+      this.togglePlan();
+    })
+  }
+
+  /** 权限档位 chip：DSH 工具行左侧的 Read-only（点开三档面板）。 */
+  @Builder
+  permChip() {
+    Row() {
+      Text(this.permChipLabel())
+        .fontSize(Theme.fontChip)
+        .lineHeight(Theme.lineHeightChip)
+        .fontWeight(FontWeight.Medium)
         .fontColor(Theme.labelSecondary)
         .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .margin({ left: Theme.gapXs, right: Theme.gapXs })
       SymbolGlyph(Icons.chevronDown)
-        .fontSize(Theme.fontTiny)
-        .fontColor([Theme.labelTertiary])
+        .fontSize(12)
+        .fontColor([Theme.labelSecondary])
+        .margin({ left: 2 })
     }
-    .constraintSize({ maxWidth: 200 })
     .height(Theme.controlSm)
-    .padding({ left: Theme.gapSm, right: Theme.gapSm })
+    .padding({ left: Theme.gapSm, right: 6 })
     .borderRadius(Theme.radiusSm)
+    .backgroundColor(Color.Transparent)
     .enabled(!this.disabled)
-    .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
+    .stateStyles({ pressed: { .backgroundColor(Theme.interactiveBgHover) } })
+    .accessibilityText('切换权限档位')
     .onClick(() => {
-      this.onPickModel();
+      this.loadPermission();
+      this.openSheet('permission');
     })
+  }
+
+  /** 权限档短名：预设名的中文标签去掉括号里的英文（「只读（read-only）」→「只读」）。 */
+  private permChipLabel(): string {
+    for (let i = 0; i < this.permPresets.length; i++) {
+      if (this.permPresets[i].name === this.permCurrent) {
+        return shortLabel(this.permPresets[i].label);
+      }
+    }
+    return this.permCurrent.length > 0 ? shortLabel(this.permCurrent) : '权限';
+  }
+
+  /** 模型下拉的选项：DSH 的 .select 直接列模型名，分组信息放选项右半边不方便，这里只放名字。 */
+  private modelOptions(): SelectOption[] {
+    const options: SelectOption[] = [];
+    for (let i = 0; i < this.models.length; i++) {
+      const m: ModelChoice = this.models[i];
+      options.push({ value: m.name.length > 0 ? m.name : `${m.provider}/${m.model}` });
+    }
+    return options;
+  }
+
+  private modelIndex(): number {
+    for (let i = 0; i < this.models.length; i++) {
+      const m: ModelChoice = this.models[i];
+      const label: string = m.name.length > 0 ? m.name : `${m.provider}/${m.model}`;
+      if (label === this.modelLabel) {
+        return i;
+      }
+    }
+    return 0;
+  }
+
+  /**
+   * 工具行右侧的模型下拉：对应 DSH 的 `.select`
+   * （13/20/500、labelSecondary、高 28、圆角 8、透明底、尾部 chevron）。
+   * 长按还能打开原来的半模态面板——里面有推理档位。
+   */
+  @Builder
+  modelSelect() {
+    Select(this.modelOptions())
+      .selected(this.modelIndex())
+      .value(this.modelLabel.length > 0 ? this.modelLabel : '选择模型')
+      .font({ size: Theme.fontChip, weight: FontWeight.Medium })
+      .fontColor(Theme.labelSecondary)
+      .selectedOptionFont({ size: Theme.fontBody })
+      .optionFont({ size: Theme.fontBody })
+      .height(Theme.controlSm)
+      // DSH 桌面上是 220；手机上一行得同时放下「权限/计划 + 模型 + 发送」，收到 150 才不会挤
+      .constraintSize({ maxWidth: 150 })
+      .backgroundColor(Color.Transparent)
+      .borderRadius(Theme.radiusSm)
+      .enabled(!this.disabled)
+      .accessibilityText('选择模型，长按看推理档位')
+      .onSelect((index: number) => {
+        if (index < 0 || index >= this.models.length) {
+          return;
+        }
+        const picked: ModelChoice = this.models[index];
+        this.onPickModelAt(picked.provider, picked.model);
+      })
+      .gesture(
+        LongPressGesture({ repeat: false, duration: 420 })
+          .onAction(() => {
+            this.onPickModel();
+          })
+      )
   }
 
   /** 运行中且输入框有字时的「排队」chip。 */
@@ -559,13 +670,6 @@ export struct ChatComposer {
       })
       this.sheetRow(Icons.terminal, '命令', this.commands.length > 0 ? `${this.commands.length} 条可用` : '斜杠命令与技能', () => {
         this.openSheet('command');
-      })
-      this.sheetRow(Icons.bolt, this.planActive ? '计划模式：已开' : '计划模式：已关',
-        this.planActive ? '点一下关闭（发 /plan off）' : '点一下打开，只出计划不动手', () => {
-          this.togglePlan();
-        })
-      this.sheetRow(Icons.lock, '权限模式', this.permCurrent.length > 0 ? `当前「${this.permCurrent}」` : '沙箱范围与审批策略', () => {
-        this.openSheet('permission');
       })
 
       Button('关闭')
@@ -818,18 +922,20 @@ export struct ChatComposer {
             this.text = value;
           })
 
-        // 工具行：DSH 的 .accessory（左右分布、内距 10/12/0）
-        Row() {
-          Row() {
+        // 工具行：DSH 的 .row（attach + Plan + Read-only 在左，model + send 在右，gap 12）
+        Row({ space: Theme.gap }) {
+          Row({ space: Theme.gap }) {
             this.plusButton()
-            this.modelChip()
+            this.permChip()
+            this.planChip()
           }
           .alignItems(VerticalAlign.Center)
 
-          Row() {
+          Row({ space: Theme.gap }) {
             if (this.running && this.canSend()) {
               this.queueChip()
             }
+            this.modelSelect()
             this.primaryButton()
           }
           .alignItems(VerticalAlign.Center)
@@ -837,7 +943,7 @@ export struct ChatComposer {
         .width('100%')
         .justifyContent(FlexAlign.SpaceBetween)
         .alignItems(VerticalAlign.Center)
-        .padding({ left: Theme.gap, right: Theme.gap, top: 10, bottom: 0 })
+        .padding({ left: Theme.gapSm, right: Theme.gapSm, top: 2, bottom: 6 })
       }
       .width('100%')
       .padding({ top: Theme.gapSm })

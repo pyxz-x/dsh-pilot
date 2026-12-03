@@ -118,6 +118,9 @@ export class Theme {
   static readonly fontTiny: number = 11;
   /** 次要文字、列表副标题（DSH 副标题 12px） */
   static readonly fontSmall: number = 12;
+  /** DSH 的 .select / .add 这类 chip 用的字号（13/20/500）。 */
+  static readonly fontChip: number = 13;
+  static readonly lineHeightChip: number = 20;
   /** 正文（DSH 行标题 14px） */
   static readonly fontBody: number = 14;
   /** 区块标题 / 小标题 */
@@ -169,4 +172,6 @@ export class Specific {
   static readonly bubble: Resource = $r('app.color.dsw_specific_bubble');
   /** --dsw-specific-input-major：输入卡底色（浅 #FFFFFF / 深 bluish-850 #2C2C2E）。 */
   static readonly inputMajor: Resource = $r('app.color.dsw_specific_input_major');
+  /** --dsw-specific-selector：#F5F6F7 / #353638，输入卡左侧「＋」圆钮的底。 */
+  static readonly selector: Resource = $r('app.color.dsw_specific_selector');
 }

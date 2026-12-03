@@ -259,14 +259,17 @@ grep -rc 'app\.color\.dsw_' entry/src/main/ets/common/Theme.ets --include=*.ets 
 | [07-Git](docs/screenshots/07-Git.jpeg) | 分支、与 `origin/main` 的同步状态、暂存统计 |
 | [08-工作区文件](docs/screenshots/08-工作区文件.jpeg) | 目录树与「返回上一级」 |
 | [09-设置](docs/screenshots/09-设置.jpeg) | 当前宿主 / instanceId / 平台、连接线路、外观三选一 |
-| [10-工作台-会话](docs/screenshots/10-工作台-会话.jpeg) | 会话页：消息流、工具调用卡片、用量行（含 `缓存命中 N% · 缓存读`）；底部就是对话框（模型 chip + 发送圆钮） |
-| [11-对话框里的模型选择](docs/screenshots/11-对话框里的模型选择.jpeg) | 点对话框里的模型 chip 弹出模型清单、当前模型打勾，清单上方是「推理档位」分段 |
+| [10-工作台-会话](docs/screenshots/10-工作台-会话.jpeg) | 会话页：消息流、工具调用卡片、用量行（含 `缓存命中 N% · 缓存读`）；底部就是输入卡（截图是第十九轮前的版本，模型选择当时还在左下当 chip） |
+| [11-对话框里的模型选择](docs/screenshots/11-对话框里的模型选择.jpeg) | 长按输入卡右侧的模型下拉会弹出这个面板（第十九轮前是点 chip 直开）：清单打勾、上方「推理档位」分段仍然有效 |
 | [12-推理档位-已切到High](docs/screenshots/12-推理档位-已切到High.jpeg) | 点 `High` 后档位落库（`POST /session/select-model` 带 `reasoningEffort`），chip 与档位标签同步 |
 | [13-扇形快捷菜单](docs/screenshots/13-扇形快捷菜单.jpeg) | 长按左边缘摊开的四个圆钮：新会话 / 模型 / 定时 / 设置 |
 | [14-步骤详情-参数与输出](docs/screenshots/14-步骤详情-参数与输出.jpeg) | 点开一张工具卡后按需取回的正文：参数与输出（宿主的 wire-cut 不上线路，点开才打 `/session/step`） |
 | [15-统计](docs/screenshots/15-统计.jpeg) | 范围条八个胶囊（含 10 天与选日期）：KPI 六格、8 周热力、7 天柱、模型用量、最近会话 |
-| [16-输入器更多](docs/screenshots/16-输入器更多.jpeg) | 对话框左侧「＋」展开的六项：图片 / 文件 / 引用文件 / 命令 / 计划模式 / 权限模式（对齐安卓的输入器） |
+| [16-输入器更多](docs/screenshots/16-输入器更多.jpeg) | 「＋」展开的菜单（截图是改版前：当时含计划模式/权限模式两行，现在这两项移到工具行上，只剩图片 / 文件 / 引用文件 / 命令） |
 | [17-目录选择器](docs/screenshots/17-目录选择器.jpeg) | 新建会话时挑工作目录：盘符与子目录都从宿主 `/directory/*` 来，不用手打绝对路径 |
+
+> 10 / 11 / 16 三张是第十九轮之前的：那一版模型选择是「chip → 半模态面板」、`＋` 菜单里还有计划/权限两行。
+> 改成 DSH 的 `.row` 后这三处界面变了，等设备回来重拍；数值与 DSH 源码的对照见 `docs/验证记录.md` §11.25。
 
 复现：`hdc -t 127.0.0.1:10005 install -r entry/build/default/outputs/default/entry-default-signed.hap`，
 首页「扫描二维码配对」→「手动粘贴配对链接」→ 贴 `dshpair://` 串 →「解析链接」→「开始配对」。
@@ -308,10 +311,43 @@ grep -rc 'app\.color\.dsw_' entry/src/main/ets/common/Theme.ets --include=*.ets 
 | 主区底色 | `bg-base` 浅 `#FFFFFF` / 深 `#151517` | `dsw_alias_bg_base` 同值 |
 | 消息留白 | 上下 16、左右 `side-clearance + 16`（窄屏 24） | 列表 16/12 + 消息组件 24 |
 | 输入卡 | `gap:12px`、`radius 28`、`input-major` 底、`elevation-soft` | 外层左右 8、卡片 `space:12`、新令牌 `Specific.inputMajor` |
+| 工具行 | `.row{padding:2px 8px 6px;gap:12px;justify-content:space-between}`，左 `+`/Plan/Read-only、右 model+send | 同数值；左 `＋`（28 圆、`Specific.selector`）+ 权限 + 计划 chip，右模型下拉 + 发送 |
 | 侧栏行 | `padding-inline-start:9px`、`radius 12`、hover/选中 `interactive-bg-hover` | 行 `left:9/right:8`，选中态加底色 |
 | 助手消息 | `AssistantMarkdown` 无气泡底，只有 14/24 正文 | 助手气泡整块删除 |
 
 细节与像素级证据见 `docs/验证记录.md` §11.14。
+
+### 输入框工具行照 DSH 的 `.row` 重排（第十九轮）
+
+之前工具行是照**安卓版**做的：模型选择是「chip + 半模态面板」，位置也在「＋」后面（左下）。
+DSH 桌面上不是这样 —— `InputBar.module.css` 的注释写得很直白：
+
+```
+Toolbar: attach + Plan + Read-only on the left; model + send on the right
+.row      { padding:2px 8px 6px; gap:12px; justify-content:space-between }
+.trailing { flex:none; margin-left:auto; gap:12px }   /* model + send */
+.select   { max-width:220px; height:28px; padding:0 20px 0 8px; border:none;
+            border-radius:var(--dsw-radius-sm); background:transparent;
+            color:var(--dsw-alias-label-secondary);
+            font-size:13px; line-height:20px; font-weight:500 }
+.add      { width:28px; height:28px; border-radius:999px;
+            background:var(--dsw-specific-selector) }
+```
+
+于是本轮把三条一起改掉：
+
+| 位置 | 原来（安卓版的做法） | 现在（DSH 的做法） |
+| --- | --- | --- |
+| 左侧 | `＋` + 模型 chip；计划/权限藏在「＋」面板里 | `＋`（28 圆 `Specific.selector`）+ 权限 chip + 计划 chip，顺序同 DSH 的 permission/plan 槽 |
+| 右侧 | 只有发送圆钮 | 模型下拉 + 发送圆钮，`SpaceBetween` 把右侧推到 `margin-left:auto` 的效果 |
+| 模型选择 | chip → 半模态面板（拉一次清单再弹） | 原生 `Select` 内联展开，13/20/500、高 28、圆角 8、透明底、尾部 12px chevron；长按仍可打开旧面板换推理档位 |
+| 行内距 | `left/right:gap, top:10` | `2px 8px 6px`、组内 gap 12（`@container (max-width:560px)` 时收到 8） |
+
+「＋」面板里的「计划模式」「权限模式」两行同时删掉了 —— 两个入口做同一件事，只会让人猜哪个才是真的。
+新增令牌 `dsw_specific_selector`（浅 `#F5F6F7` / 深 `#353638`，即 DSH 的 `--dsw-static-neutral-bluish-60` / `-800`）。
+
+一处必要的偏离：DSH 桌面把 `.select` 限到 `max-width:220px`，手机上一行还要同时放下权限/计划 chip 和两个
+圆钮，实测 220 会把这行挤到换行，所以收到 150。
 
 ### 令牌键名照搬 DSH（第四轮）
 

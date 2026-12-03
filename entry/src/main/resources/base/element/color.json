@@ -115,6 +115,10 @@
     {
       "name": "dsw_specific_input_major",
       "value": "#FFFFFF"
-    }
+    },
+  {
+    "name": "dsw_specific_selector",
+    "value": "#F5F6F7"
+  }
   ]
 }

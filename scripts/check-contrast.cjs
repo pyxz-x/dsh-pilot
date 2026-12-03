@@ -40,6 +40,7 @@ const BG = [
   'dsw_specific_sidebar_fill',
   'dsw_specific_bubble',
   'dsw_specific_input_major',
+  'dsw_specific_selector',
   'dsw_alias_markdown_code_block',
   'dsw_alias_markdown_inline_code',
   'dsw_alias_state_business_tertiary',

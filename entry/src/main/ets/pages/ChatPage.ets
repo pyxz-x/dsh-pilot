@@ -938,6 +938,17 @@ export struct ChatPage {
     return effort;
   }
 
+  /** 输入卡内联下拉选了某个模型：按 provider/model 找到清单项，复用 pickModel。 */
+  private pickModelAt(provider: string, model: string): void {
+    for (let i = 0; i < this.models.length; i++) {
+      const choice: ModelChoice = this.models[i];
+      if (choice.provider === provider && choice.model === model) {
+        this.pickModel(choice);
+        return;
+      }
+    }
+  }
+
   private pickModel(model: ModelChoice): void {
     const api = appState.api;
     if (api === undefined) {
@@ -2408,6 +2419,7 @@ export struct ChatPage {
               queueCount: this.queueCount,
               disabled: this.linkState === 'stale',
               modelLabel: this.currentModel,
+              models: this.models,
               sessionId: this.activeId,
               statsLine: this.composerStats(),
               onSend: (text: string, clientMessageId: string) => {
@@ -2418,6 +2430,9 @@ export struct ChatPage {
               },
               onStop: () => {
                 this.stopTurn();
+              },
+              onPickModelAt: (provider: string, model: string) => {
+                this.pickModelAt(provider, model);
               },
               onPickModel: () => {
                 this.loadModels();
