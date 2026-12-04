@@ -332,6 +332,8 @@ export struct ChatPage {
   /** 首屏：拉历史 → 开流。历史失败也开流，让用户看到连接状态。 */
   private loadInitial(): void {
     this.loadCwd();
+    // 冷启动恢复上次会话时也要读一次模型清单（switchToSession 只在换会话时走）
+    this.loadModels();
     // 冷启动恢复上次会话时也要读一次目标投影（switchToSession 只在换会话时走）
     this.loadGoal();
     this.loadMessages(FIRST_PAGE, 0).then((page: MessagesPage | undefined) => {
@@ -1403,8 +1405,7 @@ export struct ChatPage {
     LastSession.set(sessionId);
     this.models = [];
     this.currentModel = '';
-    this.loadModels();
-    this.loadGoal();
+    // 模型清单与目标都由 loadInitial() 统一读，这里不要再各读一次（否则每次切会话多发两个请求）
     this.closeDrawer();
     this.loadInitial();
   }
@@ -3139,9 +3140,10 @@ export struct ChatPage {
             .alignItems(VerticalAlign.Center)
             .padding({ left: Theme.gutter, right: Theme.gutter, top: Theme.gapSm, bottom: Theme.gapSm })
           }
-          this.taskBar()
-          this.goalBar()
+          // 任务条、目标条、输入卡共用同一个居中列：宽屏（平板/折叠）时三者同宽才对得齐
           Column() {
+            this.taskBar()
+            this.goalBar()
             ChatComposer({
               running: this.running,
               queueCount: this.queueCount,

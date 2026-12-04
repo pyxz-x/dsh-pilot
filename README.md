@@ -410,6 +410,12 @@ max-height: min(360px, 100dvh - 96px); padding: 4px; z-index: 1100;
 配套：`scripts/regress-ui.sh`（28 项断言，跑完打印 `全部通过` 并 `exit 0`）；阴影色收进 `Theme.shadowSoft/shadowCard/shadowScrim`，
 现在全仓硬编码色 0 处、裸字号 0 处。
 
+宽屏这一条落地时又补了两处：任务条、目标条与输入卡放进**同一个居中列**（原来这两个条挂在列外，
+平板上贴左边缘，与 760vp 的输入卡对不齐）；冷启动恢复上次会话时补读模型清单与计划/权限状态
+（`loadInitial()` 里加 `loadModels()`，`ChatComposer` 用 `@Watch(sessionId)` 重读 plan/权限——原来只有切会话才读，
+冷启动时工具行显示占位的「选择模型」、计划 chip 也一律显示“关”）。平板实测（MatePad Pro 13，2880×1920、
+density 320 → 1440vp 宽）内容列 760vp 居中、三块同宽，截图见 `docs/screenshots/20-tablet-wide.jpeg`。
+
 ### 令牌键名照搬 DSH（第四轮）
 
 安卓客户端之所以"看着像 DSH"，取证发现最直接的一条是**它连键名都照搬**（bundle 里能直接搜到

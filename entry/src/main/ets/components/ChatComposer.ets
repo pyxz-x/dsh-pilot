@@ -89,7 +89,7 @@ export struct ChatComposer {
   /** 当前会话选中的模型名；空串时 chip 显示「选择模型」。 */
   @Prop modelLabel: string = '';
   /** 当前会话 id：命令目录、计划模式、@ 引用都要它。 */
-  @Prop sessionId: string = '';
+  @Prop @Watch('onSessionChanged') sessionId: string = '';
   /** 输入卡上方那条 22vp 统计行（DSH `.dock` 的 StatsPills：用量 / 缓存）；空串只留空占位，
    *  这样读数到达时输入卡不会被顶高（DSH `InputBar.module.css` 的 `.dock{min-height:22px}`）。 */
   @Prop statsLine: string = '';
@@ -222,6 +222,21 @@ export struct ChatComposer {
     }
     this.text = '';
     this.onSend(body, id);
+  }
+
+  aboutToAppear(): void {
+    // 计划状态与权限档位都不是随会话流下发的：进页面时主动读一次，
+    // 否则冷启动时 chip 一律显示「计划 / 权限」默认值，与宿主真实状态不符。
+    this.onSessionChanged();
+  }
+
+  /** sessionId 变了（切会话）就把与会话绑定的两件事重读一遍。 */
+  private onSessionChanged(): void {
+    if (this.sessionId.length === 0) {
+      return;
+    }
+    this.loadPermission();
+    this.loadPlan();
   }
 
   aboutToDisappear(): void {
