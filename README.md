@@ -118,7 +118,7 @@ entry/src/main/ets/
 在鸿蒙这边的状态、落点与缺口，附已知宿主缺陷）**、`验证记录.md`（六轮验证的原始输出与结论，含真机与模拟器联调）、
 以及四个页面级端点手册：`api-workspace.md`、`api-files.md`、`api-git.md`、`api-connection.md`
 （每个文件记录该页真正用到的端点、入参出参、权限位与错误码，字段名与宿主源码对齐）；
-模拟器实测截图 17 张在 `docs/screenshots/`（见第 7 节末）；安卓原型的 UI 手法取证在 [`docs/android-ui-forensics.md`](docs/android-ui-forensics.md)；
+模拟器实测截图 20 张在 `docs/screenshots/`（见第 7 节末）；安卓原型的 UI 手法取证在 [`docs/android-ui-forensics.md`](docs/android-ui-forensics.md)；
 界面规范两份：`harmony-ui-conventions.md`（本仓库的落地写法与自查清单）、`harmony-design-checklist.md`
 （官方条文、数值与抓取来源，附本工程的「不符合项」清单）。
 
@@ -208,17 +208,17 @@ DSH 前端的语义键名（`labelPrimary` / `bgLayer1` / `borderL2` / `stateWar
 
 | 规范点 | 之前 | 现在 |
 | --- | --- | --- |
-| 颜色 | 8 个文件共 27 处硬编码 `#RRGGBB` | 全部 `$r('app.color.dsw_*')`；`resources/base` 与 `resources/dark` 两份 `color.json` 一一对应（各 28 个 `dsw_*`），系统切深浅色时资源框架自动替换 |
+| 颜色 | 8 个文件共 27 处硬编码 `#RRGGBB` | 全部 `$r('app.color.dsw_*')`；`resources/base` 与 `resources/dark` 两份 `color.json` 一一对应（各 29 个 `dsw_*` + 1 个 `start_window_background`），系统切深浅色时资源框架自动替换 |
 | 令牌命名 | 自拟的 `Theme.text` / `surface` / `accent` / `radiusSm` | 照搬 DSH 语义层：`labelPrimary/secondary/tertiary`、`bgBase/bgLayer1..3`、`borderL2/L4`、`brandPrimary`、`stateXxxPrimary/Tertiary`、`markdownCodeBlock/InlineCode`、`menuIcon`，产品特定项进 `Specific.sidebarFill` / `Specific.bubble`；圆角按 `--dsw-radius-*` 改 `radiusSm/Md/Lg/Xl`，动效按 `--ds-transition-duration-*` 改 100/200/300ms |
 | 深浅色 | 启动即钉死深色 | `common/Appearance.ets` 默认跟随系统，设置页「外观」可切**跟随系统 / 浅色 / 深色**，偏好存 preferences，系统栏颜色跟着主题变 |
-| 图标 | 27 个 Unicode 字形（`Text('←')`、`Text('✕')`、`Text('📁')`…）与 `Text('●')` 状态点 | 91 处 `SymbolGlyph(Icons.*)`，符号名集中在 `common/Icons.ets`，**逐个在 SDK 符号表（4042 个）里核对过**；状态点改成 `Circle()` 形状；只剩纯文本分隔符（`—`、`·`）与文案里的方向语义（`↑2 ↓1`）保留为文字 |
-| 字号 | 11fp 起、取值随意，另有 20 处写死数字 | 七档令牌 `fontMicro 10 / fontTiny 11 / fontSmall 12 / fontBody 14 / fontTitle 15 / fontLarge 17 / fontH2 19`（对齐 DSH 前端实测层级：行标题 14 / 副标题 12 / 行内时间 10），裸数字 0 处，长文本统一 `maxLines` + 省略号 |
-| 对比度 | 次要文字与状态色部分低于 4.5:1 | 29 个令牌 × 111 对全部 ≥ 4.5:1，最低一对浅 4.69 / 深 8.20（`scripts/check-contrast.cjs` 可复算） |
-| 弹层 | 19 处自绘 `Stack` 底对齐 + `#B3000000` 遮罩，无进出场动画 | 8 处 `bindSheet`（系统给遮罩、转场与下滑关闭）；**一个页面只挂一个 `bindSheet`**，多弹层用 `sheetKind` 分发（会话页原来在四个嵌套节点各挂一个，会留下没回收的遮罩，表现为「点一下屏幕上多一层黑」）；另有 **2 处 `bindPopup`**：模型 / 权限菜单锚在工具行按钮**上方**弹出（`Placement.Top`、`enableArrow:false`、`backgroundBlurStyle: NONE`、`targetSpace: 8`），不是整块半模态；确认框用 `getUIContext().showAlertDialog` |
+| 图标 | 27 个 Unicode 字形（`Text('←')`、`Text('✕')`、`Text('📁')`…）与 `Text('●')` 状态点 | 115 处 `SymbolGlyph(Icons.*)`，符号名集中在 `common/Icons.ets`，**逐个在 SDK 符号表（4042 个）里核对过**；状态点改成 `Circle()` 形状；只剩纯文本分隔符（`—`、`·`）与文案里的方向语义（`↑2 ↓1`）保留为文字 |
+| 字号 | 11fp 起、取值随意，另有 20 处写死数字 | 八档令牌 `fontMicro 10 / fontTiny 10 / fontSmall 11 / fontChip 12（行高 18）/ fontBody 13 / fontTitle 14 / fontLarge 16 / fontH2 18`（第二十四轮整体再收一档）（对齐 DSH 前端实测层级：行标题 14 / 副标题 12 / 行内时间 10），裸数字 0 处，长文本统一 `maxLines` + 省略号 |
+| 对比度 | 次要文字与状态色部分低于 4.5:1 | 30 个令牌 × 119 对全部 ≥ 4.5:1，最低一对浅 4.69 / 深 8.20（`scripts/check-contrast.cjs` 可复算） |
+| 弹层 | 19 处自绘 `Stack` 底对齐 + `#B3000000` 遮罩，无进出场动画 | 9 处 `bindSheet`（系统给遮罩、转场与下滑关闭）；**一个页面只挂一个 `bindSheet`**，多弹层用 `sheetKind` 分发（会话页原来在四个嵌套节点各挂一个，会留下没回收的遮罩，表现为「点一下屏幕上多一层黑」）；另有 **3 处 `bindPopup`**（模型 / 权限 / Git 页操作菜单）：模型 / 权限菜单锚在工具行按钮**上方**弹出（`Placement.Top`、`enableArrow:false`、`backgroundBlurStyle: NONE`、`targetSpace: 8`），不是整块半模态；确认框用 `getUIContext().showAlertDialog` |
 | 分段/标签 | 自绘 `Row` + `@State` | 0 处 `Tabs`：Git（变更/分支/历史）、模型（可用模型/渠道）、定时任务（全部/本会话）三页统一改自绘切换条（`Row` + `Text` + 2vp 下划线）——`SubTabBarStyle` 在中文标签 + 48vp 栏高下会把字裁掉/压住 |
-| 安全区 | 只有文件页 `expandSafeArea` | 11 个页面统一「`Stack` + 背景层 `.expandSafeArea([SYSTEM], [TOP, BOTTOM])`」：背景铺满到状态栏/导航栏，内容保持默认避让 |
+| 安全区 | 只有文件页 `expandSafeArea` | 12 个页面统一「`Stack` + 背景层 `.expandSafeArea([SYSTEM], [TOP, BOTTOM])`」：背景铺满到状态栏/导航栏，内容保持默认避让 |
 | 触控热区 | 图标按钮 24~30vp | 「惯例」≥40vp（`Theme.touchTarget`）；列表行 `Theme.rowHeight`(56)，密集行 48 |
-| 按压与动效 | 零动效 | `stateStyles` 153 处按压/禁用反馈，`animateTo` 13 处展开收起与切页 |
+| 按压与动效 | 零动效 | `stateStyles` 167 处按压/禁用反馈，`animateTo` 13 处展开收起与切页 |
 | 无障碍 | 无 | `accessibilityText` 81 处（图标按钮、进度、选中态） |
 | 列表 | 每行用 `border` 画分隔线 | `Divider` 0.5vp + `edgeEffect(EdgeEffect.Spring)` 20 处 + `ForEach` 三参 key |
 
@@ -226,15 +226,15 @@ DSH 前端的语义键名（`labelPrimary` / `bgLayer1` / `borderL2` / `stateWar
 
 ```bash
 grep -rnoE "'#[00-9A-Fa-f]{6}'" entry/src/main/ets --include=*.ets | wc -l   # 0：没有硬编码色
-grep -rn 'alignContent: Alignment.Bottom' entry/src/main/ets --include=*.ets | wc -l   # 0：没有自绘底部弹层
+grep -rn 'alignContent: Alignment.Bottom' entry/src/main/ets --include=*.ets | wc -l   # 2：都在抽屉内部（会话动作面板 + 抽屉壳），不是页面级弹层
 grep -rnE '\.fontSize\([00-9]' entry/src/main/ets --include=*.ets | wc -l   # 0：没有写死的字号
-grep -rn 'SymbolGlyph' entry/src/main/ets --include=*.ets | wc -l           # 91（含 Icons.ets 的说明行）
-grep -rc 'bindSheet(' entry/src/main/ets --include=*.ets | awk -F: '{s+=$2} END {print s}'   # 8
-grep -rc 'bindPopup(' entry/src/main/ets --include=*.ets | awk -F: '{s+=$2} END {print s}'   # 2：模型/权限的上弹浮层
-grep -rc 'stateStyles' entry/src/main/ets --include=*.ets | awk -F: '{s+=$2} END {print s}'  # 153
-grep -rc 'expandSafeArea' entry/src/main/ets/pages --include=*.ets | grep -c ':1$'           # 11：每个页面恰好一处
-node scripts/check-contrast.cjs                                             # 29 令牌 / 111 对全部 ≥ 4.5:1
-grep -rc 'app\.color\.dsw_' entry/src/main/ets/common/Theme.ets --include=*.ets   # 28：颜色全部走 dsw_* 资源
+grep -rn 'SymbolGlyph' entry/src/main/ets --include=*.ets | wc -l           # 115（含 Icons.ets 的说明行）
+grep -rc 'bindSheet(' entry/src/main/ets --include=*.ets | awk -F: '{s+=$2} END {print s}'   # 9
+grep -rc 'bindPopup(' entry/src/main/ets --include=*.ets | awk -F: '{s+=$2} END {print s}'   # 3：模型 / 权限 / Git 操作的上弹浮层
+grep -rc 'stateStyles' entry/src/main/ets --include=*.ets | awk -F: '{s+=$2} END {print s}'  # 167
+grep -rc 'expandSafeArea' entry/src/main/ets/pages --include=*.ets | grep -c ':1$'           # 12：每个页面恰好一处（Index 是路由页，0 处）
+node scripts/check-contrast.cjs                                             # 30 令牌 / 119 对全部 ≥ 4.5:1
+grep -rc 'app\.color\.dsw_' entry/src/main/ets/common/Theme.ets --include=*.ets   # 29：颜色全部走 dsw_* 资源
 ```
 
 **还没做的（如实列）**
@@ -269,7 +269,11 @@ grep -rc 'app\.color\.dsw_' entry/src/main/ets/common/Theme.ets --include=*.ets 
 | [14-步骤详情-参数与输出](docs/screenshots/14-步骤详情-参数与输出.jpeg) | 点开一张工具卡后按需取回的正文：参数与输出（宿主的 wire-cut 不上线路，点开才打 `/session/step`） |
 | [15-统计](docs/screenshots/15-统计.jpeg) | 范围条八个胶囊（含 10 天与选日期）：KPI 六格、8 周热力、7 天柱、模型用量、最近会话 |
 | [16-输入器更多](docs/screenshots/16-输入器更多.jpeg) | 「＋」展开的菜单（截图是改版前：当时含计划模式/权限模式两行，现在这两项移到工具行上，只剩图片 / 文件 / 引用文件 / 命令） |
-| [17-目录选择器](docs/screenshots/17-目录选择器.jpeg) | 新建会话时挑工作目录：盘符与子目录都从宿主 `/directory/*` 来，不用手打绝对路径 |
+| [17-目标条](docs/screenshots/17-goal-bar.jpeg) | 输入卡上方三行：子代理 / 后台任务 chip → 目标条（`进行中` + 目标正文 + 编辑/清空/暂停）→ 统计行；字号再收一档后 366vp 宽也放得下 |
+| [18-会话操作菜单](docs/screenshots/18-session-menu.jpeg) | 顶栏「⋯」改成 `SheetSize.LARGE` 后一屏铺满：第一项就是红色的「关闭会话」，往下 13 项全部可见可点（MEDIUM 时底部几项既看不到也滚不到） |
+| [19-Git-源代码管理](docs/screenshots/19-git-scm.jpeg) | Git 页照 VSCode SCM：分支行 → 提交框 → 「更改 N」分组 → 文件行右侧 `+8 -8 M`，点开带行号的红绿 diff；没有 Tabs、没有对话内容 |
+| [20-平板宽屏](docs/screenshots/20-tablet-wide.jpeg) | 同一份包在 MatePad Pro 13（2880×1920）上：`deviceTypes` 加了 `tablet/2in1` 后不再跑兼容模式，内容列按 760vp 居中、输入卡同宽 |
+> 新建会话不再弹路径面板：点工作区行尾的「＋」直接在那个目录建（第二十四轮），`DirectoryPicker` 已删除，17 号目录选择器截图随之作废。
 
 > 10 / 11 / 16 三张是第十九轮之前的：那一版模型选择是「chip → 半模态面板」、`＋` 菜单里还有计划/权限两行；其中 11 那张的半模态面板在第二十一轮已整个删除（改成按钮上方的两级浮层菜单），这张只作历史留档。
 > 改成 DSH 的 `.row` 后这三处界面变了，等设备回来重拍；数值与 DSH 源码的对照见 `docs/验证记录.md` §11.25。
@@ -385,6 +389,26 @@ max-height: min(360px, 100dvh - 96px); padding: 4px; z-index: 1100;
 模型清单靠 `providerName` 分组——这个字段是这轮给 `ModelChoice` 加的，宿主没报渠道名就回退成 provider id。
 
 顺带删掉了 `ChatPage` 的 `modelSheet()`（约 100 行）和 `ChatComposer` 的 `permissionSheet()`、`modelSelect()`。
+
+### 十条现场问题（第二十四轮）
+
+这一轮全部来自真机/模拟器上的现场观察，逐条改完后用 `scripts/regress-ui.sh` 做界面回归（点按钮 + dump 断言，可反复跑）：
+
+| 现场问题 | 根因 | 改法 |
+| --- | --- | --- |
+| 新建会话要先选路径 | 三个入口都指向 `newSheet` 的路径输入框 | 点工作区行尾「＋」直接 `createSessionAt(row.path)`；欢迎页与扇形菜单的「新会话」有当前工作目录就直接建，没有就开抽屉；删掉 `newSheet` / `DirectoryPicker` / `newCwd` |
+| 点另一台电脑要先点它的文件夹 | 抽屉里对非当前设备只显示一句提示 | 删提示；点设备行直接 `pickHost`，工作区树不分当前/非当前都渲染 |
+| 右上「关闭会话」点不到 | 13 行 × 48vp 塞在 `SheetSize.MEDIUM` 里，底部几项看不到、`Scroll` 也滑不动 | 菜单改 `SheetSize.LARGE`；「关闭会话」提到标题下第一项并标红 |
+| 键盘把输入框顶没 | 全工程没有键盘避让配置（默认 `OFFSET` 只把页面整体上推） | `EntryAbility` 里 `setKeyboardAvoidMode(KeyboardAvoidMode.RESIZE)`，页面压缩而不是整体上移 |
+| 选了模型后档位被发送键压住 | 工具行左右两组都没有 `layoutWeight`/`flexShrink`，右侧溢出 | 右侧组 `layoutWeight(1) + FlexAlign.End`；模型名 `layoutWeight(1)` 省略，档位与 chevron `flexShrink(0)`；字号整体收一档 |
+| 会话里的传输显示和 DSH 不一致 | 工具卡是自绘卡片 + 平铺统计行 | 按 DSH `ToolRow` 重做：24vp 单行（图标 + 工具名 + `·` + 摘要 + 右侧状态）+ 点开 `ioCard` 参数/输出；助手消息去气泡；LiveStepsBar 改成「状态点 + 思考 N 步 · 工具 M 次 + 当前动作 + chevron」 |
+| Git 页不像 VSCode | 三页 Tabs + 对话式摘要卡 | 单列 SCM：分支行 → 提交框 → 更改/暂存分组 → 文件行（`M/A/D/R/U` + `+n -n`）→ 点开 diff；删掉「让模型写」这类对话内容 |
+| 子代理/后台任务入口藏在「⋯」里 | 只在会话操作菜单里 | 输入卡上方加一排 chip：「子代理」进子代理页，「后台任务」开任务清单（`session/jobs` 整帧 + `POST /jobs/cancel`） |
+| 计划/目标在会话里留 `/plan` 气泡 | 开关走的是普通发送路径 | 计划改成输入框内的本地开关：`onCommand('/plan' | '/plan off')` 只发命令不插气泡，回读带 14×700ms 重试窗口（宿主执行命令是排队的）；目标条读 `projections.goal`、写 `POST /session/goal`（`ref` 做 CAS） |
+| 只有手机一种形态 | `module.json5` 的 `deviceTypes` 只有 `phone` | 加 `tablet` / `2in1`；内容列在 ≥840vp 时按 760vp 居中（手机不变） |
+
+配套：`scripts/regress-ui.sh`（28 项断言，跑完打印 `全部通过` 并 `exit 0`）；阴影色收进 `Theme.shadowSoft/shadowCard/shadowScrim`，
+现在全仓硬编码色 0 处、裸字号 0 处。
 
 ### 令牌键名照搬 DSH（第四轮）
 

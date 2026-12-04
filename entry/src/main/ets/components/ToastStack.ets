@@ -57,7 +57,7 @@ export struct ToastStack {
     .padding({ left: Theme.gap, right: Theme.gap, top: Theme.gapSm, bottom: Theme.gapSm })
     .backgroundColor(Theme.bgLayer3)
     .borderRadius(Theme.radiusPill)
-    .shadow({ radius: 16, color: '#1F000000', offsetY: 4 })
+    .shadow({ radius: 16, color: Theme.shadowSoft, offsetY: 4 })
     .transition(TransitionEffect.asymmetric(
       TransitionEffect.translate({ y: -16 }).combine(TransitionEffect.OPACITY),
       TransitionEffect.translate({ y: -16 }).combine(TransitionEffect.OPACITY)

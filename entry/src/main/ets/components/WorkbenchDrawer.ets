@@ -627,21 +627,19 @@ export struct WorkbenchDrawer {
       })
 
       if (this.isDeviceOpen(item.instanceId)) {
-        if (!item.active) {
-          this.hint('点这台电脑的文件夹切过去，才能看它的工作区和会话。')
-        } else {
-          if (this.workspacesLoading && this.workspaces.length === 0) {
-            SkeletonRows({ count: 4 })
-          }
-          ForEach(this.workspaces, (ws: WorkspaceRow) => {
-            this.workspaceFolder(ws)
-          }, (ws: WorkspaceRow) => `w|${ws.workspaceId}|${ws.sessionCount}|${ws.title}|${this.isWorkspaceOpen(ws.workspaceId)}`)
-
-          if (this.looseSessions().length > 0) {
-            this.looseFolder()
-          }
-          this.archivedFolder()
+        // 点设备就是切过去，这里不再提示「先点文件夹」：切换时先把树展开，
+        // 工作区列表等宿主切好了自然重拉（这段时间显示骨架行）。
+        if (this.workspacesLoading && this.workspaces.length === 0) {
+          SkeletonRows({ count: 4 })
         }
+        ForEach(this.workspaces, (ws: WorkspaceRow) => {
+          this.workspaceFolder(ws)
+        }, (ws: WorkspaceRow) => `w|${ws.workspaceId}|${ws.sessionCount}|${ws.title}|${this.isWorkspaceOpen(ws.workspaceId)}`)
+
+        if (this.looseSessions().length > 0) {
+          this.looseFolder()
+        }
+        this.archivedFolder()
       }
     }
     .width('100%')

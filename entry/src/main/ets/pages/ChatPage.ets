@@ -49,7 +49,8 @@ import { ChatComposer } from '../components/ChatComposer';
 import { SkeletonBubbles, ShimmerLine } from '../components/Skeleton';
 import { LiveStepsBar } from '../components/LiveStepsBar';
 import { WorkbenchDrawer } from '../components/WorkbenchDrawer';
-import { DirectoryPicker } from '../components/DirectoryPicker';
+import { apiExtras, SubagentCatalog, SubagentRow } from '../service/ApiExtras';
+import { ApiComposer, GoalSnapshot } from '../service/ApiComposer';
 import { LastSession } from '../common/LastSession';
 
 const TAG = 'ChatPage';
@@ -131,6 +132,16 @@ function errorText(err: Object): string {
 /** 审批/提问已被别处处理：409 + code='not-pending'。 */
 function isNotPending(err: Object): boolean {
   return err instanceof RpcError && err.code === 'not-pending';
+}
+
+/** 宿主 `session/jobs` 帧里的一条后台任务（宿主 jobs.js 收敛后的形状）。 */
+interface JobRow {
+  id: string;
+  kind: string;
+  label: string;
+  status: string;
+  startedAt: number;
+  detail: string;
 }
 
 /** 从本轮分支出去的新会话：路由参数。 */
@@ -218,13 +229,23 @@ export struct ChatPage {
   @State railPreview: number = -1;
   /** 消息区实测高度与提示卡实测高度：用来把提示卡夹在可视区，别顶出上下边。 */
   @State railAreaH: number = 0;
+  /** 消息区宽度（vp）：宽屏时内容列按 760 居中，不让一行长到 1200。 */
+  @State railAreaW: number = 0;
   @State railCardH: number = 0;
   /** 轨道框内已经滚掉多少（框内滚动时提示卡要跟着横杠一起走）。 */
   @State railScrollY: number = 0;
-  // 新建会话（半模态）
-  @State newCwd: string = '';
-  @State pickerOpen: boolean = false;
+  // 新建会话：工作区行尾的「＋」直接在那个目录建，不再弹路径面板
   @State creating: boolean = false;
+  // 输入卡上方那一行：子代理 + 后台任务
+  @State jobs: JobRow[] = [];
+  @State subagents: SubagentRow[] = [];
+  @State tasksLoading: boolean = false;
+  // 目标条（DSH 的 GoalBar）：dock 在输入卡上方，目标不存在 / 已完成时整条不画
+  @State goal: GoalSnapshot | undefined = undefined;
+  @State goalBusy: boolean = false;
+  @State goalError: string = '';
+  @State goalEditing: boolean = false;
+  @State goalDraft: string = '';
 
   // ---- 非渲染态
   private handle: StreamHandle | undefined = undefined;
@@ -311,6 +332,8 @@ export struct ChatPage {
   /** 首屏：拉历史 → 开流。历史失败也开流，让用户看到连接状态。 */
   private loadInitial(): void {
     this.loadCwd();
+    // 冷启动恢复上次会话时也要读一次目标投影（switchToSession 只在换会话时走）
+    this.loadGoal();
     this.loadMessages(FIRST_PAGE, 0).then((page: MessagesPage | undefined) => {
       if (this.activeId.length === 0) {
         // 会话在宿主侧已经没了：不再开流，停在欢迎页。
@@ -779,8 +802,16 @@ export struct ChatPage {
         this.queueCount = Parse.arr(payload['items']).length;
         return;
       }
+      if (type === 'session/jobs') {
+        this.applyJobs(payload);
+        return;
+      }
       if (type === 'session/live-steps') {
         this.applyLiveSteps(payload);
+        return;
+      }
+      if (type === 'session/projection') {
+        this.applyProjection(payload);
         return;
       }
       if (type === 'session/resync-required') {
@@ -1363,27 +1394,51 @@ export struct ChatPage {
     this.lastSeq = 0;
     this.queueCount = 0;
     this.running = false;
+    this.jobs = [];
+    this.subagents = [];
+    this.goal = undefined;
+    this.goalError = '';
+    this.goalEditing = false;
+    this.goalDraft = '';
     LastSession.set(sessionId);
     this.models = [];
     this.currentModel = '';
     this.loadModels();
+    this.loadGoal();
     this.closeDrawer();
     this.loadInitial();
   }
 
-  private openNewSheet(): void {
-    this.newCwd = '';
-    this.openSheet('new');
+  /**
+   * 新建会话入口（扇形菜单 / 抽屉里的「新建」）。
+   *
+   * 有当前工作目录就直接在那里建；没有就把抽屉打开让人挑工作区——
+   * 新建会话按钮本来就在工作目录那一行，不需要再弹一个路径输入面板。
+   */
+  private newSessionNow(): void {
+    const cwd: string = this.activeCwd.trim();
+    if (cwd.length > 0) {
+      this.createSessionAt(cwd);
+      return;
+    }
+    this.toggleFan(false);
+    this.openDrawerByTap();
   }
 
-  /** 新建会话：给一个电脑上的绝对路径，交给宿主开一条。 */
-  private async createSession(): Promise<void> {
+  /** 没有当前目录时，点一下把抽屉拉开（带一点动画，和边缘手势同一条路径）。 */
+  private openDrawerByTap(): void {
+    this.snapDrawer(true);
+    toast('选一个工作区，点它右边的「＋」就在那个目录新建会话');
+  }
+
+  /** 在指定目录开一条新会话（工作区行尾的「＋」走这里）。 */
+  private async createSessionAt(rawCwd: string): Promise<void> {
     if (this.creating) {
       return;
     }
-    const cwd: string = this.newCwd.trim();
+    const cwd: string = rawCwd.trim();
     if (cwd.length === 0) {
-      toast('请填写电脑上的绝对路径，例如 G:\\repo');
+      toast('这个工作区没有报出目录，换一个试试');
       return;
     }
     const api = appState.api;
@@ -1474,7 +1529,8 @@ export struct ChatPage {
         .margin({ top: Theme.gapSm })
 
       if (this.hostReady) {
-        Button('新建会话')
+        // 新建会话长在工作区那一行上：这里只负责把人送到那儿（抽屉）。
+        Button('打开工作区')
           .type(ButtonType.Capsule)
           .width(220)
           .height(44)
@@ -1484,19 +1540,7 @@ export struct ChatPage {
           .stateStyles({ pressed: { .opacity(0.7) } })
           .margin({ top: Theme.gapLg })
           .onClick(() => {
-            this.openNewSheet();
-          })
-        Button('选择会话')
-          .type(ButtonType.Capsule)
-          .width(220)
-          .height(44)
-          .fontSize(Theme.fontBody)
-          .fontColor(Theme.labelPrimary)
-          .backgroundColor(Theme.bgLayer3)
-          .stateStyles({ pressed: { .opacity(0.7) } })
-          .margin({ top: Theme.gap })
-          .onClick(() => {
-            this.toggleDrawer();
+            this.snapDrawer(true);
           })
       } else {
         Button('扫描二维码配对')
@@ -1519,78 +1563,519 @@ export struct ChatPage {
     .alignItems(HorizontalAlign.Center)
   }
 
-  /** 新建会话的半模态：一个路径输入框。 */
+  // ------------------------------------------------------------ 子代理 / 后台任务
+
+  /** 发一条 slash 命令（计划模式开关走这里）：宿主按命令执行，不产生用户消息。 */
+  private sendCommand(line: string): void {
+    const api = appState.api;
+    if (api === undefined) {
+      toast('还没配对宿主机');
+      return;
+    }
+    if (this.activeId.length === 0) {
+      toast('先打开一条会话');
+      return;
+    }
+    const id: string = `cmd_${Date.now()}_${Math.floor(Math.random() * 100000)}`;
+    api.sendText(this.activeId, line, id, '').catch((err: Error) => {
+      toast(`命令没执行成功：${errorText(err)}`);
+    });
+  }
+
+  /** 宿主流上的整帧后台任务：空数组就是「都结束了」。 */
+  /** 当前可用的 ApiComposer（没连上宿主时返回 undefined）。 */
+  private composerApi(): ApiComposer | undefined {
+    const api = appState.api;
+    return api === undefined ? undefined : new ApiComposer(api.raw);
+  }
+
+  /** 读一次目标投影。失败只记日志，不弹 toast（切会话时会调用，弹了就刷屏）。 */
+  private loadGoal(): void {
+    const composer = this.composerApi();
+    if (composer === undefined || this.activeId.length === 0) {
+      this.goal = undefined;
+      return;
+    }
+    const want: string = this.activeId;
+    composer.goalState(want).then((state: GoalSnapshot | undefined) => {
+      if (this.activeId !== want) {
+        return;
+      }
+      this.goal = state;
+      if (state !== undefined && state.objective.length > 0 && !this.goalEditing) {
+        this.goalDraft = state.objective;
+      }
+    }).catch((err: Object) => {
+      Logger.warn(TAG, `读目标失败：${errorText(err)}`);
+    });
+  }
+
+  /**
+   * 目标动作。动作成功后宿主 revision 会变，所以立刻回读一次；
+   * 失败把宿主原文（含 code）写在目标条上，和 DSH 的 `${message} (${code})` 一致。
+   */
+  private runGoalAction(action: string, objective: string): void {
+    const composer = this.composerApi();
+    if (composer === undefined || this.activeId.length === 0 || this.goal === undefined || this.goalBusy) {
+      return;
+    }
+    const ref: GoalSnapshot = this.goal;
+    const want: string = this.activeId;
+    this.goalBusy = true;
+    this.goalError = '';
+    composer.goalAction(want, action, ref, objective).then(async () => {
+      this.goalBusy = false;
+      if (action === 'clear' && this.activeId === want) {
+        // 清空后立刻收起，不等投影回来（DSH 用 clearedGoalId 达到同样效果）
+        this.goal = undefined;
+        this.goalEditing = false;
+      }
+      this.loadGoal();
+    }).catch((err: Object) => {
+      if (this.activeId !== want) {
+        return;
+      }
+      this.goalBusy = false;
+      this.goalError = `${errorText(err)}`;
+      this.loadGoal();
+    });
+  }
+
+  /** 目标条上那一小段阶段词（对应 DSH 的 PHASE_LABELS）。 */
+  private goalPhaseLabel(): string {
+    const phase: string = this.goal === undefined ? '' : this.goal.phase;
+    if (phase === 'paused') {
+      return '已暂停';
+    }
+    if (phase === 'blocked') {
+      return '被阻断';
+    }
+    return '进行中';
+  }
+
+  /** 目标正文：被阻断且宿主给了原因时优先显示原因。 */
+  private goalLine(): string {
+    if (this.goalError.length > 0) {
+      return this.goalError;
+    }
+    const g = this.goal;
+    if (g === undefined) {
+      return '';
+    }
+    if (g.phase === 'blocked' && g.blockedMessage.length > 0) {
+      return g.blockedMessage;
+    }
+    return g.objective;
+  }
+
+  /** 目标条要不要画：没目标、已完成、没连上都整条不画。 */
+  private goalVisible(): boolean {
+    const g = this.goal;
+    if (g === undefined || g.phase === 'complete') {
+      return false;
+    }
+    return this.activeId.length > 0;
+  }
+
+  /**
+   * 把宿主给的 goal 原始值解成快照。
+   * 宿主下发的其实是 `{ goal: <快照>, roundsStarted, createdAt, updatedAt }` 这层包装
+   * （`lib/mobile/session-goal.js` 的 readGoal），所以先剥一层；没有包装就直接当快照。
+   */
+  private parseGoal(raw: Object | null | undefined): GoalSnapshot | undefined {
+    if (raw === undefined || raw === null || typeof raw !== 'object') {
+      return undefined;
+    }
+    let g = Parse.obj(raw);
+    const inner = Parse.obj(g['goal']);
+    if (inner['id'] !== undefined) {
+      g = inner;
+    }
+    const id = Parse.str(g['id']);
+    if (id.length === 0) {
+      return undefined;
+    }
+    const reason = Parse.obj(g['blockedReason']);
+    return {
+      id: id,
+      revision: Parse.num(g['revision']),
+      objective: Parse.str(g['objective']),
+      phase: Parse.str(g['phase']),
+      blockedCode: Parse.str(reason['code']),
+      blockedMessage: Parse.str(reason['message']),
+      maxGoalRounds: Parse.num(g['maxGoalRounds'])
+    };
+  }
+
+  /** session/projection 整帧投影：values.goal 覆盖本地快照（null = 目标没了）。 */
+  private applyProjection(payload: Record<string, Object>): void {
+    const sid = Parse.str(payload['sessionId']);
+    if (sid.length > 0 && sid !== this.activeId) {
+      return;
+    }
+    const values = Parse.obj(payload['values']);
+    if (values['goal'] === undefined) {
+      return;
+    }
+    const raw = values['goal'];
+    const next = this.parseGoal(raw);
+    if (next === undefined) {
+      this.goal = undefined;
+      this.goalEditing = false;
+      return;
+    }
+    this.goal = next;
+    if (!this.goalEditing && next.objective.length > 0) {
+      this.goalDraft = next.objective;
+    }
+  }
+
+  private applyJobs(payload: Record<string, Object>): void {
+    const raw = Parse.arr(payload['jobs']);
+    const rows: JobRow[] = [];
+    for (let i = 0; i < raw.length; i++) {
+      const obj = Parse.obj(raw[i]);
+      const id: string = Parse.str(obj['id']);
+      if (id.length === 0) {
+        continue;
+      }
+      rows.push({
+        id: id,
+        kind: Parse.str(obj['kind']),
+        label: Parse.str(obj['label']),
+        status: Parse.str(obj['status']),
+        startedAt: Parse.num(obj['startedAt']),
+        detail: Parse.str(obj['detail'])
+      });
+    }
+    this.jobs = rows;
+  }
+
+  private runningJobs(): number {
+    let n: number = 0;
+    for (let i = 0; i < this.jobs.length; i++) {
+      const st: string = this.jobs[i].status;
+      if (st === 'running' || st === 'stopping') {
+        n = n + 1;
+      }
+    }
+    return n;
+  }
+
+  private jobStatusText(job: JobRow): string {
+    const st: string = job.status;
+    let head: string = st;
+    if (st === 'running') {
+      head = '正在跑';
+    } else if (st === 'stopping') {
+      head = '正在停';
+    } else if (st === 'completed') {
+      head = '已完成';
+    } else if (st === 'killed') {
+      head = '已取消';
+    } else if (st === 'failed') {
+      head = '失败';
+    }
+    return job.detail.length > 0 ? `${head} · ${job.detail}` : head;
+  }
+
+  private openTasks(): void {
+    this.openSheet('tasks');
+    this.loadSubagents();
+  }
+
+  private loadSubagents(): void {
+    if (this.activeId.length === 0) {
+      return;
+    }
+    this.tasksLoading = true;
+    apiExtras.subagents(this.activeId).then((catalog: SubagentCatalog) => {
+      this.subagents = catalog.entries;
+      this.tasksLoading = false;
+    }).catch((err: Error) => {
+      this.tasksLoading = false;
+      Logger.warn(`${TAG} 拉子代理失败: ${err.message}`);
+    });
+  }
+
+  private cancelJob(job: JobRow): void {
+    apiExtras.cancelJob(this.activeId, job.id).then(() => {
+      toast('已请求取消');
+      this.jobs = this.jobs.filter((item: JobRow) => item.id !== job.id);
+    }).catch((err: Error) => {
+      toast(`取消失败：${errorText(err)}`);
+    });
+  }
+
+  /** 输入卡上方那一行小入口：子代理 / 后台任务（安卓版也把它们放在输入框上面）。 */
   @Builder
-  newSheet() {
-    Column() {
-      Text('新建会话')
-        .fontSize(Theme.fontTitle)
-        .fontColor(Theme.labelPrimary)
-        .fontWeight(FontWeight.Medium)
-        .width('100%')
-      Text('填一个电脑上的绝对路径，宿主会在那里开一条新会话。')
-        .fontSize(Theme.fontSmall)
-        .fontColor(Theme.labelSecondary)
-        .width('100%')
-        .margin({ top: Theme.gapSm })
-      TextInput({ text: this.newCwd, placeholder: 'G:\\repo' })
-        .height(Theme.rowHeight)
-        .fontSize(Theme.fontBody)
-        .backgroundColor(Theme.bgLayer2)
-        .borderRadius(Theme.radiusMd)
-        .margin({ top: Theme.gap })
-        .onChange((value: string) => {
-          this.newCwd = value;
-        })
-      Row() {
-        SymbolGlyph(Icons.folder)
-          .fontSize(Theme.iconSizeSm)
-          .fontColor([Theme.brandPrimary])
-        Text('浏览电脑上的目录')
-          .fontSize(Theme.fontBody)
-          .fontColor(Theme.brandPrimary)
-          .layoutWeight(1)
-          .margin({ left: Theme.gapSm })
-        SymbolGlyph(Icons.chevronRight)
-          .fontSize(Theme.fontSmall)
-          .fontColor([Theme.labelTertiary])
-      }
-      .width('100%')
-      .constraintSize({ minHeight: Theme.touchTarget })
-      .stateStyles({ pressed: { .opacity(0.6) } })
-      .accessibilityText('浏览电脑上的目录')
-      .onClick(() => {
-        this.pickerOpen = true;
+  taskBar() {
+    Row({ space: Theme.gapSm }) {
+      this.taskChip(Icons.person, '子代理', this.subagents.length, () => {
+        const sub: Record<string, string> = { 'sessionId': this.activeId };
+        this.nav.pushPathByName('subagents', sub);
       })
-      Row() {
-        Button('取消')
-          .type(ButtonType.Capsule)
-          .layoutWeight(1)
-          .height(42)
-          .fontSize(Theme.fontBody)
-          .fontColor(Theme.labelPrimary)
-          .backgroundColor(Theme.bgLayer3)
-          .onClick(() => {
-            this.closeSheet();
-          })
-        Button(this.creating ? '创建中…' : '创建')
-          .type(ButtonType.Capsule)
-          .layoutWeight(1)
-          .height(42)
-          .fontSize(Theme.fontBody)
-          .fontColor(Theme.labelOnColor)
-          .backgroundColor(Theme.brandPrimary)
-          .margin({ left: Theme.gap })
-          .enabled(!this.creating)
-          .onClick(() => {
-            this.createSession();
-          })
-      }
-      .width('100%')
-      .margin({ top: Theme.gapLg })
+      this.taskChip(Icons.bolt, '后台任务', this.runningJobs(), () => {
+        this.openTasks();
+      })
     }
     .width('100%')
-    .padding(Theme.gutter)
+    .padding({ left: Theme.gutter, right: Theme.gutter, bottom: 2 })
+    .justifyContent(FlexAlign.Start)
+  }
+
+  @Builder
+  taskChip(icon: Resource, label: string, count: number, onTap: () => void) {
+    Row({ space: 4 }) {
+      SymbolGlyph(icon)
+        .fontSize(Theme.fontSmall)
+        .fontColor([count > 0 ? Theme.brandPrimary : Theme.labelTertiary])
+      Text(count > 0 ? `${label} ${count}` : label)
+        .fontSize(Theme.fontTiny)
+        .fontColor(count > 0 ? Theme.brandPrimary : Theme.labelSecondary)
+        .maxLines(1)
+    }
+    .height(22)
+    .padding({ left: Theme.gapSm, right: Theme.gapSm })
+    .borderRadius(Theme.radiusSm)
+    .backgroundColor(count > 0 ? Theme.stateBusinessTertiary : Color.Transparent)
+    .stateStyles({ pressed: { .opacity(0.6) } })
+    .accessibilityText(label)
+    .onClick(onTap)
+  }
+
+  /** 后台任务 / 子代理面板：宿主只允许看与取消，启动被明确拒绝（501）。 */
+  @Builder
+  tasksSheet() {
+    Column() {
+      Text('后台任务与子代理')
+        .fontSize(Theme.fontTitle)
+        .fontColor(Theme.labelPrimary)
+        .width('100%')
+        .padding({ top: Theme.gapLg, bottom: 2 })
+      Text('任务从这里只能看和停，不能起新的（宿主不开放）。')
+        .fontSize(Theme.fontTiny)
+        .fontColor(Theme.labelTertiary)
+        .width('100%')
+        .margin({ bottom: Theme.gapSm })
+      Scroll() {
+        Column() {
+          Text(this.runningJobs() > 0 ? `后台任务 · ${this.runningJobs()} 个在跑` : '后台任务')
+            .fontSize(Theme.fontTiny)
+            .fontColor(Theme.labelTertiary)
+            .width('100%')
+            .padding({ top: Theme.gapSm, bottom: Theme.gapXs })
+          if (this.jobs.length === 0) {
+            Text('这个会话没有后台任务')
+              .fontSize(Theme.fontSmall)
+              .fontColor(Theme.labelTertiary)
+              .width('100%')
+              .padding({ top: Theme.gapXs, bottom: Theme.gap })
+          }
+          ForEach(this.jobs, (job: JobRow) => {
+            this.jobRow(job)
+          }, (job: JobRow) => `job|${job.id}|${job.status}`)
+
+          Text(this.tasksLoading ? '子代理 · 读取中…' : `子代理 · ${this.subagents.length} 个`)
+            .fontSize(Theme.fontTiny)
+            .fontColor(Theme.labelTertiary)
+            .width('100%')
+            .padding({ top: Theme.gap, bottom: Theme.gapXs })
+          if (!this.tasksLoading && this.subagents.length === 0) {
+            Text('这个会话没有子代理')
+              .fontSize(Theme.fontSmall)
+              .fontColor(Theme.labelTertiary)
+              .width('100%')
+              .padding({ top: Theme.gapXs, bottom: Theme.gap })
+          }
+          ForEach(this.subagents, (sub: SubagentRow) => {
+            Row() {
+              Column() {
+                Text(sub.label.length > 0 ? sub.label : (sub.name.length > 0 ? sub.name : sub.id))
+                  .fontSize(Theme.fontSmall)
+                  .fontColor(Theme.labelPrimary)
+                  .maxLines(1)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
+                  .width('100%')
+                Text(sub.activity.length > 0 ? sub.activity : sub.kind)
+                  .fontSize(Theme.fontTiny)
+                  .fontColor(Theme.labelTertiary)
+                  .maxLines(1)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
+                  .width('100%')
+                  .margin({ top: 2 })
+              }
+              .alignItems(HorizontalAlign.Start)
+              .layoutWeight(1)
+              SymbolGlyph(Icons.chevronRight)
+                .fontSize(Theme.fontSmall)
+                .fontColor([Theme.labelTertiary])
+            }
+            .width('100%')
+            .alignItems(VerticalAlign.Center)
+            .padding({ top: Theme.gapSm, bottom: Theme.gapSm })
+            .onClick(() => {
+              this.closeSheet();
+              const sub2: Record<string, string> = { 'sessionId': this.activeId };
+              this.nav.pushPathByName('subagents', sub2);
+            })
+          }, (sub: SubagentRow) => `sub|${sub.id}|${sub.activity}`)
+        }
+        .width('100%')
+      }
+      .width('100%')
+      .layoutWeight(1)
+      .scrollBar(BarState.Off)
+      .edgeEffect(EdgeEffect.Spring)
+    }
+    .width('100%')
+    .height('100%')
+    .padding({ left: Theme.gutter, right: Theme.gutter, bottom: Theme.gapLg })
+  }
+
+  @Builder
+  jobRow(job: JobRow) {
+    Row() {
+      Column() {
+        Text(job.label.length > 0 ? job.label : job.kind)
+          .fontSize(Theme.fontSmall)
+          .fontColor(Theme.labelPrimary)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .width('100%')
+        Text(this.jobStatusText(job))
+          .fontSize(Theme.fontTiny)
+          .fontColor(Theme.labelTertiary)
+          .maxLines(2)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .width('100%')
+          .margin({ top: 2 })
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+
+      if (job.status === 'running' || job.status === 'stopping') {
+        Text('取消')
+          .fontSize(Theme.fontTiny)
+          .fontColor(Theme.stateErrorPrimary)
+          .padding({ left: Theme.gapSm, right: Theme.gapSm, top: 4, bottom: 4 })
+          .borderRadius(Theme.radiusSm)
+          .backgroundColor(Theme.bgLayer3)
+          .stateStyles({ pressed: { .opacity(0.6) } })
+          .onClick(() => {
+            this.cancelJob(job);
+          })
+      }
+    }
+    .width('100%')
+    .alignItems(VerticalAlign.Center)
+    .padding({ top: Theme.gapSm, bottom: Theme.gapSm })
+  }
+
+  /**
+   * 目标条：照 DSH 的 GoalBar —— dock 在输入卡上方，36 高、圆角 12、左侧目标图标 +
+   * 阶段词 + 单行省略的目标正文，右侧三个 28 圆钮（编辑 / 清空 / 暂停或恢复）。
+   * 只有 phase ∈ {active, paused, blocked} 才画；编辑态在同一横条里换成输入框。
+   */
+  @Builder
+  goalBar() {
+    if (this.goalVisible()) {
+      Row({ space: 10 }) {
+        SymbolGlyph(Icons.bolt)
+          .fontSize(Theme.fontTitle)
+          .fontColor([Theme.labelTertiary])
+        Text(this.goalPhaseLabel())
+          .fontSize(Theme.fontChip)
+          .lineHeight(24)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(Theme.labelPrimary)
+          .maxLines(1)
+          .flexShrink(1)
+        if (this.goalEditing) {
+          TextArea({
+            text: this.goalDraft,
+            placeholder: '这个目标要做什么'
+          })
+            .fontSize(Theme.fontChip)
+            .fontColor(Theme.labelPrimary)
+            .placeholderColor(Theme.labelTertiary)
+            .backgroundColor(Color.Transparent)
+            .height(36)
+            .layoutWeight(1)
+            .padding({ left: 0, right: 0, top: 8, bottom: 8 })
+            .onChange((value: string) => {
+              this.goalDraft = value;
+            })
+        } else {
+          Text(this.goalLine())
+            .fontSize(Theme.fontChip)
+            .lineHeight(20)
+            .fontColor(this.goalError.length > 0 ? Theme.stateErrorPrimary : Theme.labelSecondary)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .layoutWeight(1)
+        }
+        Row({ space: Theme.gapSm }) {
+          if (this.goalEditing) {
+            this.goalIconButton(Icons.check, '保存目标', () => {
+              const text: string = this.goalDraft.trim();
+              if (text.length === 0) {
+                this.goalError = '目标不能为空';
+                return;
+              }
+              this.goalEditing = false;
+              this.runGoalAction('edit', text);
+            })
+            this.goalIconButton(Icons.close, '放弃修改', () => {
+              this.goalEditing = false;
+              this.goalError = '';
+              this.goalDraft = this.goal === undefined ? '' : this.goal.objective;
+            })
+          } else {
+            this.goalIconButton(Icons.edit, '编辑目标', () => {
+              this.goalDraft = this.goal === undefined ? '' : this.goal.objective;
+              this.goalError = '';
+              this.goalEditing = true;
+            })
+            this.goalIconButton(Icons.trash, '清空目标', () => {
+              this.runGoalAction('clear', '');
+            })
+            this.goalIconButton(this.goal === undefined ? Icons.pause : (this.goal.phase === 'active' ? Icons.pause : Icons.play),
+              this.goal !== undefined && this.goal.phase === 'active' ? '暂停目标' : '恢复目标',
+              () => {
+                const resume: boolean = this.goal !== undefined && this.goal.phase !== 'active';
+                this.runGoalAction(resume ? 'resume' : 'pause', '');
+              })
+          }
+        }
+        .flexShrink(0)
+        .opacity(this.goalBusy ? 0.4 : 1)
+        .enabled(!this.goalBusy)
+      }
+      .width('100%')
+      .constraintSize({ minHeight: 36 })
+      .padding({ top: 4, bottom: 4, left: 12, right: 5 })
+      .borderRadius(Theme.radiusMd)
+      .backgroundColor(Theme.bgLayer1)
+      .shadow({ radius: 16, color: Theme.shadowSoft, offsetX: 0, offsetY: 4 })
+      .margin({ left: Theme.gutter, right: Theme.gutter, bottom: 2 })
+    }
+  }
+
+  /** 目标条上的 28 圆图标钮（DSH `.iconBtn`：28×28、圆形、透明底）。 */
+  @Builder
+  goalIconButton(icon: Resource, label: string, onTap: () => void) {
+    Stack() {
+      SymbolGlyph(icon)
+        .fontSize(Theme.fontTitle)
+        .fontColor([Theme.labelTertiary])
+    }
+    .width(28)
+    .height(28)
+    .borderRadius(Theme.radiusPill)
+    .accessibilityText(label)
+    .stateStyles({ pressed: { .backgroundColor(Theme.interactiveBgHover) } })
+    .onClick(onTap)
   }
 
   @Builder
@@ -1726,6 +2211,17 @@ export struct ChatPage {
           .width('100%')
           .padding({ top: Theme.gapLg, bottom: Theme.gapSm })
           .textAlign(TextAlign.Start)
+      // 「关闭会话」放第一项：原来在 13 项的最后，半模态一屏放不下，得滚到底才看得见
+      Row() {
+        this.menuRow(Icons.close, '关闭会话', true)
+      }
+      .width('100%')
+      .constraintSize({ minHeight: 48 })
+      .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
+      .onClick(() => {
+        this.closeSheet();
+        this.nav.pop();
+      })
       Row() {
         this.menuRow(Icons.stop, '停止本轮', true)
       }
@@ -1838,19 +2334,6 @@ export struct ChatPage {
       .onClick(() => {
         this.closeSheet();
         this.nav.pushPathByName('settings', '');
-      })
-      Divider()
-        .color(Theme.borderL2)
-        .margin({ top: 4, bottom: 4 })
-      Row() {
-        this.menuRow(Icons.close, '关闭会话', false)
-      }
-      .width('100%')
-      .constraintSize({ minHeight: 48 })
-      .stateStyles({ pressed: { .backgroundColor(Theme.bgLayer3) } })
-      .onClick(() => {
-        this.closeSheet();
-        this.nav.pop();
       })
       }
       .width('100%')
@@ -2301,7 +2784,7 @@ export struct ChatPage {
       .padding({ left: Theme.gap, right: Theme.gap, top: 10, bottom: 10 })
       .borderRadius(Theme.radiusLg)
       .backgroundColor(Theme.bgLayer1)
-      .shadow({ radius: 16, color: '#1F000000', offsetY: 4 })
+      .shadow({ radius: 16, color: Theme.shadowSoft, offsetY: 4 })
       .constraintSize({ maxHeight: 100 })
       .hitTestBehavior(HitTestMode.None)
       .transition(TransitionEffect.OPACITY.animation({ duration: 120, curve: Curve.EaseOut }))
@@ -2312,6 +2795,14 @@ export struct ChatPage {
         }
       })
     }
+  }
+
+  /** 内容列宽：窄屏铺满；宽屏（平板 / 折叠展开）按 DSH 的 760vp 居中。 */
+  private columnW(): string | number {
+    if (this.railAreaW < 840) {
+      return '100%';
+    }
+    return 760;
   }
 
   @Builder
@@ -2387,7 +2878,7 @@ export struct ChatPage {
         }
       }
     }
-    .width('100%')
+    .width(this.columnW())
     .height('100%')
     .padding({ top: 16, bottom: 4, left: Theme.gap, right: Theme.gap })
     .scrollBar(BarState.Off)
@@ -2433,7 +2924,7 @@ export struct ChatPage {
           .width(44)
           .height(44)
           .fill(Theme.bgLayer1)
-          .shadow({ radius: 12, color: '#29000000', offsetY: 3 })
+          .shadow({ radius: 12, color: Theme.shadowScrim, offsetY: 3 })
         SymbolGlyph(icon)
           .fontSize(Theme.iconSizeSm)
           .fontColor([Theme.labelPrimary])
@@ -2487,7 +2978,7 @@ export struct ChatPage {
         .backgroundColor(Color.Transparent)
 
       this.fanItem(0, Icons.add, '新会话', () => {
-        this.openNewSheet();
+        this.newSessionNow();
       })
       this.fanItem(1, Icons.grid, '模型', () => {
         const modelParams: Record<string, string> = { 'sessionId': this.activeId };
@@ -2543,7 +3034,7 @@ export struct ChatPage {
       .padding({ left: Theme.gap, right: Theme.gap, top: Theme.gapSm, bottom: Theme.gapSm })
       .backgroundColor(Theme.bgLayer3)
       .borderRadius(Theme.radiusLg)
-      .shadow({ radius: 16, color: '#1F000000', offsetY: 4 })
+      .shadow({ radius: 16, color: Theme.shadowSoft, offsetY: 4 })
       .width(248)
       .margin({ left: Theme.gutter, top: 150 })
     }
@@ -2571,8 +3062,8 @@ export struct ChatPage {
   sheetContent() {
     if (this.sheetKind === 'step') {
       this.stepSheet()
-    } else if (this.sheetKind === 'new') {
-      this.newSheet()
+    } else if (this.sheetKind === 'tasks') {
+      this.tasksSheet()
     } else {
       this.menuSheet()
     }
@@ -2593,7 +3084,13 @@ export struct ChatPage {
         this.topBar()
         if (this.activeId.length > 0) {
           Stack({ alignContent: Alignment.TopEnd }) {
-            this.messageList()
+            // 宽屏时消息列居中（窄屏 columnW 返回 100%，行为不变）
+            Column() {
+              this.messageList()
+            }
+            .width('100%')
+            .height('100%')
+            .alignItems(HorizontalAlign.Center)
             if (this.turnAnchors.length > 1) {
               this.turnRail()
             }
@@ -2617,6 +3114,10 @@ export struct ChatPage {
             if (h > 0 && Math.abs(h - this.railAreaH) > 1) {
               this.railAreaH = h;
             }
+            const w: number = Number(newValue.width);
+            if (w > 0 && Math.abs(w - this.railAreaW) > 1) {
+              this.railAreaW = w;
+            }
           })
           if (this.running && this.liveSteps.length > 0) {
             LiveStepsBar({
@@ -2638,6 +3139,8 @@ export struct ChatPage {
             .alignItems(VerticalAlign.Center)
             .padding({ left: Theme.gutter, right: Theme.gutter, top: Theme.gapSm, bottom: Theme.gapSm })
           }
+          this.taskBar()
+          this.goalBar()
           Column() {
             ChatComposer({
               running: this.running,
@@ -2661,6 +3164,9 @@ export struct ChatPage {
               onStop: () => {
                 this.stopTurn();
               },
+              onCommand: (line: string) => {
+                this.sendCommand(line);
+              },
               onPickModelAt: (provider: string, model: string) => {
                 this.pickModelAt(provider, model);
               },
@@ -2672,7 +3178,8 @@ export struct ChatPage {
               }
             })
           }
-          .width('100%')
+          .width(this.columnW())
+          .constraintSize({ maxWidth: 792 })
         } else {
           this.welcomeView()
         }
@@ -2685,7 +3192,9 @@ export struct ChatPage {
     .height('100%')
     .backgroundColor(Theme.bgBase)
     .bindSheet($$this.sheetOpen, this.sheetContent(), {
-      height: SheetSize.MEDIUM,
+      // 会话操作有 13 行，MEDIUM 高度装不下、底部那几项既看不到也滚不到，
+      // 所以菜单用 LARGE；步骤详情 / 任务清单内容少，保持 MEDIUM。
+      height: this.sheetKind === 'menu' ? SheetSize.LARGE : SheetSize.MEDIUM,
       dragBar: true,
       showClose: false,
       backgroundColor: Theme.bgLayer1,
@@ -2717,15 +3226,12 @@ export struct ChatPage {
           this.switchToSession(sessionId, title);
         },
         onNewSession: () => {
-          this.openNewSheet();
+          this.newSessionNow();
         },
         onNewSessionAt: (cwd: string) => {
-          // 工作区行尾的「＋」：直接带着那个目录开新建面板（DSH 的做法，底部不再有独立按钮）
-          this.newCwd = cwd;
+          // 工作区行尾的「＋」：直接在那个目录里建，不再弹路径面板
           this.closeDrawer();
-          setTimeout(() => {
-            this.openSheet('new');
-          }, 240);
+          this.createSessionAt(cwd);
         },
         onClose: () => {
           this.closeDrawer();
@@ -2751,7 +3257,7 @@ export struct ChatPage {
       .translate({ x: -DRAWER_WIDTH + DRAWER_WIDTH * this.drawerProgress })
       .shadow({
         radius: 24,
-        color: '#1F000000',
+        color: Theme.shadowSoft,
         offsetX: 2,
         offsetY: 0
       })
@@ -2799,37 +3305,6 @@ export struct ChatPage {
       // 扇形快捷菜单：长按导轨凸耳展开（安卓 FanLauncherMenu）
       if (this.fanProgress > 0.002) {
         this.fanMenu()
-      }
-
-      // 目录选择器：新建会话时从电脑上挑工作目录，不用手打路径
-      if (this.pickerOpen) {
-        Stack() {
-          Column()
-            .width('100%')
-            .height('100%')
-            .backgroundColor(Theme.bgMask3)
-            .onClick(() => {
-              this.pickerOpen = false;
-            })
-          DirectoryPicker({
-            title: '选择工作目录',
-            startPath: this.newCwd,
-            rootOnly: false,
-            onPick: (path: string) => {
-              this.newCwd = path;
-              this.pickerOpen = false;
-              // 选完目录把「新建会话」面板重新拉起来，路径已经在输入框里
-              setTimeout(() => {
-                this.openSheet('new');
-              }, 240);
-            },
-            onClose: () => {
-              this.pickerOpen = false;
-            }
-          })
-        }
-        .width('100%')
-        .height('100%')
       }
 
       // 新手引导：第一次进工作台，且在欢迎页（还没有选中会话）时提示一次

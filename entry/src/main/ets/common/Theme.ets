@@ -88,6 +88,14 @@ export class Theme {
   /** 行内代码 / 输入框下沉底（DSH markdown-inline-code = neutral-50 / neutral-800）。 */
   static readonly markdownInlineCode: Resource = $r('app.color.dsw_alias_markdown_inline_code');
 
+  // ================= 阴影（本工程刻度；DSH 是 elevation 变量，这里固化三档） =================
+  /** 浮层 / 弹层 / 悬浮卡：柔和（DSH elevation-panel）。 */
+  static readonly shadowSoft: string = '#1F000000';
+  /** 输入卡、半模态里的块：更淡（DSH elevation-card）。 */
+  static readonly shadowCard: string = '#08000000';
+  /** 小浮标（轮次提示卡等）：介于两者之间（DSH elevation-prominent 的低透明度档）。 */
+  static readonly shadowScrim: string = '#29000000';
+
   // ================= 圆角（vp）：--dsw-radius-* =================
   /** --dsw-radius-sm 8：控件、chip、标签 */
   static readonly radiusSm: number = 8;
@@ -115,20 +123,20 @@ export class Theme {
   /** 时间戳 / 极小的角标（DSH Rows 的时间是 10px） */
   static readonly fontMicro: number = 10;
   /** 辅助信息 / 角标 */
-  static readonly fontTiny: number = 11;
+  static readonly fontTiny: number = 10;
   /** 次要文字、列表副标题（DSH 副标题 12px） */
-  static readonly fontSmall: number = 12;
+  static readonly fontSmall: number = 11;
   /** DSH 的 .select / .add 这类 chip 用的字号（13/20/500）。 */
-  static readonly fontChip: number = 13;
-  static readonly lineHeightChip: number = 20;
+  static readonly fontChip: number = 12;
+  static readonly lineHeightChip: number = 18;
   /** 正文（DSH 行标题 14px） */
-  static readonly fontBody: number = 14;
+  static readonly fontBody: number = 13;
   /** 区块标题 / 小标题 */
-  static readonly fontTitle: number = 15;
+  static readonly fontTitle: number = 14;
   /** 页面主标题 */
-  static readonly fontLarge: number = 17;
+  static readonly fontLarge: number = 16;
   /** 大标题 / 空态主文案（DSH HeroShell 大标题 26px，手机端按 19 收） */
-  static readonly fontH2: number = 19;
+  static readonly fontH2: number = 18;
 
   // ================= 尺寸（vp） =================
   /** 最小可点热区（HarmonyOS 规范：不小于 40vp） */

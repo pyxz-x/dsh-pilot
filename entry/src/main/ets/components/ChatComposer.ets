@@ -104,7 +104,7 @@ export struct ChatComposer {
   onStop: () => void = () => {
   };
   /** 模型清单：工具行里的触发件点开就是锚在它上方的两级菜单。 */
-  models: ModelChoice[] = [];
+  @Prop models: ModelChoice[] = [];
   /** 选中某个模型：页面负责去调宿主。 */
   onPickModelAt: (provider: string, model: string) => void = () => {
   };
@@ -113,6 +113,14 @@ export struct ChatComposer {
   };
   /** 打开模型菜单时请上层拉一次清单（菜单自己不缓存模型目录）。 */
   onRequestModels: () => void = () => {
+  };
+  /**
+   * 发一条 slash 命令（/plan、/plan off 这类）。
+   *
+   * 和 onSend 的区别：命令不该在会话里留下一条用户消息，所以页面只发请求、
+   * 不做乐观插入、不置 running。DSH 的计划 chip 也是这么走的（宿主 commands.execute）。
+   */
+  onCommand: (line: string) => void = () => {
   };
   /** 当前模型的 `provider/model`：菜单里打勾用。 */
   @Prop modelKey: string = '';
@@ -144,6 +152,12 @@ export struct ChatComposer {
   /** 权限请求 8 秒还没回：菜单里换成可点的重试入口。 */
   @State permSlow: boolean = false;
   private permTimer: number = -1;
+  /** 刚点过计划开关：目标值 + 是否还在等宿主跟上 + 已重试次数。 */
+  private planWant: boolean = false;
+  private planPending: boolean = false;
+  private planRetries: number = 0;
+  // 上次点计划开关的时刻：1 秒内连点只认最后一次，避免两条 /plan 背靠背发出去
+  private planWantAt: number = 0;
 
   // 计划模式
   @State planActive: boolean = false;
@@ -285,8 +299,25 @@ export struct ChatComposer {
       return;
     }
     composer.planState(this.sessionId).then((state) => {
+      // 刚点过开关时，宿主那边 /plan 命令还在路上，这时读到的还是旧值；
+      // 连续几次都对不上就认了（只认宿主，UI 不撒谎）。
+      if (this.planPending && state.active !== this.planWant) {
+        this.planRetries++;
+        // 宿主执行 slash 命令是排队的：连着发两条时第二条要等前一条落地。
+        // 窗口给到 14 × 700ms ≈ 9.8 秒，窗口内一律保持用户点选的值，不中途回摆。
+        if (this.planRetries <= 14) {
+          setTimeout(() => {
+            this.loadPlan();
+          }, 700);
+          return;
+        }
+        Logger.warn(TAG, `计划模式：宿主没有应用 ${this.planWant ? '/plan' : '/plan off'}，回读仍是 ${state.active}`);
+      }
+      this.planPending = false;
+      this.planRetries = 0;
       this.planActive = state.active;
     }).catch((err: Error) => {
+      this.planPending = false;
       Logger.warn(TAG, `读计划模式失败：${err.message}`);
     });
   }
@@ -320,13 +351,26 @@ export struct ChatComposer {
   }
 
   private togglePlan(): void {
+    const now: number = Date.now();
+    if (now - this.planWantAt < 1000) {
+      return;
+    }
+    this.planWantAt = now;
     const on: boolean = !this.planActive;
-    // 计划模式的开关就是一条 slash 命令（与安卓版一致：/plan 与 /plan off）。
-    const id = this.newClientMessageId();
+    // 记下想要的目标值：命令发出后回读可能还是旧状态，见 loadPlan 里的重试
+    this.planWant = on;
+    this.planPending = true;
+    this.planRetries = 0;
+    // 计划模式的开关在宿主那边仍是一条 slash 命令（/plan 与 /plan off），
+    // 但它是一条命令、不是一句话：走 onCommand，会话里不留用户气泡。
     this.planActive = on;
     this.sheetOpen = false;
     this.sheetKind = '';
-    this.onSend(on ? '/plan' : '/plan off', id);
+    this.onCommand(on ? '/plan' : '/plan off');
+    // 宿主可能拒绝（例如会话已不在），1.2 秒后回读一次真实状态，UI 不撒谎。
+    setTimeout(() => {
+      this.loadPlan();
+    }, 1200);
   }
 
   private selectPreset(preset: PermissionPreset): void {
@@ -432,7 +476,7 @@ export struct ChatComposer {
   plusButton() {
     Stack() {
       SymbolGlyph(Icons.add)
-        .fontSize(14)
+        .fontSize(Theme.fontTitle)
         .fontColor([Theme.labelPrimary])
     }
     .width(Theme.controlSm)
@@ -458,10 +502,6 @@ export struct ChatComposer {
         .fontWeight(FontWeight.Medium)
         .fontColor(this.planActive ? Theme.brandPrimary : Theme.labelSecondary)
         .maxLines(1)
-      SymbolGlyph(Icons.chevronDown)
-        .fontSize(12)
-        .fontColor([Theme.labelSecondary])
-        .margin({ left: 2 })
     }
     .height(Theme.controlSm)
     .padding({ left: Theme.gapSm, right: 6 })
@@ -486,7 +526,7 @@ export struct ChatComposer {
         .fontColor(Theme.labelSecondary)
         .maxLines(1)
       SymbolGlyph(Icons.chevronDown)
-        .fontSize(12)
+        .fontSize(Theme.fontSmall)
         .fontColor([Theme.labelSecondary])
         .margin({ left: 2 })
     }
@@ -536,7 +576,7 @@ export struct ChatComposer {
       popupColor: Theme.bgLayer1,
       backgroundBlurStyle: BlurStyle.NONE,
       radius: Theme.radiusMd,
-      shadow: { radius: 24, color: '#1F000000', offsetX: 0, offsetY: 8 },
+      shadow: { radius: 24, color: Theme.shadowSoft, offsetX: 0, offsetY: 8 },
       width: width,
       // DSH 的 .menu 底边离触发器 8px（bottom: calc(anchor(top) + 8px)）。
       targetSpace: 8,
@@ -644,7 +684,7 @@ export struct ChatComposer {
         .layoutWeight(1)
       if (selected) {
         SymbolGlyph(Icons.check)
-          .fontSize(14)
+          .fontSize(Theme.fontTitle)
           .fontColor([Theme.labelPrimary])
           .width(14)
           .height(14)
@@ -680,7 +720,7 @@ export struct ChatComposer {
         .textAlign(TextAlign.End)
         .margin({ left: 6 })
       SymbolGlyph(Icons.chevronRight)
-        .fontSize(12)
+        .fontSize(Theme.fontSmall)
         .fontColor([Theme.labelTertiary])
         .margin({ left: 4 })
     }
@@ -830,13 +870,15 @@ export struct ChatComposer {
   @Builder
   modelTrigger() {
     Row() {
+      // 模型名自己吃掉「档位 + 箭头」之外的所有剩余宽度，窄屏就在名字上省略。
+      // 之前是给外层写死 maxWidth，名字不会省略、直接把「High」顶到发送钮底下（实测重叠）。
       Text(this.modelLabel.length > 0 ? this.modelLabel : '选择模型')
         .fontSize(Theme.fontChip)
         .lineHeight(Theme.lineHeightChip)
         .fontColor(Theme.labelSecondary)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .flexShrink(1)
+        .layoutWeight(1)
       if (this.effortLabel.length > 0 && this.efforts.length > 1) {
         Text(this.effortLabel)
           .fontSize(Theme.fontChip)
@@ -844,17 +886,18 @@ export struct ChatComposer {
           .fontColor(Theme.labelTertiary)
           .maxLines(1)
           .margin({ left: 4 })
-          .flexShrink(2)
+          .flexShrink(0)
       }
       SymbolGlyph(Icons.chevronDown)
-        .fontSize(12)
+        .fontSize(Theme.fontSmall)
         .fontColor([Theme.labelTertiary])
         .margin({ left: 2 })
+        .flexShrink(0)
         .rotate({ angle: this.modelMenuOpen ? 180 : 0 })
     }
     .height(Theme.controlSm)
-    // DSH 桌面上是 220；手机上一行得同时放下「权限/计划 + 模型 + 发送」，收到 150 才不会挤
-    .constraintSize({ maxWidth: 150 })
+    // 触发器占住右侧组里除发送钮之外的空间：菜单右边缘因此正好对齐它（DSH 同为右对齐）。
+    .layoutWeight(1)
     .padding({ left: Theme.gapSm, right: 4 })
     .borderRadius(Theme.radiusSm)
     .enabled(!this.disabled)
@@ -1150,7 +1193,7 @@ export struct ChatComposer {
   @Builder
   planNotice() {
     Row() {
-      Text('计划模式已开启 — 点击关闭（/plan off）')
+      Text('计划模式已开启 · 点一下关掉')
         .fontSize(Theme.fontSmall)
         .fontColor(Theme.labelSecondary)
         .lineHeight(18)
@@ -1208,6 +1251,7 @@ export struct ChatComposer {
             this.planChip()
           }
           .alignItems(VerticalAlign.Center)
+          .flexShrink(0)
 
           Row({ space: Theme.gap }) {
             if (this.running && this.canSend()) {
@@ -1217,6 +1261,8 @@ export struct ChatComposer {
             this.primaryButton()
           }
           .alignItems(VerticalAlign.Center)
+          .layoutWeight(1)
+          .justifyContent(FlexAlign.End)
         }
         .width('100%')
         .justifyContent(FlexAlign.SpaceBetween)
@@ -1228,7 +1274,7 @@ export struct ChatComposer {
       .borderRadius(Theme.radiusPanel)
       .backgroundColor(Specific.inputMajor)
       .border({ width: 0.5, color: Theme.borderL2 })
-      .shadow({ radius: 16, color: '#08000000', offsetX: 0, offsetY: 4 })
+      .shadow({ radius: 16, color: Theme.shadowCard, offsetX: 0, offsetY: 4 })
     }
     .width('100%')
     .padding({ left: Theme.gapSm, right: Theme.gapSm, bottom: 4 })

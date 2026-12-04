@@ -1,16 +1,24 @@
 /**
  * Markdown 渲染：把 parseMarkdown 切出来的块用原生组件画出来。
  *
- * 为什么不直接 Text(md原文)：聊天里到处是列表、代码块、粗体，纯文本会显示成一堆星号和竖线，
- * 读起来比不渲染还差。这里每块一个原生组件，行内样式用 Span 表达，深色/字号/圆角都跟着 Theme 走。
+ * 字号阶梯对齐电脑端 DSH（`dsh-web-frontend` 的 gradient-shadow-text.css）：
+ *   - 正文 base 14/24 → 令牌 fontBody；h1 21/30 → fontLarge、h2/h3 → fontTitle、h4 = 正文；
+ *   - 表格 13/22（表头 w500）→ fontChip；代码块 markdown-code-block 11/19 → fontSmall；
+ *   - 行内代码 markdown-code 12/19 → 正文降一档（底 markdownInlineCode）。
+ * 全部走 Theme 令牌（主 agent 已整体下调一档），不写死 vp。
  *
- * 性能：解析放在 @Watch 里做，只有 text 变了才重新切块；流式输出时每帧 text 都变，
- * 但也只是重跑一遍轻量解析，量级远小于文本渲染本身。
+ * 代码块直接复用 CodeBlockView：它本来就是 DSH 的等宽块形态（11/19、markdownCodeBlock 底、
+ * 横向滚动、超长时「查看全部」胶囊）。
  */
-import { MdBlock, MdRun, MD_CODE, MD_HEADING, MD_HR, MD_LIST, MD_PARA, MD_QUOTE, MD_TABLE, parseInline, parseMarkdown } from '../common/Markdown';
+import { MdBlock, MdRun, MD_CODE, MD_HEADING, MD_HR, MD_LIST, MD_QUOTE, MD_TABLE, parseInline, parseMarkdown } from '../common/Markdown';
 import { Theme } from '../common/Theme';
+import { CodeBlockView } from './CodeBlockView';
 
 const MONO: string = 'monospace';
+/** DSH base 行高比：24 / 14 ≈ 1.7。 */
+const LINE_RATIO: number = 1.7;
+/** 代码块折叠前显示的行数（DSH 中等宽块默认收起，超出给「查看全部」）。 */
+const CODE_MAX_LINES: number = 14;
 
 @Component
 export struct MarkdownView {
@@ -28,14 +36,33 @@ export struct MarkdownView {
     this.blocks = parseMarkdown(this.text);
   }
 
+  /** 正文/列表/引用用的字号：DSH base 14/24，令牌里就是 fontBody；窄容器（工具卡里）小一档。 */
+  private bodySize(): number {
+    return this.compact ? Theme.fontSmall : Theme.fontBody;
+  }
+
+  /** 沿字号阶梯往下走一档（DSH 行内代码 markdown-code 12 对 base 14）。 */
+  private codeSize(size: number): number {
+    if (size > Theme.fontChip) {
+      return Theme.fontChip;
+    }
+    if (size > Theme.fontSmall) {
+      return Theme.fontSmall;
+    }
+    if (size > Theme.fontMicro) {
+      return Theme.fontMicro;
+    }
+    return size;
+  }
+
   /** 一行内的样式片段：粗体/斜体/行内代码/链接/删除线。 */
   @Builder
   runsView(runs: MdRun[], size: number, color: Resource) {
     Text() {
       ForEach(runs, (r: MdRun) => {
         Span(r.text)
-          .fontSize(size)
-          .fontColor(r.link.length > 0 ? Theme.brandPrimary : (r.code ? Theme.brandPrimary : color))
+          .fontSize(r.code ? this.codeSize(size) : size)
+          .fontColor(r.link.length > 0 ? Theme.brandPrimary : (r.code ? Theme.labelPrimary : color))
           .fontWeight(r.bold ? FontWeight.Medium : FontWeight.Normal)
           .fontStyle(r.italic ? FontStyle.Italic : FontStyle.Normal)
           .fontFamily(r.code ? MONO : '')
@@ -51,11 +78,11 @@ export struct MarkdownView {
       }, (r: MdRun) => `${r.text}|${r.bold}|${r.italic}|${r.code}|${r.strike}|${r.link}`)
     }
     .width('100%')
-    .lineHeight(size * 1.6)
+    .lineHeight(size * LINE_RATIO)
     .textAlign(TextAlign.Start)
   }
 
-  /** 标题：1~3 级有字号差，4 级往下统一当小标题。 */
+  /** 标题：1~2 级有字号差，3 级往下统一当小标题（DSH h4 就是正文字号加粗）。 */
   @Builder
   headingView(block: MdBlock) {
     Text() {
@@ -69,55 +96,33 @@ export struct MarkdownView {
     .fontSize(this.headingSize(block.level))
     .lineHeight(this.headingSize(block.level) * 1.45)
     .width('100%')
-    .margin({ top: this.compact ? 6 : 10, bottom: this.compact ? 2 : 4 })
   }
 
   private headingSize(level: number): number {
     if (this.compact) {
-      return Theme.fontBody;
+      return Theme.fontChip;
     }
     if (level <= 1) {
-      return Theme.fontH2;
-    }
-    if (level === 2) {
       return Theme.fontLarge;
     }
-    return Theme.fontTitle;
+    if (level === 2) {
+      return Theme.fontTitle;
+    }
+    // DSH 的 h4 就是正文字号加粗，h3 比正文大一档。
+    if (level === 3) {
+      return Theme.fontTitle;
+    }
+    return Theme.fontBody;
   }
 
-  /** 代码块：横向可滚，右上角标语言。 */
+  /** 代码块：等宽块形态，超长折叠并给「查看全部」（复用 CodeBlockView）。 */
   @Builder
   codeView(block: MdBlock) {
-    Column() {
-      if (block.lang.length > 0) {
-        Text(block.lang)
-          .fontSize(Theme.fontMicro)
-          .fontColor(Theme.labelTertiary)
-          .width('100%')
-          .padding({ left: Theme.gap, right: Theme.gap, top: 6 })
-      }
-      Scroll() {
-        Text(block.lines.join('\n'))
-          .fontSize(Theme.fontSmall)
-          .fontColor(Theme.labelPrimary)
-          .fontFamily(MONO)
-          .lineHeight(Theme.fontSmall * 1.6)
-          .padding({
-            left: Theme.gap,
-            right: Theme.gap,
-            top: block.lang.length > 0 ? 2 : 10,
-            bottom: 10
-          })
-      }
-      .scrollable(ScrollDirection.Horizontal)
-      .scrollBar(BarState.Off)
-      .width('100%')
-    }
-    .width('100%')
-    .backgroundColor(Theme.markdownCodeBlock)
-    .borderRadius(Theme.radiusMd)
-    .margin({ top: 6, bottom: 6 })
-    .clip(true)
+    CodeBlockView({
+      text: block.lines.join('\n'),
+      label: block.lang,
+      maxLines: CODE_MAX_LINES
+    })
   }
 
   /** 列表：无序用圆点形状画，有序用序号。 */
@@ -128,41 +133,39 @@ export struct MarkdownView {
         Row() {
           if (block.ordered) {
             Text(`${block.start + index}.`)
-              .fontSize(this.compact ? Theme.fontSmall : Theme.fontBody)
+              .fontSize(this.bodySize())
               .fontColor(Theme.labelSecondary)
-              .lineHeight(this.compact ? Theme.fontSmall * 1.6 : Theme.fontBody * 1.6)
-              .width(24)
+              .lineHeight(this.bodySize() * LINE_RATIO)
+              .width(Theme.iconSizeXs)
               .textAlign(TextAlign.End)
-              .margin({ right: 6 })
+              .margin({ right: Theme.gapXs + 2 })
           } else {
-            Column() {
+            Row() {
               Circle()
-                .width(4)
-                .height(4)
+                .width(3)
+                .height(3)
                 .fill(Theme.labelSecondary)
             }
-            .width(24)
-            .alignItems(HorizontalAlign.End)
-            .justifyContent(FlexAlign.Start)
-            .margin({ right: 6 })
-            .padding({ top: this.compact ? 7 : 9 })
+            .width(Theme.iconSizeXs)
+            .justifyContent(FlexAlign.End)
+            .padding({ top: this.bodySize() * 0.62 })
+            .margin({ right: Theme.gapXs + 2 })
           }
           Column() {
-            this.runsView(item, this.compact ? Theme.fontSmall : Theme.fontBody, Theme.labelPrimary)
+            this.runsView(item, this.bodySize(), Theme.labelPrimary)
           }
           .layoutWeight(1)
         }
         .width('100%')
         .alignItems(VerticalAlign.Top)
-        .margin({ bottom: 2 })
+        .margin({ bottom: 1 })
       }, (item: MdRun[], index: number) => `${index}|${item.length}|${item.length > 0 ? item[0].text : ''}`)
     }
     .width('100%')
-    .padding({ left: 2, top: 2 })
-    .margin({ top: 4, bottom: 4 })
+    .padding({ left: Theme.gapXs })
   }
 
-  /** 引用：左边一根 2vp 竖条。 */
+  /** 引用：左边一根 2vp 竖条，正文次要色。 */
   @Builder
   quoteView(block: MdBlock) {
     Row() {
@@ -172,17 +175,16 @@ export struct MarkdownView {
         .borderRadius(1)
         .backgroundColor(Theme.borderL4)
       Column() {
-        this.runsView(block.runs, this.compact ? Theme.fontSmall : Theme.fontBody, Theme.labelSecondary)
+        this.runsView(block.runs, this.bodySize(), Theme.labelSecondary)
       }
       .layoutWeight(1)
-      .padding({ left: Theme.gap })
+      .padding({ left: Theme.gapSm })
     }
     .width('100%')
     .alignItems(VerticalAlign.Top)
-    .margin({ top: 6, bottom: 6 })
   }
 
-  /** 表格：每行几格就等分成几份，表头加粗。 */
+  /** 表格：每行几格等分，表头加粗；字号比正文小一档（DSH table 13/22）。 */
   @Builder
   tableView(block: MdBlock) {
     Column() {
@@ -192,13 +194,15 @@ export struct MarkdownView {
             Text() {
               ForEach(parseInline(cell), (r: MdRun) => {
                 Span(r.text)
-                  .fontColor(Theme.labelPrimary)
+                  .fontColor(r.code ? Theme.labelSecondary : Theme.labelPrimary)
                   .fontWeight(rowIndex === 0 ? FontWeight.Medium : FontWeight.Normal)
+                  .fontFamily(r.code ? MONO : '')
               })
             }
-            .fontSize(Theme.fontSmall)
+            .fontSize(Theme.fontChip)
+            .lineHeight(Theme.fontChip * LINE_RATIO)
             .layoutWeight(1)
-            .padding({ left: 8, right: 8, top: 6, bottom: 6 })
+            .padding({ left: Theme.gapXs + 2, right: Theme.gapXs + 2, top: Theme.gapXs, bottom: Theme.gapXs })
           }, (cell: string, cellIndex: number) => `${rowIndex}_${cellIndex}_${cell}`)
         }
         .width('100%')
@@ -214,30 +218,42 @@ export struct MarkdownView {
     .borderRadius(Theme.radiusSm)
     .border({ width: 0.5, color: Theme.borderL2 })
     .clip(true)
-    .margin({ top: 6, bottom: 6 })
+  }
+
+  /** 块间距：DSH 的 --dsh-assistant-block-gap 是 16，紧凑容器收到 8。 */
+  private blockGap(index: number): number {
+    if (index === 0) {
+      return 0;
+    }
+    return this.compact ? Theme.gapSm : Theme.gap;
   }
 
   build() {
     Column() {
       ForEach(this.blocks, (block: MdBlock, index: number) => {
-        if (block.kind === MD_HEADING) {
-          this.headingView(block)
-        } else if (block.kind === MD_CODE) {
-          this.codeView(block)
-        } else if (block.kind === MD_LIST) {
-          this.listView(block)
-        } else if (block.kind === MD_QUOTE) {
-          this.quoteView(block)
-        } else if (block.kind === MD_TABLE) {
-          this.tableView(block)
-        } else if (block.kind === MD_HR) {
-          Divider()
-            .color(Theme.borderL2)
-            .strokeWidth(0.5)
-            .margin({ top: 10, bottom: 10 })
-        } else {
-          this.runsView(block.runs, this.compact ? Theme.fontSmall : Theme.fontBody, Theme.labelPrimary)
+        Column() {
+          if (block.kind === MD_HEADING) {
+            this.headingView(block)
+          } else if (block.kind === MD_CODE) {
+            this.codeView(block)
+          } else if (block.kind === MD_LIST) {
+            this.listView(block)
+          } else if (block.kind === MD_QUOTE) {
+            this.quoteView(block)
+          } else if (block.kind === MD_TABLE) {
+            this.tableView(block)
+          } else if (block.kind === MD_HR) {
+            Divider()
+              .color(Theme.borderL2)
+              .strokeWidth(0.5)
+              .margin({ top: Theme.gapXs, bottom: Theme.gapXs })
+          } else {
+            this.runsView(block.runs, this.bodySize(), Theme.labelPrimary)
+          }
         }
+        .width('100%')
+        .alignItems(HorizontalAlign.Start)
+        .margin({ top: this.blockGap(index) })
       }, (block: MdBlock, index: number) => `${index}_${block.kind}_${block.runs.length}_${block.lines.length}_${block.cells.length}_${block.items.length}`)
     }
     .width('100%')

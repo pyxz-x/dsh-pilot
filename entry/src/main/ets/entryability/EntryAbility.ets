@@ -1,6 +1,6 @@
 import { AbilityConstant, Configuration, UIAbility, Want } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { window } from '@kit.ArkUI';
+import { KeyboardAvoidMode, window } from '@kit.ArkUI';
 import { appState } from '../common/AppState';
 import { Appearance } from '../common/Appearance';
 import { Logger } from '../common/Logger';
@@ -39,6 +39,16 @@ export default class EntryAbility extends UIAbility {
       hilog.info(DOMAIN, 'DshRemote', 'Succeeded in loading the content.');
       // 界面已加载，按偏好（默认跟随系统）定深浅色，并把状态栏/导航栏刷成主题色。
       Appearance.initWindow(windowStage, this.context);
+      // 键盘避让用 RESIZE（页面自己缩小），而不是默认的 OFFSET（整页往上抬）。
+      // 聊天页是「消息区 + 底部固定输入卡」：OFFSET 会把输入卡顶到屏幕外面，
+      // 键盘上面只剩消息区。RESIZE 让根容器变矮，输入卡自然停在键盘上沿。
+      try {
+        windowStage.getMainWindowSync().getUIContext()
+          .setKeyboardAvoidMode(KeyboardAvoidMode.RESIZE);
+        Logger.info('EntryAbility', '键盘避让模式 = RESIZE');
+      } catch (e) {
+        Logger.warn('EntryAbility', '设置键盘避让模式失败: ' + JSON.stringify(e));
+      }
     });
   }
 

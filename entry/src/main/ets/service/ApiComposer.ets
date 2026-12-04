@@ -8,8 +8,10 @@
  *  - GET  /api/mobile/v1/session/stats?sessionId=…   → { projections:{…, planMode?:{active,pending?}} }
  *  - GET  /api/mobile/v1/host-settings               → { namespaces:[{ns,value,revision,fields?}] }
  *  - POST /api/mobile/v1/host-settings/mutate        { ns, ops:[{op:'set',path:[…],value}], expectedRevision? }
+ *  - POST /api/mobile/v1/session/goal               { sessionId, action:edit|pause|resume|clear, ref:{id,revision}, objective? }
  *
  * 计划模式的开关本身是 slash 命令（宿主 `/plan` / `/plan off`），这里只负责读状态。
+ * 目标的开关不是命令：读 `projections.goal`、写 `/session/goal`，宿主用 `ref` 做 CAS。
  */
 import { DshClient } from './DshClient';
 import { Parse } from '../model/Session';
@@ -43,6 +45,21 @@ export interface SessionRefItem {
 export interface PlanState {
   active: boolean;
   pending: boolean;
+}
+
+/**
+ * 会话目标（宿主 `projections.goal` 的投影）。
+ * `phase` 是 active | paused | blocked | complete；`blockedReason` 摊平成两个字符串，
+ * 免得 ArkTS 在嵌套对象字面量上卡 arkts-no-untyped-obj-literals。
+ */
+export interface GoalSnapshot {
+  id: string;
+  revision: number;
+  objective: string;
+  phase: string;
+  blockedCode: string;
+  blockedMessage: string;
+  maxGoalRounds: number;
 }
 
 /**
@@ -140,6 +157,60 @@ export class ApiComposer {
     const projections = Parse.obj(body['projections']);
     const plan = Parse.obj(projections['planMode']);
     return { active: Parse.bool(plan['active']), pending: Parse.bool(plan['pending']) };
+  }
+
+  /**
+   * 当前会话的目标（读 projections.goal）。
+   * 没目标时宿主给 `null`，这里返回 undefined；`phase === 'complete'` 的目标由调用方决定不画。
+   */
+  async goalState(sessionId: string): Promise<GoalSnapshot | undefined> {
+    const body = await this.client.get(P + '/session/stats', '?sessionId=' + encodeURIComponent(sessionId));
+    const projections = Parse.obj(body['projections']);
+    const raw = projections['goal'];
+    if (raw === undefined || raw === null || typeof raw !== 'object') {
+      return undefined;
+    }
+    let goal = Parse.obj(raw);
+    // 宿主实际下发的是 `{ goal: <快照>, roundsStarted, createdAt, updatedAt }` 这一层包装
+    // （`lib/mobile/session-goal.js` 的 readGoal）。先把里面那层解开，兼容直接给快照的版本。
+    const inner = Parse.obj(goal['goal']);
+    if (inner['id'] !== undefined) {
+      goal = inner;
+    }
+    const id = Parse.str(goal['id']);
+    if (id.length === 0) {
+      return undefined;
+    }
+    const reason = Parse.obj(goal['blockedReason']);
+    return {
+      id: id,
+      revision: Parse.num(goal['revision']),
+      objective: Parse.str(goal['objective']),
+      phase: Parse.str(goal['phase']),
+      blockedCode: Parse.str(reason['code']),
+      blockedMessage: Parse.str(reason['message']),
+      maxGoalRounds: Parse.num(goal['maxGoalRounds'])
+    };
+  }
+
+  /**
+   * 目标动作：edit / pause / resume / clear。
+   * `ref` 必须来自刚读到的投影（宿主拿它做 CAS），动作成功后 revision 会变，调用方要重新读一次。
+   */
+  async goalAction(sessionId: string, action: string, ref: GoalSnapshot, objective: string): Promise<void> {
+    const refObj: Record<string, Object> = {} as Record<string, Object>;
+    refObj['id'] = ref.id as Object;
+    refObj['revision'] = ref.revision as Object;
+    const payload: Record<string, Object> = {} as Record<string, Object>;
+    payload['sessionId'] = sessionId as Object;
+    payload['action'] = action as Object;
+    payload['ref'] = refObj as Object;
+    const text = objective.trim();
+    if (action === 'edit' && text.length > 0) {
+      payload['objective'] = text as Object;
+    }
+    await this.client.post(P + '/session/goal', payload);
+    Logger.info(TAG, `目标动作 ${action} 已提交（revision ${ref.revision}）`);
   }
 
   /**

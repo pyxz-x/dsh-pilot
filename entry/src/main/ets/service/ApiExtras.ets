@@ -258,6 +258,11 @@ export interface SubagentCatalog {
   capabilities: SubagentCapabilities;
 }
 
+export interface JobCancelBody {
+  sessionId: string;
+  jobId: string;
+}
+
 export interface SubagentPromptBody {
   parentSessionId: string;
   childSessionId: string;
@@ -848,6 +853,23 @@ export class ApiExtras {
     };
     await this.post('/subagents/interrupt', body);
     Logger.info(TAG, `打断子代理 ${childSessionId}`);
+  }
+
+  // -------------------------------------------------------------- 后台任务
+
+  /**
+   * 取消一条后台任务。
+   *
+   * 宿主的移动 API 只支持「取消」，不支持「从这里启动」（`/jobs/start` 恒 501：
+   * 那等于让手机跑任意命令）。所以这个面板是「看 + 停」，不是任务管理器。
+   */
+  async cancelJob(sessionId: string, jobId: string): Promise<void> {
+    const body: JobCancelBody = {
+      sessionId: sessionId,
+      jobId: jobId
+    };
+    await this.post('/jobs/cancel', body);
+    Logger.info(TAG, `取消后台任务 ${jobId}`);
   }
 }
 
